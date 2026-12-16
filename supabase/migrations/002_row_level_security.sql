@@ -14,6 +14,22 @@ alter table public.study_plans enable row level security;
 alter table public.study_tasks enable row level security;
 alter table public.revision_items enable row level security;
 
+-- Make this migration safe to re-run: replace policies with the definitions below.
+drop policy if exists "Anyone can read exam branches" on public.exam_branches;
+drop policy if exists "Anyone can read published syllabus versions" on public.syllabus_versions;
+drop policy if exists "Anyone can read subjects in published syllabi" on public.subjects;
+drop policy if exists "Anyone can read topics in published syllabi" on public.topics;
+drop policy if exists "Students can read their own profile" on public.student_profiles;
+drop policy if exists "Students can create their own profile" on public.student_profiles;
+drop policy if exists "Students can update their own profile" on public.student_profiles;
+drop policy if exists "Students can read their own topic progress" on public.topic_progress;
+drop policy if exists "Students can create their own topic progress" on public.topic_progress;
+drop policy if exists "Students can update their own topic progress" on public.topic_progress;
+drop policy if exists "Students can delete their own topic progress" on public.topic_progress;
+drop policy if exists "Students can manage their own study plans" on public.study_plans;
+drop policy if exists "Students can manage their own study tasks" on public.study_tasks;
+drop policy if exists "Students can manage their own revision items" on public.revision_items;
+
 -- Public syllabus catalogue: only published syllabus content is readable.
 grant select on public.exam_branches, public.syllabus_versions,
   public.subjects, public.topics to anon, authenticated;
