@@ -74,3 +74,18 @@ The first two migrations were applied and verified during setup. The third migra
 - Never expose privileged Supabase credentials in the browser
 - Build and test one milestone at a time
 - Keep the core preparation tools useful without AI
+
+
+## GATE 2027 syllabus import
+
+The reviewed GATE 2027 CS and common General Aptitude syllabus is seeded by:
+
+- `supabase/migrations/004_gate_2027_cs_syllabus.sql`
+
+Source documents:
+- IIT Madras official GATE 2027 CS syllabus: https://gate2027.iitm.ac.in/static/doc/GATE2027_Syllabus/CS_GATE2027_Syllabus.pdf
+- IIT Madras official GATE 2027 General Aptitude syllabus: https://gate2027.iitm.ac.in/static/doc/GATE2027_Syllabus/GA_GATE2027_Syllabus.pdf
+
+Run migration 004 in Supabase SQL Editor after migrations 001–003. It is safe to rerun and marks the GATE 2027 CS syllabus as published.
+
+The student dashboard reads the published syllabus and the signed-in student's topic progress. Topic status updates are saved to `topic_progress` under the authenticated user's ID.
