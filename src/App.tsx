@@ -1,59 +1,179 @@
-const features = [
-  { number: "01", title: "Know your syllabus", description: "A clear, structured view of the official GATE CSE syllabus." },
-  { number: "02", title: "Plan your preparation", description: "Turn your available study time into manageable daily tasks." },
-  { number: "03", title: "Track real progress", description: "See what you have learned, what needs work, and what comes next." },
-];
+import { useEffect, useState, type FormEvent } from "react";
+import type { Session } from "@supabase/supabase-js";
+import { isSupabaseConfigured, supabase } from "./lib/supabase";
+
+type AuthMode = "login" | "signup" | "reset";
 
 export default function App() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [mode, setMode] = useState<AuthMode>("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [checkingSession, setCheckingSession] = useState(true);
+
+  useEffect(() => {
+    if (!supabase) {
+      setCheckingSession(false);
+      return;
+    }
+
+    let alive = true;
+    supabase.auth.getSession().then(({ data, error: sessionError }) => {
+      if (!alive) return;
+      if (sessionError) setError(sessionError.message);
+      setSession(data.session);
+      setCheckingSession(false);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+    });
+
+    return () => {
+      alive = false;
+      listener.subscription.unsubscribe();
+    };
+  }, []);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase) return;
+
+    setBusy(true);
+    setError("");
+    setMessage("");
+
+    try {
+      if (mode === "signup") {
+        const { data, error: authError } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: { data: { display_name: displayName.trim() } },
+        });
+        if (authError) throw authError;
+        if (data.session) {
+          setMessage("Your account is ready. Welcome to Gate Companion.");
+        } else {
+          setMessage("Account request received. Check your email to verify your address, then sign in.");
+        }
+      } else if (mode === "login") {
+        const { error: authError } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
+        if (authError) throw authError;
+        setMessage("Signed in successfully.");
+      } else {
+        const { error: authError } = await supabase.auth.resetPasswordForEmail(email.trim());
+        if (authError) throw authError;
+        setMessage("If an account exists for that email, a password-reset link has been sent.");
+      }
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Something went wrong. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSignOut() {
+    if (!supabase) return;
+    setError("");
+    const { error: signOutError } = await supabase.auth.signOut();
+    if (signOutError) setError(signOutError.message);
+  }
+
+  const title = mode === "signup" ? "Create your account" : mode === "reset" ? "Reset your password" : "Welcome back";
+  const submitLabel = mode === "signup" ? "Create account" : mode === "reset" ? "Send reset link" : "Sign in";
+
   return (
-    <main className="page-shell">
-      <nav className="topbar" aria-label="Main navigation">
+    <main className="app-shell">
+      <header className="app-header">
         <a className="brand" href="/" aria-label="Gate Companion home">
           <span className="brand-mark">G</span>
           <span>GATE<span className="brand-light">COMPANION</span></span>
         </a>
-        <span className="topbar-note">BUILT FOR THE LONG GAME</span>
-      </nav>
+        <span className="header-caption">YOUR PREPARATION, WITH DIRECTION</span>
+      </header>
 
-      <section className="hero">
-        <div className="eyebrow"><span className="status-dot" /> YOUR PREPARATION, WITH DIRECTION</div>
-        <h1>Make every<br /><span>study session count.</span></h1>
-        <p className="hero-copy">
-          A focused preparation companion for GATE CSE aspirants.
-          Understand your syllabus, plan your time, and keep moving forward.
-        </p>
-        <div className="hero-actions">
-          <a className="primary-link" href="#foundation">Explore the foundation <span aria-hidden="true">↗</span></a>
-          <span className="hero-caption">MILESTONE 01 · THE FOUNDATION</span>
-        </div>
-        <div className="hero-orbit orbit-one" />
-        <div className="hero-orbit orbit-two" />
-        <div className="hero-symbol" aria-hidden="true">G</div>
-      </section>
-
-      <section className="foundation" id="foundation">
-        <div className="section-heading">
-          <div>
-            <div className="eyebrow">THE FIRST BUILD</div>
-            <h2>A stronger way to prepare.</h2>
+      {!isSupabaseConfigured ? (
+        <section className="setup-panel">
+          <span className="eyebrow"><span className="status-dot" /> FOUNDATION BUILD · AUTH SETUP</span>
+          <h1>One system.<br /><span>One step at a time.</span></h1>
+          <p className="setup-copy">The application is ready for its Supabase connection. Add the two public project settings to the deployment environment to activate student accounts.</p>
+          <div className="setup-code">
+            <code>VITE_SUPABASE_URL</code>
+            <code>VITE_SUPABASE_ANON_KEY</code>
           </div>
-          <p>Not another pile of resources.<br />A system that helps you decide what to do next.</p>
-        </div>
-        <div className="feature-grid">
-          {features.map((feature) => (
-            <article className="feature-card" key={feature.number}>
-              <span className="feature-number">{feature.number}</span>
-              <h3>{feature.title}</h3>
-              <p>{feature.description}</p>
-            </article>
-          ))}
-        </div>
-      </section>
+          <p className="setup-note">Use the Supabase Project URL and publishable/anon key only. Never use the service-role or secret key in the browser.</p>
+        </section>
+      ) : checkingSession ? (
+        <section className="auth-panel"><p className="muted">Checking your session…</p></section>
+      ) : session ? (
+        <section className="dashboard-panel">
+          <span className="eyebrow"><span className="status-dot" /> STUDENT SPACE</span>
+          <h1>Your preparation<br /><span>starts here.</span></h1>
+          <p className="setup-copy">You're signed in as <strong>{session.user.email}</strong>.</p>
+          <div className="dashboard-grid">
+            <article className="dashboard-card"><span>01</span><h2>Your syllabus</h2><p>Your reviewed GATE CSE syllabus will appear here.</p></article>
+            <article className="dashboard-card"><span>02</span><h2>Study planner</h2><p>Plan and organise your upcoming study sessions.</p></article>
+            <article className="dashboard-card"><span>03</span><h2>Your progress</h2><p>Track topics as you learn and revise.</p></article>
+          </div>
+          <button className="secondary-button signout-button" onClick={handleSignOut}>Sign out</button>
+        </section>
+      ) : (
+        <section className="auth-layout">
+          <div className="auth-intro">
+            <span className="eyebrow"><span className="status-dot" /> BUILT FOR THE LONG GAME</span>
+            <h1>Make every<br /><span>study session count.</span></h1>
+            <p className="setup-copy">A focused preparation companion for GATE CSE aspirants. Understand your syllabus, plan your time, and keep moving forward.</p>
+            <div className="auth-points"><span>01 · Know your syllabus</span><span>02 · Plan your preparation</span><span>03 · Track real progress</span></div>
+          </div>
+          <div className="auth-panel">
+            <div className="auth-panel-heading">
+              <span className="eyebrow">STUDENT ACCOUNT</span>
+              <h2>{title}</h2>
+              <p>{mode === "signup" ? "Start building a preparation routine that works for you." : mode === "reset" ? "Enter your account email and we'll send a reset link." : "Continue your preparation from where you left off."}</p>
+            </div>
+            <form onSubmit={handleSubmit} className="auth-form">
+              {mode === "signup" && (
+                <label>
+                  <span>Your name</span>
+                  <input autoComplete="name" value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder="Enter your name" required maxLength={80} />
+                </label>
+              )}
+              <label>
+                <span>Email address</span>
+                <input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required />
+              </label>
+              {mode !== "reset" && (
+                <label>
+                  <span>Password</span>
+                  <input type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" minLength={8} required />
+                </label>
+              )}
+              {error && <p className="form-message error-message" role="alert">{error}</p>}
+              {message && <p className="form-message success-message" role="status">{message}</p>}
+              <button className="primary-button" type="submit" disabled={busy}>{busy ? "Please wait…" : submitLabel}</button>
+            </form>
+            <div className="auth-switches">
+              {mode === "login" ? (
+                <>
+                  <button type="button" onClick={() => { setMode("signup"); setError(""); setMessage(""); }}>Create an account</button>
+                  <button type="button" onClick={() => { setMode("reset"); setError(""); setMessage(""); }}>Forgot password?</button>
+                </>
+              ) : (
+                <button type="button" onClick={() => { setMode("login"); setError(""); setMessage(""); }}>Back to sign in</button>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
 
-      <footer className="footer">
-        <span>GATE COMPANION</span>
-        <span>PREPARATION IS A PROCESS. MAKE IT COUNT.</span>
-      </footer>
+      <footer className="app-footer"><span>GATE COMPANION</span><span>PREPARATION IS A PROCESS. MAKE IT COUNT.</span></footer>
     </main>
   );
 }
