@@ -6,7 +6,8 @@ type AuthMode = "login" | "signup" | "reset";
 type TopicStatus = "not_started" | "learning" | "completed";
 type Topic = { id: string; name: string; description: string | null; sort_order: number; status: TopicStatus };
 type Subject = { id: string; name: string; sort_order: number; topics: Topic[] };
-type Profile = { display_name: string | null; exam_year: number | null };
+type Profile = { display_name: string | null; exam_year: number | null; branch_id: string | null; daily_available_minutes: number | null };
+type ExamBranch = { id: string; code: string; name: string };
 type StudyTask = { id:string; title:string; topic_id:string|null; scheduled_date:string; estimated_minutes:number|null; status:"pending"|"completed"; completed_at:string|null };
 type PlannerTab = "today"|"overdue"|"upcoming"|"completed";
 const localDate = () => { const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
@@ -22,6 +23,12 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [branches, setBranches] = useState<ExamBranch[]>([]);
+  const [onboardingName, setOnboardingName] = useState("");
+  const [onboardingBranchId, setOnboardingBranchId] = useState("");
+  const [onboardingExamYear, setOnboardingExamYear] = useState("2027");
+  const [dailyAvailableMinutes, setDailyAvailableMinutes] = useState("120");
+  const [savingProfile, setSavingProfile] = useState(false);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [loadingSyllabus, setLoadingSyllabus] = useState(false);
   const [expandedSubject, setExpandedSubject] = useState<string | null>(null);
@@ -69,18 +76,31 @@ export default function App() {
       setError("");
       try {
         const [profileResult, branchResult] = await Promise.all([
-          supabase!.from("student_profiles").select("display_name, exam_year").eq("id", session!.user.id).maybeSingle(),
-          supabase!.from("exam_branches").select("id").eq("code", "CS").single(),
+          supabase!.from("student_profiles").select("display_name, exam_year, branch_id, daily_available_minutes").eq("id", session!.user.id).maybeSingle(),
+          supabase!.from("exam_branches").select("id, code, name").order("name"),
         ]);
         if (profileResult.error) throw profileResult.error;
         if (branchResult.error) throw branchResult.error;
-        if (alive) setProfile(profileResult.data as Profile | null);
+        const profileData = profileResult.data as Profile | null;
+        const branchRows = (branchResult.data ?? []) as ExamBranch[];
+        const activeBranch = branchRows.find((branch) => branch.id === profileData?.branch_id)
+          ?? branchRows.find((branch) => branch.code === "CS")
+          ?? branchRows[0];
+        if (!activeBranch) throw new Error("No exam branch is available yet. Please try again later.");
+        if (alive) {
+          setProfile(profileData);
+          setBranches(branchRows);
+          setOnboardingName(profileData?.display_name ?? String(session!.user.user_metadata?.display_name ?? session!.user.email?.split("@")[0] ?? ""));
+          setOnboardingBranchId(profileData?.branch_id ?? activeBranch.id);
+          setOnboardingExamYear(String(profileData?.exam_year ?? 2027));
+          setDailyAvailableMinutes(String(profileData?.daily_available_minutes ?? 120));
+        }
 
         const versionResult = await supabase!
           .from("syllabus_versions")
           .select("id")
-          .eq("branch_id", branchResult.data.id)
-          .eq("version_label", "GATE 2027")
+          .eq("branch_id", activeBranch.id)
+          .eq("version_label", `GATE ${profileData?.exam_year ?? 2027}`)
           .eq("review_status", "published")
           .single();
         if (versionResult.error) throw versionResult.error;
@@ -220,6 +240,33 @@ export default function App() {
   async function deleteTask(task:StudyTask){if(!supabase||!window.confirm(`Delete "${task.title}"?`))return;const {error:err}=await supabase.from("study_tasks").delete().eq("id",task.id);if(err)setError(err.message);else{setTasks(current=>current.filter(t=>t.id!==task.id));if(editingTaskId===task.id)resetTaskForm();}}
   async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const d=new Date();d.setDate(d.getDate()+1);const next=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);const {data,error:err}=await supabase.from("study_tasks").update({scheduled_date:next}).eq("id",task.id).select("id,title,topic_id,scheduled_date,estimated_minutes,status,completed_at").single();if(err)setError(err.message);else setTasks(current=>current.map(t=>t.id===task.id?data as StudyTask:t));}
 
+  async function saveOnboarding(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase || !session?.user) return;
+    const examYear = Number(onboardingExamYear);
+    const availableMinutes = Number(dailyAvailableMinutes);
+    if (!onboardingName.trim() || !onboardingBranchId || !Number.isInteger(examYear) || examYear < 2027 || examYear > 2032 || !Number.isInteger(availableMinutes) || availableMinutes < 30 || availableMinutes > 600) {
+      setError("Please check your name, exam year, branch and daily study time.");
+      return;
+    }
+    setSavingProfile(true);
+    setError("");
+    const { error: saveError } = await supabase.from("student_profiles").upsert({
+      id: session.user.id,
+      display_name: onboardingName.trim(),
+      branch_id: onboardingBranchId,
+      exam_year: examYear,
+      daily_available_minutes: availableMinutes,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "id" });
+    if (saveError) {
+      setError(saveError.message);
+      setSavingProfile(false);
+      return;
+    }
+    window.location.reload();
+  }
+
   async function handleSignOut() {
     if (!supabase) return;
     setError("");
@@ -260,6 +307,32 @@ export default function App() {
         </section>
       ) : checkingSession ? (
         <section className="auth-panel"><p className="muted">Checking your session…</p></section>
+      ) : session && (!profile || !profile.branch_id || profile.exam_year == null || profile.daily_available_minutes == null) ? (
+        <section className="onboarding-panel">
+          <span className="eyebrow"><span className="status-dot" /> YOUR PREPARATION STARTS HERE</span>
+          <h1>Let's set up<br /><span>your GATE plan.</span></h1>
+          <p className="setup-copy">A few details help Gate Companion organise the right syllabus and make your daily study plan realistic. You can update these later.</p>
+          <form className="onboarding-form" onSubmit={saveOnboarding}>
+            <label>Your name<input value={onboardingName} onChange={(event) => setOnboardingName(event.target.value)} placeholder="What should we call you?" maxLength={80} required /></label>
+            <label>GATE paper / branch
+              <select value={onboardingBranchId} onChange={(event) => setOnboardingBranchId(event.target.value)} required>
+                {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name} ({branch.code})</option>)}
+              </select>
+              <small>Only branches with a syllabus in Gate Companion can be selected.</small>
+            </label>
+            <label>Target GATE exam year
+              <select value={onboardingExamYear} onChange={(event) => setOnboardingExamYear(event.target.value)}>
+                {[2027, 2028, 2029, 2030, 2031, 2032].map((year) => <option key={year} value={year}>GATE {year}</option>)}
+              </select>
+            </label>
+            <label>How much time can you study daily?
+              <div className="onboarding-minutes"><input type="number" min="30" max="600" step="15" value={dailyAvailableMinutes} onChange={(event) => setDailyAvailableMinutes(event.target.value)} required /><span>minutes / day</span></div>
+              <small>Choose a realistic target. You can change it whenever your schedule changes.</small>
+            </label>
+            {error && <p className="form-message error-message" role="alert">{error}</p>}
+            <button className="primary-button" type="submit" disabled={savingProfile || branches.length === 0}>{savingProfile ? "Saving your setup…" : "Build my preparation space"}</button>
+          </form>
+        </section>
       ) : session ? (
         <section className="dashboard-panel">
           <span className="eyebrow"><span className="status-dot" /> STUDENT SPACE · GATE 2027</span>
