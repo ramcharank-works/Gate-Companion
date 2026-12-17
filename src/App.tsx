@@ -8,9 +8,11 @@ type Topic = { id: string; name: string; description: string | null; sort_order:
 type Subject = { id: string; name: string; sort_order: number; topics: Topic[] };
 type Profile = { display_name: string | null; exam_year: number | null; branch_id: string | null; daily_available_minutes: number | null };
 type ExamBranch = { id: string; code: string; name: string };
-type StudyTask = { id:string; title:string; topic_id:string|null; scheduled_date:string; estimated_minutes:number|null; status:"pending"|"completed"; completed_at:string|null };
+type StudyTask = { id:string; title:string; topic_id:string|null; plan_id?:string|null; scheduled_date:string; estimated_minutes:number|null; status:"pending"|"completed"; completed_at:string|null };
+type StudyPlan = { id:string; title:string; start_date:string|null; target_date:string|null; status:"active"|"paused"|"completed"|"archived" };
 type PlannerTab = "today"|"overdue"|"upcoming"|"completed";
 const localDate = () => { const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
+const dateAfter = (days:number) => { const d=new Date(`${localDate()}T12:00:00`); d.setDate(d.getDate()+days); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -34,6 +36,8 @@ export default function App() {
   const [expandedSubject, setExpandedSubject] = useState<string | null>(null);
   const [savingTopic, setSavingTopic] = useState<string | null>(null);
   const [tasks,setTasks]=useState<StudyTask[]>([]);
+  const [activePlan,setActivePlan]=useState<StudyPlan|null>(null);
+  const [generatingPlan,setGeneratingPlan]=useState(false);
   const [loadingTasks,setLoadingTasks]=useState(false);
   const [savingTask,setSavingTask]=useState(false);
   const [plannerTab,setPlannerTab]=useState<PlannerTab>("today");
@@ -161,9 +165,13 @@ export default function App() {
     let alive=true;
     async function loadTasks() {
       setLoadingTasks(true);
-      const {data,error:taskError}=await supabase!.from("study_tasks").select("id,title,topic_id,scheduled_date,estimated_minutes,status,completed_at").eq("user_id",session!.user.id).order("scheduled_date").order("created_at",{ascending:false});
+      const [taskResult,planResult]=await Promise.all([
+        supabase!.from("study_tasks").select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at").eq("user_id",session!.user.id).order("scheduled_date").order("created_at",{ascending:false}),
+        supabase!.from("study_plans").select("id,title,start_date,target_date,status").eq("user_id",session!.user.id).eq("status","active").order("created_at",{ascending:false}).limit(1).maybeSingle(),
+      ]);
       if(!alive)return;
-      if(taskError)setError(taskError.message); else setTasks((data??[]) as StudyTask[]);
+      if(taskResult.error)setError(taskResult.error.message); else setTasks((taskResult.data??[]) as StudyTask[]);
+      if(planResult.error)setError(planResult.error.message); else setActivePlan(planResult.data as StudyPlan|null);
       setLoadingTasks(false);
     }
     loadTasks();
@@ -240,6 +248,67 @@ export default function App() {
   async function deleteTask(task:StudyTask){if(!supabase||!window.confirm(`Delete "${task.title}"?`))return;const {error:err}=await supabase.from("study_tasks").delete().eq("id",task.id);if(err)setError(err.message);else{setTasks(current=>current.filter(t=>t.id!==task.id));if(editingTaskId===task.id)resetTaskForm();}}
   async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const d=new Date();d.setDate(d.getDate()+1);const next=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);const {data,error:err}=await supabase.from("study_tasks").update({scheduled_date:next}).eq("id",task.id).select("id,title,topic_id,scheduled_date,estimated_minutes,status,completed_at").single();if(err)setError(err.message);else setTasks(current=>current.map(t=>t.id===task.id?data as StudyTask:t));}
 
+  async function generateSevenDayPlan() {
+    if (!supabase || !session?.user || !profile || subjects.length === 0) return;
+    const existingPlanTasks = tasks.filter((task) => task.plan_id === activePlan?.id);
+    if (activePlan && (!existingPlanTasks.length || existingPlanTasks.some((task) => task.status !== "completed"))) {
+      setError("Finish the current 7-day plan before starting another one. You can still edit your tasks in the Study Planner.");
+      return;
+    }
+    setGeneratingPlan(true);
+    setError("");
+    if (activePlan) {
+      const { error: closeError } = await supabase.from("study_plans").update({ status: "completed" }).eq("id", activePlan.id).eq("user_id", session.user.id);
+      if (closeError) { setError(closeError.message); setGeneratingPlan(false); return; }
+    }
+    const startDate = localDate();
+    const endDate = dateAfter(6);
+    const { data: planData, error: planError } = await supabase.from("study_plans").insert({
+      user_id: session.user.id,
+      title: `7-day GATE ${profile.exam_year ?? 2027} focus plan`,
+      start_date: startDate,
+      target_date: endDate,
+      status: "active",
+    }).select("id,title,start_date,target_date,status").single();
+    if (planError || !planData) {
+      setError(planError?.message ?? "Could not create your study plan.");
+      setGeneratingPlan(false);
+      return;
+    }
+    const orderedTopics = subjects.flatMap((subject) => subject.topics.map((topic) => ({ ...topic, subjectName: subject.name })))
+      .filter((topic) => topic.status !== "completed")
+      .sort((a, b) => (a.status === "learning" ? 0 : 1) - (b.status === "learning" ? 0 : 1));
+    const dailyMinutes = profile.daily_available_minutes ?? 120;
+    const learningMinutes = Math.max(15, Math.round((dailyMinutes * 0.65) / 5) * 5);
+    const practiceMinutes = Math.max(1, dailyMinutes - learningMinutes);
+    const generatedTasks = Array.from({ length: 7 }, (_, dayIndex) => {
+      const topic = orderedTopics[dayIndex];
+      if (!topic) return [];
+      const scheduledDate = dateAfter(dayIndex);
+      return [
+        { user_id: session.user.id, plan_id: planData.id, topic_id: topic.id, title: `Learn & understand: ${topic.name}`, scheduled_date: scheduledDate, estimated_minutes: learningMinutes },
+        { user_id: session.user.id, plan_id: planData.id, topic_id: topic.id, title: `Practice & recall: ${topic.name}`, scheduled_date: scheduledDate, estimated_minutes: practiceMinutes },
+      ];
+    }).flat();
+    if (generatedTasks.length === 0) {
+      await supabase.from("study_plans").delete().eq("id", planData.id).eq("user_id", session.user.id);
+      setError("You have completed every topic currently in this syllabus. Great work — add or review syllabus content before creating another plan.");
+      setGeneratingPlan(false);
+      return;
+    }
+    const { data: insertedTasks, error: taskError } = await supabase.from("study_tasks").insert(generatedTasks).select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at");
+    if (taskError) {
+      await supabase.from("study_plans").delete().eq("id", planData.id).eq("user_id", session.user.id);
+      setError(taskError.message);
+      setGeneratingPlan(false);
+      return;
+    }
+    setActivePlan(planData as StudyPlan);
+    setTasks((current) => [...current, ...((insertedTasks ?? []) as StudyTask[])]);
+    setPlannerTab("today");
+    setGeneratingPlan(false);
+  }
+
   async function saveOnboarding(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!supabase || !session?.user) return;
@@ -279,6 +348,9 @@ export default function App() {
   const learningTopics = useMemo(() => subjects.reduce((sum, subject) => sum + subject.topics.filter((topic) => topic.status === "learning").length, 0), [subjects]);
   const percentComplete = totalTopics ? Math.round((completedTopics / totalTopics) * 100) : 0;
   const today=localDate();
+  const weeklyPlanTasks=tasks.filter((task) => task.plan_id === activePlan?.id);
+  const completedPlanTasks=weeklyPlanTasks.filter((task) => task.status === "completed").length;
+  const planIsComplete=weeklyPlanTasks.length > 0 && completedPlanTasks === weeklyPlanTasks.length;
   const visibleTasks=tasks.filter(t=>plannerTab==="completed"?t.status==="completed":t.status!=="completed"&&(plannerTab==="overdue"?t.scheduled_date<today:plannerTab==="upcoming"?t.scheduled_date>today:t.scheduled_date===today));
   const todayTasks=tasks.filter(t=>t.scheduled_date===today);
   const plannedMinutes=todayTasks.reduce((n,t)=>n+(t.estimated_minutes??0),0);
@@ -338,6 +410,15 @@ export default function App() {
           <span className="eyebrow"><span className="status-dot" /> STUDENT SPACE · GATE {profile?.exam_year ?? 2027}</span>
           <h1>{profile?.display_name ? `Welcome, ${profile.display_name.split(" ")[0]}.` : "Your preparation"}<br /><span>starts here.</span></h1>
           <p className="setup-copy">Signed in as <strong>{session.user.email}</strong>. Daily target: <strong>{profile?.daily_available_minutes ?? 120} minutes</strong>. Your progress is saved to your account.</p>
+          <section className="weekly-plan">
+            <div className="section-heading"><div><span className="eyebrow">YOUR PERSONAL ROADMAP</span><h2>Next 7 days</h2></div><span className="section-count">{activePlan ? `${completedPlanTasks}/${weeklyPlanTasks.length} tasks done` : "Ready to build"}</span></div>
+            {!activePlan ? (
+              <div className="weekly-plan-empty"><div><h3>Turn your study target into a real plan.</h3><p>We will pick your next unfinished syllabus topics, prioritise topics you are already learning, and split each day into learning plus practice within your available time.</p></div><button className="primary-button" type="button" onClick={generateSevenDayPlan} disabled={generatingPlan || loadingSyllabus || loadingTasks || subjects.length === 0}>{generatingPlan ? "Building your week…" : "Build my 7-day plan"}</button></div>
+            ) : (
+              <div className="weekly-plan-card"><div className="weekly-plan-top"><div><strong>{activePlan.title}</strong><small>{activePlan.start_date} — {activePlan.target_date} · {profile?.daily_available_minutes ?? 120} min/day target</small></div><span className="weekly-plan-progress">{weeklyPlanTasks.length ? Math.round(completedPlanTasks / weeklyPlanTasks.length * 100) : 0}%</span></div><div className="progress-track"><span style={{ width: `${weeklyPlanTasks.length ? completedPlanTasks / weeklyPlanTasks.length * 100 : 0}%` }} /></div><div className="weekly-plan-days">{Array.from({ length: 7 }, (_, dayIndex) => { const dayDate = dateAfter(dayIndex); const dayTasks = weeklyPlanTasks.filter((task) => task.scheduled_date === dayDate); return <div className="weekly-plan-day" key={dayDate}><div className="weekly-plan-day-heading"><strong>Day {dayIndex + 1}</strong><span>{new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short" }).format(new Date(`${dayDate}T12:00:00`))}</span></div>{dayTasks.length ? dayTasks.map((task) => { const linkedTopic = subjects.flatMap((subject) => subject.topics).find((topic) => topic.id === task.topic_id); return <div className="weekly-plan-task" key={task.id}><button className={`task-check ${task.status === "completed" ? "checked" : ""}`} type="button" aria-label={task.status === "completed" ? "Mark task pending" : "Mark task completed"} onClick={() => toggleTask(task)}>{task.status === "completed" ? "✓" : ""}</button><div><strong className={task.status === "completed" ? "task-done" : ""}>{task.title}</strong><small>{linkedTopic?.name ?? "Syllabus topic"} · {task.estimated_minutes} min</small></div></div>; }) : <p className="weekly-plan-rest">No new topic scheduled for this day.</p>}</div>; })}</div>{planIsComplete && <div className="weekly-plan-finish"><p>Week complete. Your next set of unfinished topics is ready.</p><button className="primary-button" type="button" onClick={generateSevenDayPlan} disabled={generatingPlan}>{generatingPlan ? "Building…" : "Build next 7 days"}</button></div>}</div>
+            )}
+          </section>
+
           <div className="progress-overview">
             <div className="progress-heading"><div><span className="eyebrow">YOUR SYLLABUS</span><h2>Preparation progress</h2></div><strong>{percentComplete}%</strong></div>
             <div className="progress-track"><span style={{ width: `${percentComplete}%` }} /></div>
