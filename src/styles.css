@@ -132,3 +132,30 @@ a{color:inherit;text-decoration:none}
 .onboarding-minutes input{max-width:180px}
 .onboarding-minutes span{font:10px 'DM Mono',monospace;color:var(--muted)}
 @media(max-width:600px){.onboarding-panel{padding:48px 0}.onboarding-minutes input{max-width:130px}}
+
+
+/* Personal seven-day study roadmap */
+.weekly-plan{margin:34px 0 42px;padding:28px;border:1px solid #ffffff20;border-radius:13px;background:linear-gradient(135deg,#a8f06a0b,#ffffff04)}
+.weekly-plan-empty{display:flex;align-items:center;justify-content:space-between;gap:22px;padding:22px;border:1px solid #ffffff18;border-radius:9px;background:#090e1b66}
+.weekly-plan-empty h3{font-size:16px;margin:0 0 8px;letter-spacing:-.03em}
+.weekly-plan-empty p{font-size:11px;line-height:1.7;color:var(--muted);max-width:470px;margin:0}
+.weekly-plan-empty .primary-button{white-space:nowrap;flex:0 0 auto}
+.weekly-plan-card{padding:20px;border:1px solid #ffffff1c;border-radius:10px;background:#090e1b70}
+.weekly-plan-top{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:15px}
+.weekly-plan-top strong{display:block;font-size:13px}
+.weekly-plan-top small{display:block;color:var(--muted);font-size:9px;margin-top:6px}
+.weekly-plan-progress{font:20px 'DM Mono',monospace;color:var(--accent)}
+.weekly-plan-days{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:18px}
+.weekly-plan-day{padding:13px;border:1px solid #ffffff16;border-radius:8px;background:#ffffff04;min-width:0}
+.weekly-plan-day-heading{display:flex;justify-content:space-between;gap:8px;margin-bottom:12px}
+.weekly-plan-day-heading strong{font-size:10px}
+.weekly-plan-day-heading span{font:9px 'DM Mono',monospace;color:var(--muted)}
+.weekly-plan-task{display:flex;align-items:flex-start;gap:9px;padding:9px 0;border-top:1px solid #ffffff12}
+.weekly-plan-task .task-check{margin-top:1px}
+.weekly-plan-task>div{min-width:0;display:grid;gap:4px}
+.weekly-plan-task strong{font-size:10px;line-height:1.45}
+.weekly-plan-task small{font-size:9px;color:var(--muted)}
+.weekly-plan-rest{font-size:9px;color:var(--muted);margin:0}
+.weekly-plan-finish{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-top:18px;padding-top:16px;border-top:1px solid #ffffff18}
+.weekly-plan-finish p{font-size:11px;color:var(--accent);margin:0}
+@media(max-width:650px){.weekly-plan{padding:17px}.weekly-plan-empty,.weekly-plan-finish{align-items:stretch;flex-direction:column}.weekly-plan-days{grid-template-columns:1fr}.weekly-plan-empty .primary-button{width:100%}}
