@@ -7,6 +7,9 @@ type TopicStatus = "not_started" | "learning" | "completed";
 type Topic = { id: string; name: string; description: string | null; sort_order: number; status: TopicStatus };
 type Subject = { id: string; name: string; sort_order: number; topics: Topic[] };
 type Profile = { display_name: string | null; exam_year: number | null };
+type StudyTask = { id:string; title:string; topic_id:string|null; scheduled_date:string; estimated_minutes:number|null; status:"pending"|"completed"; completed_at:string|null };
+type PlannerTab = "today"|"overdue"|"upcoming"|"completed";
+const localDate = () => { const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -23,6 +26,15 @@ export default function App() {
   const [loadingSyllabus, setLoadingSyllabus] = useState(false);
   const [expandedSubject, setExpandedSubject] = useState<string | null>(null);
   const [savingTopic, setSavingTopic] = useState<string | null>(null);
+  const [tasks,setTasks]=useState<StudyTask[]>([]);
+  const [loadingTasks,setLoadingTasks]=useState(false);
+  const [savingTask,setSavingTask]=useState(false);
+  const [plannerTab,setPlannerTab]=useState<PlannerTab>("today");
+  const [taskTitle,setTaskTitle]=useState("");
+  const [taskTopic,setTaskTopic]=useState("");
+  const [taskDate,setTaskDate]=useState(localDate());
+  const [taskMinutes,setTaskMinutes]=useState("45");
+  const [editingTaskId,setEditingTaskId]=useState<string|null>(null);
 
   useEffect(() => {
     if (!supabase) {
@@ -124,6 +136,20 @@ export default function App() {
     return () => { alive = false; };
   }, [session?.user.id]);
 
+  useEffect(() => {
+    if (!session?.user || !supabase) { setTasks([]); return; }
+    let alive=true;
+    async function loadTasks() {
+      setLoadingTasks(true);
+      const {data,error:taskError}=await supabase!.from("study_tasks").select("id,title,topic_id,scheduled_date,estimated_minutes,status,completed_at").eq("user_id",session!.user.id).order("scheduled_date").order("created_at",{ascending:false});
+      if(!alive)return;
+      if(taskError)setError(taskError.message); else setTasks((data??[]) as StudyTask[]);
+      setLoadingTasks(false);
+    }
+    loadTasks();
+    return()=>{alive=false;};
+  },[session?.user.id]);
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!supabase) return;
@@ -178,6 +204,22 @@ export default function App() {
     setSavingTopic(null);
   }
 
+  function resetTaskForm(){setTaskTitle("");setTaskTopic("");setTaskDate(localDate());setTaskMinutes("45");setEditingTaskId(null);}
+  function beginEditTask(task:StudyTask){setTaskTitle(task.title);setTaskTopic(task.topic_id??"");setTaskDate(task.scheduled_date);setTaskMinutes(String(task.estimated_minutes??45));setEditingTaskId(task.id);setPlannerTab(task.scheduled_date<localDate()&&task.status!=="completed"?"overdue":task.scheduled_date>localDate()&&task.status!=="completed"?"upcoming":task.status==="completed"?"completed":"today");document.getElementById("planner-form")?.scrollIntoView({behavior:"smooth",block:"center"});}
+  async function saveTask(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();if(!supabase||!session?.user)return;
+    const minutes=Number(taskMinutes);
+    if(!taskTitle.trim()||!taskDate||!Number.isInteger(minutes)||minutes<5||minutes>480){setError("Enter a task title and duration between 5 and 480 minutes.");return;}
+    setSavingTask(true);setError("");
+    const payload={title:taskTitle.trim(),topic_id:taskTopic||null,scheduled_date:taskDate,estimated_minutes:minutes,user_id:session.user.id};
+    const result=editingTaskId?await supabase.from("study_tasks").update(payload).eq("id",editingTaskId).select("id,title,topic_id,scheduled_date,estimated_minutes,status,completed_at").single():await supabase.from("study_tasks").insert(payload).select("id,title,topic_id,scheduled_date,estimated_minutes,status,completed_at").single();
+    if(result.error)setError(result.error.message);else{const saved=result.data as StudyTask;setTasks(current=>editingTaskId?current.map(t=>t.id===saved.id?saved:t):[saved,...current]);resetTaskForm();setPlannerTab(saved.scheduled_date<localDate()?"overdue":saved.scheduled_date>localDate()?"upcoming":"today");}
+    setSavingTask(false);
+  }
+  async function toggleTask(task:StudyTask){if(!supabase)return;const status=task.status==="completed"?"pending":"completed";const completed_at=status==="completed"?new Date().toISOString():null;const {data,error:err}=await supabase.from("study_tasks").update({status,completed_at}).eq("id",task.id).select("id,title,topic_id,scheduled_date,estimated_minutes,status,completed_at").single();if(err)setError(err.message);else setTasks(current=>current.map(t=>t.id===task.id?data as StudyTask:t));}
+  async function deleteTask(task:StudyTask){if(!supabase||!window.confirm(`Delete "${task.title}"?`))return;const {error:err}=await supabase.from("study_tasks").delete().eq("id",task.id);if(err)setError(err.message);else{setTasks(current=>current.filter(t=>t.id!==task.id));if(editingTaskId===task.id)resetTaskForm();}}
+  async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const d=new Date();d.setDate(d.getDate()+1);const next=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);const {data,error:err}=await supabase.from("study_tasks").update({scheduled_date:next}).eq("id",task.id).select("id,title,topic_id,scheduled_date,estimated_minutes,status,completed_at").single();if(err)setError(err.message);else setTasks(current=>current.map(t=>t.id===task.id?data as StudyTask:t));}
+
   async function handleSignOut() {
     if (!supabase) return;
     setError("");
@@ -189,6 +231,12 @@ export default function App() {
   const completedTopics = useMemo(() => subjects.reduce((sum, subject) => sum + subject.topics.filter((topic) => topic.status === "completed").length, 0), [subjects]);
   const learningTopics = useMemo(() => subjects.reduce((sum, subject) => sum + subject.topics.filter((topic) => topic.status === "learning").length, 0), [subjects]);
   const percentComplete = totalTopics ? Math.round((completedTopics / totalTopics) * 100) : 0;
+  const today=localDate();
+  const visibleTasks=tasks.filter(t=>plannerTab==="completed"?t.status==="completed":t.status!=="completed"&&(plannerTab==="overdue"?t.scheduled_date<today:plannerTab==="upcoming"?t.scheduled_date>today:t.scheduled_date===today));
+  const todayTasks=tasks.filter(t=>t.scheduled_date===today);
+  const plannedMinutes=todayTasks.reduce((n,t)=>n+(t.estimated_minutes??0),0);
+  const completedMinutes=todayTasks.filter(t=>t.status==="completed").reduce((n,t)=>n+(t.estimated_minutes??0),0);
+  const dailyPercent=plannedMinutes?Math.min(100,Math.round(completedMinutes/plannedMinutes*100)):0;
   const title = mode === "signup" ? "Create your account" : mode === "reset" ? "Reset your password" : "Welcome back";
   const submitLabel = mode === "signup" ? "Create account" : mode === "reset" ? "Send reset link" : "Sign in";
 
@@ -255,6 +303,22 @@ export default function App() {
               })}
             </div>
           )}
+          <section className="planner-section" id="planner">
+            <div className="section-heading"><div><span className="eyebrow">TURN PLANS INTO ACTION</span><h2>Study Planner</h2></div><span className="section-count">{tasks.length} total tasks</span></div>
+            <div className="planner-summary"><div className="planner-summary-top"><div><span className="eyebrow">TODAY'S STUDY TIME</span><strong>{completedMinutes} <small>/ {plannedMinutes} min</small></strong></div><span className="planner-percent">{dailyPercent}%</span></div><div className="progress-track"><span style={{width:`${dailyPercent}%`}}/></div><p>{plannedMinutes?Math.max(0,plannedMinutes-completedMinutes)+" minutes remaining from today's plan":"Add your first task to build today's plan."}</p></div>
+            <form id="planner-form" className="task-form" onSubmit={saveTask}>
+              <div className="task-form-heading"><strong>{editingTaskId?"Edit study task":"Quick add a task"}</strong><span>5–480 minutes</span></div>
+              <label>Task title<input value={taskTitle} onChange={e=>setTaskTitle(e.target.value)} placeholder="e.g. Practise linked list problems" maxLength={120} required/></label>
+              <div className="task-form-grid">
+                <label>Syllabus topic<select value={taskTopic} onChange={e=>setTaskTopic(e.target.value)}><option value="">No topic linked</option>{subjects.map(s=><optgroup key={s.id} label={s.name}>{s.topics.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>)}</select></label>
+                <label>Study date<input type="date" value={taskDate} onChange={e=>setTaskDate(e.target.value)} required/></label>
+                <label>Minutes<input type="number" min="5" max="480" step="5" value={taskMinutes} onChange={e=>setTaskMinutes(e.target.value)} required/></label>
+              </div>
+              <div className="task-form-actions"><button className="primary-button" type="submit" disabled={savingTask}>{savingTask?"Saving…":editingTaskId?"Save changes":"Add task"}</button>{editingTaskId&&<button className="secondary-button" type="button" onClick={resetTaskForm}>Cancel edit</button>}</div>
+            </form>
+            <div className="planner-tabs" role="tablist" aria-label="Study task filters">{(["today","overdue","upcoming","completed"] as PlannerTab[]).map(tab=><button key={tab} type="button" role="tab" aria-selected={plannerTab===tab} className={plannerTab===tab?"active":""} onClick={()=>setPlannerTab(tab)}>{tab[0].toUpperCase()+tab.slice(1)} <span>{tasks.filter(t=>tab==="completed"?t.status==="completed":t.status!=="completed"&&(tab==="today"?t.scheduled_date===today:tab==="overdue"?t.scheduled_date<today:t.scheduled_date>today)).length}</span></button>)}</div>
+            <div className="task-list">{loadingTasks?<p className="muted">Loading your study tasks…</p>:visibleTasks.length===0?<div className="empty-state"><h3>Nothing here yet</h3><p>{plannerTab==="today"?"Add a task above to give your study session direction.":`No ${plannerTab} tasks right now.`}</p></div>:visibleTasks.map(task=>{const linked=subjects.flatMap(s=>s.topics).find(t=>t.id===task.topic_id);return <article className={`task-card ${task.scheduled_date<today&&task.status!=="completed"?"task-overdue":""}`} key={task.id}><button className={`task-check ${task.status==="completed"?"checked":""}`} type="button" aria-label={task.status==="completed"?"Mark task pending":"Mark task completed"} onClick={()=>toggleTask(task)}>{task.status==="completed"?"✓":""}</button><div className="task-card-main"><strong className={task.status==="completed"?"task-done":""}>{task.title}</strong><small>{linked?.name??"Independent study"} · {task.estimated_minutes??"—"} min · {task.scheduled_date}</small></div><div className="task-card-actions"><button type="button" onClick={()=>beginEditTask(task)}>Edit</button>{task.scheduled_date<today&&task.status!=="completed"&&<button type="button" onClick={()=>moveTaskToTomorrow(task)}>Tomorrow</button>}<button type="button" className="task-delete" onClick={()=>deleteTask(task)}>Delete</button></div></article>;})}</div>
+          </section>
           <div className="dashboard-actions"><a className="source-link" href="https://gate2027.iitm.ac.in/exam_papers_and_syllabus" target="_blank" rel="noreferrer">Official IIT Madras syllabus ↗</a><button className="secondary-button signout-button" onClick={handleSignOut}>Sign out</button></div>
         </section>
       ) : (
