@@ -95,7 +95,7 @@ export default function App() {
         if (progressResult.error) throw progressResult.error;
 
         const statusByTopic = new Map<string, TopicStatus>(
-          (progressResult.data ?? []).map((row: { topic_id: string; status: TopicStatus }) => [row.topic_id, row.status]),
+          (progressResult.data ?? []).map((row: { topic_id: string; status: TopicStatus }) => [row.topic_id, row.status] as [string, TopicStatus]),
         );
         const topicsBySubject = new Map<string, Topic[]>();
         for (const topic of topicResult.data ?? []) {
