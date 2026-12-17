@@ -335,18 +335,18 @@ export default function App() {
         </section>
       ) : session ? (
         <section className="dashboard-panel">
-          <span className="eyebrow"><span className="status-dot" /> STUDENT SPACE · GATE 2027</span>
+          <span className="eyebrow"><span className="status-dot" /> STUDENT SPACE · GATE {profile?.exam_year ?? 2027}</span>
           <h1>{profile?.display_name ? `Welcome, ${profile.display_name.split(" ")[0]}.` : "Your preparation"}<br /><span>starts here.</span></h1>
-          <p className="setup-copy">Signed in as <strong>{session.user.email}</strong>. Your syllabus progress is saved to your account.</p>
+          <p className="setup-copy">Signed in as <strong>{session.user.email}</strong>. Daily target: <strong>{profile?.daily_available_minutes ?? 120} minutes</strong>. Your progress is saved to your account.</p>
           <div className="progress-overview">
             <div className="progress-heading"><div><span className="eyebrow">YOUR SYLLABUS</span><h2>Preparation progress</h2></div><strong>{percentComplete}%</strong></div>
             <div className="progress-track"><span style={{ width: `${percentComplete}%` }} /></div>
             <div className="progress-stats"><span>{completedTopics} completed</span><span>{learningTopics} learning</span><span>{totalTopics} topics</span></div>
           </div>
 
-          <div className="section-heading"><div><span className="eyebrow">OFFICIAL SYLLABUS</span><h2>GATE CS · 2027</h2></div><span className="section-count">{subjects.length} subjects</span></div>
+          <div className="section-heading"><div><span className="eyebrow">OFFICIAL SYLLABUS</span><h2>GATE {branches.find((branch) => branch.id === profile?.branch_id)?.code ?? "CS"} · {profile?.exam_year ?? 2027}</h2></div><span className="section-count">{subjects.length} subjects</span></div>
           {loadingSyllabus ? <p className="muted">Loading your syllabus…</p> : subjects.length === 0 ? (
-            <div className="empty-state"><h3>Syllabus is not available yet</h3><p>We couldn't find the published GATE 2027 syllabus. Check that migration 004 has been run in Supabase.</p></div>
+            <div className="empty-state"><h3>Syllabus is not available yet</h3><p>A published syllabus for GATE {profile?.exam_year ?? 2027} is not available for this paper yet. Your profile and study preferences are saved.</p></div>
           ) : (
             <div className="subject-list">
               {subjects.map((subject, index) => {
