@@ -437,8 +437,9 @@ export default function App() {
             </label>
             <label>Target GATE exam year
               <select value={onboardingExamYear} onChange={(event) => setOnboardingExamYear(event.target.value)}>
-                {[2027, 2028, 2029, 2030, 2031, 2032].map((year) => <option key={year} value={year}>GATE {year}</option>)}
+                <option value="2027">GATE 2027</option>
               </select>
+              <small>Currently, the published syllabus available in Gate Companion is GATE 2027 CS. More papers and years will appear when their syllabus is reviewed and added.</small>
             </label>
             <label>How much time can you study daily?
               <div className="onboarding-minutes"><input type="number" min="30" max="600" step="15" value={dailyAvailableMinutes} onChange={(event) => setDailyAvailableMinutes(event.target.value)} required /><span>minutes / day</span></div>
@@ -449,11 +450,18 @@ export default function App() {
           </form>
         </section>
       ) : session ? (
-        <section className="dashboard-panel">
+        <section className="dashboard-panel" id="overview">
+          <nav className="workspace-nav" aria-label="Preparation workspace">
+            <a href="#overview" className="workspace-nav-home">Overview</a>
+            <a href="#roadmap">7-day roadmap</a>
+            <a href="#progress">Progress</a>
+            <a href="#syllabus">Syllabus</a>
+            <a href="#planner">Study planner</a>
+          </nav>
           <span className="eyebrow"><span className="status-dot" /> STUDENT SPACE · GATE {profile?.exam_year ?? 2027}</span>
           <h1>{profile?.display_name ? `Welcome, ${profile.display_name.split(" ")[0]}.` : "Your preparation"}<br /><span>starts here.</span></h1>
           <p className="setup-copy">Signed in as <strong>{session.user.email}</strong>. Daily target: <strong>{profile?.daily_available_minutes ?? 120} minutes</strong>. Your progress is saved to your account.</p>
-          <section className="weekly-plan">
+          <section className="weekly-plan" id="roadmap">
             <div className="section-heading"><div><span className="eyebrow">YOUR PERSONAL ROADMAP</span><h2>Next 7 days</h2></div><span className="section-count">{activePlan ? `${completedPlanTasks}/${weeklyPlanTasks.length} tasks done` : "Ready to build"}</span></div>
             {!activePlan ? (
               <div className="weekly-plan-empty"><div><h3>Turn your study target into a real plan.</h3><p>We will pick your next unfinished syllabus topics, prioritise topics you are already learning, and split each day into learning plus practice within your available time.</p></div><button className="primary-button" type="button" onClick={generateSevenDayPlan} disabled={generatingPlan || loadingSyllabus || loadingTasks || subjects.length === 0}>{generatingPlan ? "Building your week…" : "Build my 7-day plan"}</button></div>
@@ -462,13 +470,13 @@ export default function App() {
             )}
           </section>
 
-          <div className="progress-overview">
+          <div className="progress-overview" id="progress">
             <div className="progress-heading"><div><span className="eyebrow">YOUR SYLLABUS</span><h2>Preparation progress</h2></div><strong>{percentComplete}%</strong></div>
             <div className="progress-track"><span style={{ width: `${percentComplete}%` }} /></div>
             <div className="progress-stats"><span>{completedTopics} completed</span><span>{learningTopics} learning</span><span>{totalTopics} topics</span></div>
           </div>
 
-          <div className="section-heading"><div><span className="eyebrow">OFFICIAL SYLLABUS</span><h2>GATE {branches.find((branch) => branch.id === profile?.branch_id)?.code ?? "CS"} · {profile?.exam_year ?? 2027}</h2></div><span className="section-count">{subjects.length} subjects</span></div>
+          <div className="section-heading" id="syllabus"><div><span className="eyebrow">OFFICIAL SYLLABUS</span><h2>GATE {branches.find((branch) => branch.id === profile?.branch_id)?.code ?? "CS"} · {profile?.exam_year ?? 2027}</h2></div><span className="section-count">{subjects.length} subjects</span></div>
           {loadingSyllabus ? <p className="muted">Loading your syllabus…</p> : subjects.length === 0 ? (
             <div className="empty-state"><h3>Syllabus is not available yet</h3><p>A published syllabus for GATE {profile?.exam_year ?? 2027} is not available for this paper yet. Your profile and study preferences are saved.</p></div>
           ) : (
