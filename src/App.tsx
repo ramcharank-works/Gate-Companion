@@ -238,6 +238,7 @@ export default function App() {
 
   function addTopicToPlanner() {
     if (!selectedTopic) return;
+    setFocusRunning(false);
     setTaskTitle(`Study: ${selectedTopic.name}`);
     setTaskTopic(selectedTopic.id);
     setTaskDate(localDate());
@@ -265,6 +266,7 @@ export default function App() {
     if (saveError) {
       setError(saveError.message);
     } else {
+      setSelectedTopic((current) => current?.id === topic.id ? { ...current, status: nextStatus } : current);
       setSubjects((current) => current.map((subject) => ({
         ...subject,
         topics: subject.topics.map((item) => item.id === topic.id ? { ...item, status: nextStatus } : item),
