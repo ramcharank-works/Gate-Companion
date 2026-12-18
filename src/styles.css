@@ -159,3 +159,30 @@ a{color:inherit;text-decoration:none}
 .weekly-plan-finish{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-top:18px;padding-top:16px;border-top:1px solid #ffffff18}
 .weekly-plan-finish p{font-size:11px;color:var(--accent);margin:0}
 @media(max-width:650px){.weekly-plan{padding:17px}.weekly-plan-empty,.weekly-plan-finish{align-items:stretch;flex-direction:column}.weekly-plan-days{grid-template-columns:1fr}.weekly-plan-empty .primary-button{width:100%}}
+
+
+/* Topic study workspace */
+.topic-study-link{display:inline-block;margin-top:9px;padding:0;border:0;background:none;color:var(--accent);font:10px 'DM Mono',monospace;text-decoration:underline;text-underline-offset:4px}
+.study-modal-backdrop{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:20px;background:#050812d9;backdrop-filter:blur(10px)}
+.study-modal{width:min(760px,100%);max-height:min(90vh,900px);overflow:auto;border:1px solid #ffffff28;border-radius:16px;background:#10182a;padding:clamp(20px,4vw,32px);box-shadow:0 30px 100px #0009}
+.study-modal-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.study-modal-top h2{font-size:clamp(24px,4vw,36px);letter-spacing:-.06em;margin:12px 0 0}
+.study-close{width:34px;height:34px;border:1px solid #ffffff25;border-radius:8px;background:#ffffff0b;color:#f4f6fb;font-size:23px;line-height:1}
+.study-description{font-size:12px;line-height:1.8;color:#aebbd0;margin:18px 0 22px}
+.study-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.study-steps article{padding:15px;border:1px solid #ffffff18;border-radius:9px;background:#ffffff06}
+.study-steps article>span{font:9px 'DM Mono',monospace;color:var(--accent)}
+.study-steps article strong{display:block;margin:12px 0 7px;font-size:12px}
+.study-steps article p{font-size:10px;line-height:1.7;color:var(--muted);margin:0}
+.focus-panel{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-top:14px;padding:18px;border:1px solid #a8f06a35;border-radius:10px;background:#a8f06a0a}
+.focus-panel>div:first-child{display:grid;gap:5px}
+.focus-panel>div:first-child strong{font:32px 'DM Mono',monospace;letter-spacing:-.06em}
+.focus-panel>div:first-child small{font-size:10px;color:var(--muted)}
+.focus-finished{color:var(--accent)}
+.focus-actions{display:flex;gap:8px;flex-wrap:wrap}
+.focus-actions .primary-button,.focus-actions .secondary-button{min-height:40px}
+.study-modal-footer{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin-top:18px;padding-top:18px;border-top:1px solid #ffffff18}
+.study-modal-footer label{display:grid;gap:7px;color:#cbd5e5;font-size:10px}
+.study-modal-footer select{min-height:40px;min-width:145px;border:1px solid #ffffff24;border-radius:7px;background:#090e1b;color:#f4f6fb;padding:0 9px;font:11px 'Manrope',sans-serif}
+.study-modal-footer .primary-button{min-height:40px}
+@media(max-width:620px){.study-steps{grid-template-columns:1fr}.study-steps article{padding:13px}.focus-panel,.study-modal-footer{align-items:stretch;flex-direction:column}.focus-actions .primary-button,.focus-actions .secondary-button,.study-modal-footer .primary-button{flex:1}.study-modal-backdrop{padding:10px}.study-modal{max-height:94vh;padding:18px}}
