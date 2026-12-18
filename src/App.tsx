@@ -11,6 +11,7 @@ type ExamBranch = { id: string; code: string; name: string };
 type StudyTask = { id:string; title:string; topic_id:string|null; plan_id?:string|null; scheduled_date:string; estimated_minutes:number|null; status:"pending"|"completed"; completed_at:string|null };
 type StudyPlan = { id:string; title:string; start_date:string|null; target_date:string|null; status:"active"|"paused"|"completed"|"archived" };
 type PlannerTab = "today"|"overdue"|"upcoming"|"completed";
+type RevisionItem = { id:string; topic_id:string; due_at:string; interval_days:number; last_reviewed_at:string|null; review_count:number; status:"scheduled"|"completed" };
 const localDate = () => { const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
 const dateOffset = (baseDate:string, days:number) => { const d=new Date(`${baseDate}T12:00:00`); d.setDate(d.getDate()+days); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
 const dateAfter = (days:number) => dateOffset(localDate(), days);
@@ -50,6 +51,10 @@ export default function App() {
   const [selectedTopic, setSelectedTopic] = useState<Topic | null>(null);
   const [focusSeconds, setFocusSeconds] = useState(25 * 60);
   const [focusRunning, setFocusRunning] = useState(false);
+  const [revisionItems, setRevisionItems] = useState<RevisionItem[]>([]);
+  const [savingRevision, setSavingRevision] = useState<string|null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [practiceTopic, setPracticeTopic] = useState<Topic|null>(null);
 
   useEffect(() => {
     if (!supabase) {
@@ -184,13 +189,15 @@ export default function App() {
     let alive=true;
     async function loadTasks() {
       setLoadingTasks(true);
-      const [taskResult,planResult]=await Promise.all([
+      const [taskResult,planResult,revisionResult]=await Promise.all([
         supabase!.from("study_tasks").select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at").eq("user_id",session!.user.id).order("scheduled_date").order("created_at",{ascending:false}),
         supabase!.from("study_plans").select("id,title,start_date,target_date,status").eq("user_id",session!.user.id).eq("status","active").order("created_at",{ascending:false}).limit(1).maybeSingle(),
+        supabase!.from("revision_items").select("id,topic_id,due_at,interval_days,last_reviewed_at,review_count,status").eq("user_id",session!.user.id).order("due_at"),
       ]);
       if(!alive)return;
       if(taskResult.error)setError(taskResult.error.message); else setTasks((taskResult.data??[]) as StudyTask[]);
       if(planResult.error)setError(planResult.error.message); else setActivePlan(planResult.data as StudyPlan|null);
+      if(revisionResult.error)setError(revisionResult.error.message); else setRevisionItems((revisionResult.data??[]) as RevisionItem[]);
       setLoadingTasks(false);
     }
     loadTasks();
@@ -228,6 +235,30 @@ export default function App() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function scheduleRevision(topic:Topic) {
+    if(!supabase||!session?.user)return;
+    setSavingRevision(topic.id);setError("");
+    const dueAt=new Date(Date.now()+24*60*60*1000).toISOString();
+    const result=await supabase.from("revision_items").upsert({user_id:session.user.id,topic_id:topic.id,due_at:dueAt,interval_days:1,status:"scheduled"},{onConflict:"user_id,topic_id"}).select("id,topic_id,due_at,interval_days,last_reviewed_at,review_count,status").single();
+    if(result.error)setError(result.error.message);else setRevisionItems(current=>[...current.filter(item=>item.topic_id!==topic.id),result.data as RevisionItem]);
+    setSavingRevision(null);
+  }
+  async function completeRevision(item:RevisionItem) {
+    if(!supabase)return;setSavingRevision(item.topic_id);setError("");
+    const nextInterval=Math.min(Math.max(1,item.interval_days*2),30);const now=new Date();
+    const {data,error:err}=await supabase.from("revision_items").update({last_reviewed_at:now.toISOString(),review_count:item.review_count+1,interval_days:nextInterval,due_at:new Date(now.getTime()+nextInterval*86400000).toISOString(),status:"scheduled"}).eq("id",item.id).select("id,topic_id,due_at,interval_days,last_reviewed_at,review_count,status").single();
+    if(err)setError(err.message);else setRevisionItems(current=>current.map(row=>row.id===item.id?data as RevisionItem:row));setSavingRevision(null);
+  }
+  async function removeRevision(item:RevisionItem) {
+    if(!supabase)return;const {error:err}=await supabase.from("revision_items").delete().eq("id",item.id);if(err)setError(err.message);else setRevisionItems(current=>current.filter(row=>row.id!==item.id));
+  }
+  async function saveProfileSettings(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();if(!supabase||!session?.user)return;const minutes=Number(dailyAvailableMinutes);
+    if(!onboardingName.trim()||!Number.isInteger(minutes)||minutes<30||minutes>600){setError("Enter a name and a daily target between 30 and 600 minutes.");return;}
+    setSavingProfile(true);setError("");const {data,error:err}=await supabase.from("student_profiles").upsert({id:session.user.id,display_name:onboardingName.trim(),branch_id:onboardingBranchId,exam_year:Number(onboardingExamYear),daily_available_minutes:minutes,updated_at:new Date().toISOString()}).select("display_name,exam_year,branch_id,daily_available_minutes").single();
+    if(err)setError(err.message);else{setProfile(data as Profile);setSettingsOpen(false);}setSavingProfile(false);
   }
 
   function openTopicStudy(topic: Topic) {
@@ -457,6 +488,7 @@ export default function App() {
             <a href="#progress">Progress</a>
             <a href="#syllabus">Syllabus</a>
             <a href="#planner">Study planner</a>
+            <a href="#revision">Revision</a><a href="#practice">Practice</a><a href="#insights">Insights</a><a href="#settings">Settings</a>
           </nav>
           <span className="eyebrow"><span className="status-dot" /> STUDENT SPACE · GATE {profile?.exam_year ?? 2027}</span>
           <h1>{profile?.display_name ? `Welcome, ${profile.display_name.split(" ")[0]}.` : "Your preparation"}<br /><span>starts here.</span></h1>
@@ -476,6 +508,11 @@ export default function App() {
             <div className="progress-stats"><span>{completedTopics} completed</span><span>{learningTopics} learning</span><span>{totalTopics} topics</span></div>
           </div>
 
+          <section className="planner-section" id="revision"><div className="section-heading"><div><span className="eyebrow">SPACED REVIEW</span><h2>Revision Centre</h2></div><span className="section-count">{revisionItems.length} saved topics</span></div><p className="section-help">Save topics to revisit. Each review schedules the next one further out.</p><div className="revision-list">{revisionItems.length===0?<div className="empty-state"><h3>Your revision list is empty</h3><p>Use “Add to revision” on any syllabus topic to build your review queue.</p></div>:revisionItems.map(item=>{const topic=subjects.flatMap(subject=>subject.topics).find(row=>row.id===item.topic_id);const due=item.due_at.slice(0,10)<=today;return <article className="revision-card" key={item.id}><div className="revision-main"><strong>{topic?.name??"Syllabus topic"}</strong><small>{due?"Due now":"Next review"} · {new Date(item.due_at).toLocaleDateString("en-IN")} · Reviewed {item.review_count} times · {item.interval_days}-day interval</small></div><div className="revision-actions"><button className="primary-button" type="button" disabled={savingRevision===item.topic_id} onClick={()=>completeRevision(item)}>Reviewed today</button><button className="secondary-button" type="button" onClick={()=>removeRevision(item)}>Remove</button></div></article>})}</div></section>
+          <section className="planner-section" id="practice"><div className="section-heading"><div><span className="eyebrow">ACTIVE RECALL</span><h2>Practice Centre</h2></div><span className="section-count">Topic self-practice</span></div><p className="section-help">Choose a topic, solve a question from trusted study material, then check your understanding. This is not an official GATE question bank.</p><div className="practice-picker"><label>Choose a topic<select value={practiceTopic?.id??""} onChange={event=>setPracticeTopic(subjects.flatMap(subject=>subject.topics).find(topic=>topic.id===event.target.value)??null)}><option value="">Select a syllabus topic</option>{subjects.map(subject=><optgroup key={subject.id} label={subject.name}>{subject.topics.map(topic=><option key={topic.id} value={topic.id}>{topic.name}</option>)}</optgroup>)}</select></label></div>{practiceTopic&&<div className="practice-card"><span className="eyebrow">SELF-PRACTICE SESSION</span><h3>{practiceTopic.name}</h3><p>{practiceTopic.description??"Use your notes or a trusted textbook to practise this topic."}</p><ol><li>Write the key definition or principle without looking at notes.</li><li>Solve one related example or previous-year question from a trusted source.</li><li>Explain why your method works and identify one doubt to revisit.</li></ol><div className="practice-actions"><button className="primary-button" type="button" onClick={()=>scheduleRevision(practiceTopic)}>Add to revision queue</button><button className="secondary-button" type="button" onClick={()=>openTopicStudy(practiceTopic)}>Open study space</button></div></div>}</section>
+          <section className="planner-section" id="insights"><div className="section-heading"><div><span className="eyebrow">YOUR PREPARATION DATA</span><h2>Performance Insights</h2></div><span className="section-count">Based on saved activity</span></div><div className="insights-grid"><article><span>SYLLABUS COVERAGE</span><strong>{percentComplete}%</strong><small>{completedTopics} of {totalTopics} topics completed</small></article><article><span>STUDY TASKS</span><strong>{tasks.filter(task=>task.status==="completed").length}</strong><small>of {tasks.length} tasks completed</small></article><article><span>STUDY MINUTES</span><strong>{tasks.filter(task=>task.status==="completed").reduce((sum,task)=>sum+(task.estimated_minutes??0),0)}</strong><small>minutes from completed tasks</small></article><article><span>REVISION QUEUE</span><strong>{revisionItems.length}</strong><small>topics saved to revisit</small></article></div><div className="insight-subjects">{subjects.map(subject=>{const done=subject.topics.filter(topic=>topic.status==="completed").length;const count=subject.topics.length;return <div key={subject.id}><div><strong>{subject.name}</strong><small>{done}/{count} complete</small></div><div className="progress-track"><span style={{width:`${count?done/count*100:0}%`}}/></div></div>})}</div></section>
+          <section className="planner-section" id="settings"><div className="section-heading"><div><span className="eyebrow">YOUR ACCOUNT</span><h2>Student Settings</h2></div><button className="secondary-button" type="button" onClick={()=>setSettingsOpen(!settingsOpen)}>{settingsOpen?"Close":"Edit preferences"}</button></div><div className="settings-summary"><div><span>Name</span><strong>{profile?.display_name??"Student"}</strong></div><div><span>Exam</span><strong>GATE {profile?.exam_year??2027} · {branches.find(branch=>branch.id===profile?.branch_id)?.code??"CS"}</strong></div><div><span>Daily target</span><strong>{profile?.daily_available_minutes??120} minutes</strong></div><div><span>Account</span><strong>{session.user.email}</strong></div></div>{settingsOpen&&<form className="onboarding-form settings-form" onSubmit={saveProfileSettings}><label>Your name<input value={onboardingName} onChange={event=>setOnboardingName(event.target.value)} maxLength={80} required/></label><label>GATE paper<select value={onboardingBranchId} onChange={event=>setOnboardingBranchId(event.target.value)}>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name} ({branch.code})</option>)}</select></label><label>Exam year<select value={onboardingExamYear} onChange={event=>setOnboardingExamYear(event.target.value)}><option value="2027">GATE 2027</option></select></label><label>Daily study target<div className="onboarding-minutes"><input type="number" min="30" max="600" step="15" value={dailyAvailableMinutes} onChange={event=>setDailyAvailableMinutes(event.target.value)}/><span>minutes / day</span></div></label><button className="primary-button" type="submit" disabled={savingProfile}>{savingProfile?"Saving…":"Save preferences"}</button></form>}</section>
+
           <div className="section-heading" id="syllabus"><div><span className="eyebrow">OFFICIAL SYLLABUS</span><h2>GATE {branches.find((branch) => branch.id === profile?.branch_id)?.code ?? "CS"} · {profile?.exam_year ?? 2027}</h2></div><span className="section-count">{subjects.length} subjects</span></div>
           {loadingSyllabus ? <p className="muted">Loading your syllabus…</p> : subjects.length === 0 ? (
             <div className="empty-state"><h3>Syllabus is not available yet</h3><p>A published syllabus for GATE {profile?.exam_year ?? 2027} is not available for this paper yet. Your profile and study preferences are saved.</p></div>
@@ -494,7 +531,7 @@ export default function App() {
                     {isExpanded && <div className="topic-list">
                       {subject.topics.map((topic) => (
                         <div className="topic-row" key={topic.id}>
-                          <div className="topic-copy"><strong>{topic.name}</strong>{topic.description && <p>{topic.description}</p>}<button className="topic-study-link" type="button" onClick={() => openTopicStudy(topic)}>Open study space ↗</button></div>
+                          <div className="topic-copy"><strong>{topic.name}</strong>{topic.description && <p>{topic.description}</p>}<div className="topic-inline-actions"><button className="topic-study-link" type="button" onClick={() => openTopicStudy(topic)}>Open study space ↗</button><button className="topic-study-link" type="button" disabled={savingRevision===topic.id} onClick={() => scheduleRevision(topic)}>{revisionItems.some(item=>item.topic_id===topic.id)?"Saved for revision":"Add to revision +"}</button><button className="topic-study-link" type="button" onClick={() => setPracticeTopic(topic)}>Practise ↗</button></div></div>
                           <select aria-label={`Progress for ${topic.name}`} value={topic.status} disabled={savingTopic === topic.id} onChange={(event) => updateTopicStatus(topic, event.target.value as TopicStatus)}>
                             <option value="not_started">Not started</option>
                             <option value="learning">Learning</option>
