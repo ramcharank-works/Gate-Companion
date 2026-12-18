@@ -47,6 +47,9 @@ export default function App() {
   const [taskDate,setTaskDate]=useState(localDate());
   const [taskMinutes,setTaskMinutes]=useState("45");
   const [editingTaskId,setEditingTaskId]=useState<string|null>(null);
+  const [selectedTopic, setSelectedTopic] = useState<Topic | null>(null);
+  const [focusSeconds, setFocusSeconds] = useState(25 * 60);
+  const [focusRunning, setFocusRunning] = useState(false);
 
   useEffect(() => {
     if (!supabase) {
@@ -162,6 +165,21 @@ export default function App() {
   }, [session?.user.id]);
 
   useEffect(() => {
+    if (!focusRunning) return;
+    const interval = window.setInterval(() => {
+      setFocusSeconds((remaining) => {
+        if (remaining <= 1) {
+          window.clearInterval(interval);
+          setFocusRunning(false);
+          return 0;
+        }
+        return remaining - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [focusRunning]);
+
+  useEffect(() => {
     if (!session?.user || !supabase) { setTasks([]); return; }
     let alive=true;
     async function loadTasks() {
@@ -210,6 +228,28 @@ export default function App() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function openTopicStudy(topic: Topic) {
+    setSelectedTopic(topic);
+    setFocusRunning(false);
+    setFocusSeconds(25 * 60);
+  }
+
+  function addTopicToPlanner() {
+    if (!selectedTopic) return;
+    setTaskTitle(`Study: ${selectedTopic.name}`);
+    setTaskTopic(selectedTopic.id);
+    setTaskDate(localDate());
+    setTaskMinutes("25");
+    setEditingTaskId(null);
+    setSelectedTopic(null);
+    document.getElementById("planner")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  const formatFocusTime = (seconds: number) => {
+    const minutes = Math.floor(seconds / 60);
+    return `${String(minutes).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
   }
 
   async function updateTopicStatus(topic: Topic, nextStatus: TopicStatus) {
@@ -444,7 +484,7 @@ export default function App() {
                     {isExpanded && <div className="topic-list">
                       {subject.topics.map((topic) => (
                         <div className="topic-row" key={topic.id}>
-                          <div className="topic-copy"><strong>{topic.name}</strong>{topic.description && <p>{topic.description}</p>}</div>
+                          <div className="topic-copy"><strong>{topic.name}</strong>{topic.description && <p>{topic.description}</p>}<button className="topic-study-link" type="button" onClick={() => openTopicStudy(topic)}>Open study space ↗</button></div>
                           <select aria-label={`Progress for ${topic.name}`} value={topic.status} disabled={savingTopic === topic.id} onChange={(event) => updateTopicStatus(topic, event.target.value as TopicStatus)}>
                             <option value="not_started">Not started</option>
                             <option value="learning">Learning</option>
@@ -474,6 +514,24 @@ export default function App() {
             <div className="planner-tabs" role="tablist" aria-label="Study task filters">{(["today","overdue","upcoming","completed"] as PlannerTab[]).map(tab=><button key={tab} type="button" role="tab" aria-selected={plannerTab===tab} className={plannerTab===tab?"active":""} onClick={()=>setPlannerTab(tab)}>{tab[0].toUpperCase()+tab.slice(1)} <span>{tasks.filter(t=>tab==="completed"?t.status==="completed":t.status!=="completed"&&(tab==="today"?t.scheduled_date===today:tab==="overdue"?t.scheduled_date<today:t.scheduled_date>today)).length}</span></button>)}</div>
             <div className="task-list">{loadingTasks?<p className="muted">Loading your study tasks…</p>:visibleTasks.length===0?<div className="empty-state"><h3>Nothing here yet</h3><p>{plannerTab==="today"?"Add a task above to give your study session direction.":`No ${plannerTab} tasks right now.`}</p></div>:visibleTasks.map(task=>{const linked=subjects.flatMap(s=>s.topics).find(t=>t.id===task.topic_id);return <article className={`task-card ${task.scheduled_date<today&&task.status!=="completed"?"task-overdue":""}`} key={task.id}><button className={`task-check ${task.status==="completed"?"checked":""}`} type="button" aria-label={task.status==="completed"?"Mark task pending":"Mark task completed"} onClick={()=>toggleTask(task)}>{task.status==="completed"?"✓":""}</button><div className="task-card-main"><strong className={task.status==="completed"?"task-done":""}>{task.title}</strong><small>{linked?.name??"Independent study"} · {task.estimated_minutes??"—"} min · {task.scheduled_date}</small></div><div className="task-card-actions"><button type="button" onClick={()=>beginEditTask(task)}>Edit</button>{task.scheduled_date<today&&task.status!=="completed"&&<button type="button" onClick={()=>moveTaskToTomorrow(task)}>Tomorrow</button>}<button type="button" className="task-delete" onClick={()=>deleteTask(task)}>Delete</button></div></article>;})}</div>
           </section>
+          {selectedTopic && (
+            <div className="study-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) { setFocusRunning(false); setSelectedTopic(null); } }}>
+              <section className="study-modal" role="dialog" aria-modal="true" aria-labelledby="study-modal-title">
+                <div className="study-modal-top"><div><span className="eyebrow">FOCUSED LEARNING SPACE</span><h2 id="study-modal-title">{selectedTopic.name}</h2></div><button className="study-close" type="button" onClick={() => { setFocusRunning(false); setSelectedTopic(null); }} aria-label="Close study space">×</button></div>
+                <p className="study-description">{selectedTopic.description || "Work through this syllabus topic deliberately. Start with the core idea, practise it, then test whether you can explain it without looking."}</p>
+                <div className="study-steps">
+                  <article><span>01 · UNDERSTAND</span><strong>Build the concept</strong><p>Read your class notes or textbook. Write the central idea in your own words and note any terms you cannot explain yet.</p></article>
+                  <article><span>02 · APPLY</span><strong>Work through examples</strong><p>Study one solved example, then attempt a similar problem yourself before checking the method.</p></article>
+                  <article><span>03 · RECALL</span><strong>Check your understanding</strong><p>Close your notes. Explain the idea from memory, list the key steps, and mark what needs another review.</p></article>
+                </div>
+                <div className="focus-panel">
+                  <div><span className="eyebrow">25-MINUTE FOCUS SESSION</span><strong className={focusSeconds===0?"focus-finished":""}>{focusSeconds===0?"Session complete":formatFocusTime(focusSeconds)}</strong><small>{focusSeconds===0?"Nice work. Take a short break before the next session.":"One focused block. No pressure to finish the whole topic."}</small></div>
+                  <div className="focus-actions"><button className="primary-button" type="button" onClick={() => { if (focusSeconds===0) setFocusSeconds(25*60); setFocusRunning(!focusRunning); }}>{focusRunning?"Pause":focusSeconds===0?"Start again":"Start focus"}</button><button className="secondary-button" type="button" onClick={() => { setFocusRunning(false); setFocusSeconds(25*60); }}>Reset</button></div>
+                </div>
+                <div className="study-modal-footer"><label>Topic progress<select value={selectedTopic.status} disabled={savingTopic===selectedTopic.id} onChange={(event) => updateTopicStatus(selectedTopic,event.target.value as TopicStatus)}><option value="not_started">Not started</option><option value="learning">Learning</option><option value="completed">Completed</option></select></label><button className="primary-button" type="button" onClick={addTopicToPlanner}>Add a 25-min task to planner</button></div>
+              </section>
+            </div>
+          )}
           <div className="dashboard-actions"><a className="source-link" href="https://gate2027.iitm.ac.in/exam_papers_and_syllabus" target="_blank" rel="noreferrer">Official IIT Madras syllabus ↗</a><button className="secondary-button signout-button" onClick={handleSignOut}>Sign out</button></div>
         </section>
       ) : (
