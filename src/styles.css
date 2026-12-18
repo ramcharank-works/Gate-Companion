@@ -186,3 +186,13 @@ a{color:inherit;text-decoration:none}
 .study-modal-footer select{min-height:40px;min-width:145px;border:1px solid #ffffff24;border-radius:7px;background:#090e1b;color:#f4f6fb;padding:0 9px;font:11px 'Manrope',sans-serif}
 .study-modal-footer .primary-button{min-height:40px}
 @media(max-width:620px){.study-steps{grid-template-columns:1fr}.study-steps article{padding:13px}.focus-panel,.study-modal-footer{align-items:stretch;flex-direction:column}.focus-actions .primary-button,.focus-actions .secondary-button,.study-modal-footer .primary-button{flex:1}.study-modal-backdrop{padding:10px}.study-modal{max-height:94vh;padding:18px}}
+
+
+/* Main workspace navigation */
+.workspace-nav{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:7px;overflow-x:auto;margin:0 0 34px;padding:10px 0;background:#080e1dF2;border-bottom:1px solid #ffffff1a;scrollbar-width:none}
+.workspace-nav::-webkit-scrollbar{display:none}
+.workspace-nav a{flex:0 0 auto;padding:9px 13px;border:1px solid transparent;border-radius:7px;color:#aeb9cc;text-decoration:none;font-size:10px;font-weight:700;white-space:nowrap;transition:background .18s ease,border-color .18s ease,color .18s ease}
+.workspace-nav a:hover,.workspace-nav a:focus-visible{color:var(--accent);border-color:#a8f06a45;background:#a8f06a0c;outline:none}
+.workspace-nav .workspace-nav-home{color:var(--accent);border-color:#a8f06a45;background:#a8f06a0c}
+#overview,#roadmap,#progress,#syllabus,#planner{scroll-margin-top:76px}
+@media(max-width:600px){.workspace-nav{margin:0 -2px 26px;padding:9px 0}.workspace-nav a{padding:9px 11px;font-size:9px}}
