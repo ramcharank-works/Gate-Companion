@@ -503,9 +503,10 @@ export default function App() {
           </section>
 
           <div className="progress-overview" id="progress">
-            <div className="progress-heading"><div><span className="eyebrow">YOUR SYLLABUS</span><h2>Preparation progress</h2></div><strong>{percentComplete}%</strong></div>
+            <div className="progress-heading"><div><span className="eyebrow">YOUR SYLLABUS</span><h2>Syllabus coverage</h2></div><strong>{percentComplete}%</strong></div>
+            <p className="section-help">Based on topics you have marked as studied. This is coverage tracking, not a measure of mastery.</p>
             <div className="progress-track"><span style={{ width: `${percentComplete}%` }} /></div>
-            <div className="progress-stats"><span>{completedTopics} completed</span><span>{learningTopics} learning</span><span>{totalTopics} topics</span></div>
+            <div className="progress-stats"><span>{completedTopics} studied</span><span>{learningTopics} learning</span><span>{totalTopics} topics</span></div>
           </div>
 
           <section className="planner-section" id="revision"><div className="section-heading"><div><span className="eyebrow">SPACED REVIEW</span><h2>Revision Centre</h2></div><span className="section-count">{revisionItems.length} saved topics</span></div><p className="section-help">Save topics to revisit. Each review schedules the next one further out.</p><div className="revision-list">{revisionItems.length===0?<div className="empty-state"><h3>Your revision list is empty</h3><p>Use “Add to revision” on any syllabus topic to build your review queue.</p></div>:revisionItems.map(item=>{const topic=subjects.flatMap(subject=>subject.topics).find(row=>row.id===item.topic_id);const due=item.due_at.slice(0,10)<=today;return <article className="revision-card" key={item.id}><div className="revision-main"><strong>{topic?.name??"Syllabus topic"}</strong><small>{due?"Due now":"Next review"} · {new Date(item.due_at).toLocaleDateString("en-IN")} · Reviewed {item.review_count} times · {item.interval_days}-day interval</small></div><div className="revision-actions"><button className="primary-button" type="button" disabled={savingRevision===item.topic_id} onClick={()=>completeRevision(item)}>Reviewed today</button><button className="secondary-button" type="button" onClick={()=>removeRevision(item)}>Remove</button></div></article>})}</div></section>
@@ -525,7 +526,7 @@ export default function App() {
                   <article className="subject-card" key={subject.id}>
                     <button className="subject-toggle" type="button" aria-expanded={isExpanded} onClick={() => setExpandedSubject(isExpanded ? null : subject.id)}>
                       <span className="subject-index">{String(index + 1).padStart(2, "0")}</span>
-                      <span className="subject-main"><strong>{subject.name}</strong><small>{done}/{subject.topics.length} topics completed</small></span>
+                      <span className="subject-main"><strong>{subject.name}</strong><small>{done}/{subject.topics.length} topics studied</small></span>
                       <span className="subject-chevron">{isExpanded ? "−" : "+"}</span>
                     </button>
                     {isExpanded && <div className="topic-list">
@@ -535,7 +536,7 @@ export default function App() {
                           <select aria-label={`Progress for ${topic.name}`} value={topic.status} disabled={savingTopic === topic.id} onChange={(event) => updateTopicStatus(topic, event.target.value as TopicStatus)}>
                             <option value="not_started">Not started</option>
                             <option value="learning">Learning</option>
-                            <option value="completed">Completed</option>
+                            <option value="completed">Studied</option>
                           </select>
                         </div>
                       ))}
