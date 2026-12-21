@@ -8,9 +8,9 @@
 | Phase | Status | Exit deliverable |
 |---|---|---|
 | 0. V1 reality check | Initial audit complete; end-to-end validation outstanding | V1 audit report |
-| 1. Product blueprint | Draft prepared; owner review required | Approved product blueprint and requirements |
-| 2. Technical architecture | Not started | Approved architecture and database plan |
-| 3. Core learning system | Not started | Connected learning model |
+| 1. Product blueprint | Approved by owner; baseline docs committed | Approved product blueprint and requirements |
+| 2. Technical architecture | Proposal drafted; owner review and schema approval gates remain | Approved architecture and database plan |
+| 3. Core learning system | Initial safe UI semantics update started on development branch | Connected learning model |
 | 4. Daily intelligence | Not started | Reliable daily recommendation experience |
 | 5. Academic preparation | Not started | Reviewed content and academic integration |
 | 6. Frontend experience | Not started | Approved and implemented responsive experience |
@@ -20,8 +20,10 @@
 ## Current working branch
 
 - Baseline branch: `feature/student-onboarding`
-- Planning branch: `v2/product-blueprint`
-- No changes to V1 baseline or production database are included in this planning work.
+- Planning branch: `v2/product-blueprint` (documentation)
+- Development branch: `v2/development` (created from `feature/student-onboarding`)
+- V1 baseline branch remains unchanged.
+- No Supabase schema changes or production data changes have been made.
 
 ## Phase 0 findings to carry forward
 
@@ -40,10 +42,12 @@
 | 2026-12-21 | Use the approved eight-phase V2 roadmap | Approved |
 | 2026-12-21 | Preserve V1 and work in a separate planning/development branch | Approved |
 | 2026-12-21 | No database changes without explicit approval | Approved |
-| 2026-12-21 | Initial product blueprint and requirements | Draft for owner review |
+| 2026-12-21 | Initial product blueprint and requirements | Approved by owner on 2026-12-22 |
+| 2026-12-22 | Technical architecture proposal | Draft; no schema changes authorised |
+| 2026-12-22 | Topic completion label clarified as self-reported syllabus coverage (`Studied`) | Implemented on `v2/development`; build verification pending |
 
 ## Next actions
 
-1. Owner reviews the product blueprint and requirements.
-2. Resolve product decisions and mark approved scope.
-3. Start Phase 2 only after Phase 1 approval.
+1. Review the technical architecture proposal, especially the separation of target exam year from active published syllabus version.
+2. Finalise and approve the technical architecture and additive data-model plan.
+3. Add automated tests and extract the first pure domain rules before larger learning-system changes.
