@@ -1,0 +1,28 @@
+name: V2 development CI
+
+on:
+  push:
+    branches:
+      - v2/development
+  pull_request:
+    branches:
+      - v2/development
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Domain tests, TypeScript and production build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm install
+      - name: Run tests and production build
+        run: npm run build
