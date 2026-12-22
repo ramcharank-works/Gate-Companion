@@ -14,7 +14,9 @@ export type PlannedStudyTask = {
   topicId: string | null;
   scheduledDate: string;
   estimatedMinutes: number | null;
-  status: "pending" | "completed";
+  status: "pending" | "in_progress" | "paused" | "completed" | "cancelled";
+  isPinned?: boolean;
+  isUserEdited?: boolean;
 };
 
 export type DueRevision = {
@@ -58,17 +60,25 @@ export function recommendToday(input: TodayRecommendationInput): TodayRecommenda
   const { today, dailyAvailableMinutes } = input;
   const timezone = input.timezone ?? "Asia/Kolkata";
   const minutes = Math.max(0, Math.floor(dailyAvailableMinutes));
-  const todayTask = input.tasks.find(
-    (task) => task.scheduledDate === today && task.status === "pending",
+  const todayCandidates = input.tasks.filter(
+    (task) => task.scheduledDate === today && task.status !== "completed" && task.status !== "cancelled",
   );
+  const todayTask = todayCandidates.find((task) => task.status === "in_progress")
+    ?? todayCandidates.find((task) => task.status === "paused")
+    ?? todayCandidates.find((task) => task.status === "pending" && task.isPinned)
+    ?? todayCandidates.find((task) => task.status === "pending");
 
   if (todayTask) {
     return {
       kind: "planned-task",
       title: todayTask.title,
       taskId: todayTask.id,
-      durationMinutes: todayTask.estimatedMinutes,
-      reason: "You already committed to this work today. Keep your own plan in control before adding more study.",
+      durationMinutes: Math.min(todayTask.estimatedMinutes ?? minutes, minutes),
+      reason: todayTask.status === "in_progress"
+        ? "You already started this task. Continue it before opening another task."
+        : todayTask.status === "paused"
+          ? "This task is paused. Resume it when you are ready, or move it to a better time."
+          : "You already committed to this work today. Keep your own plan in control before adding more study.",
     };
   }
 
