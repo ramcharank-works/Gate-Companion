@@ -6,7 +6,7 @@ import { buildSevenDayPlan } from "./domain/planning/sevenDayPlan";
 
 type AuthMode = "login" | "signup" | "reset";
 type TopicStatus = "not_started" | "learning" | "completed";
-type Topic = { id: string; name: string; description: string | null; sort_order: number; status: TopicStatus };
+type Topic = { id: string; name: string; description: string | null; sort_order: number; status: TopicStatus; confidence: number | null };
 type Subject = { id: string; name: string; sort_order: number; topics: Topic[] };
 type Profile = { display_name: string | null; exam_year: number | null; branch_id: string | null; daily_available_minutes: number | null; timezone?: string };
 type ExamBranch = { id: string; code: string; name: string };
@@ -146,13 +146,13 @@ export default function App() {
 
         const [topicResult, progressResult] = await Promise.all([
           supabase!.from("topics").select("id, subject_id, name, description, sort_order").in("subject_id", subjectIds).order("sort_order"),
-          supabase!.from("topic_progress").select("topic_id, status").eq("user_id", session!.user.id),
+          supabase!.from("topic_progress").select("topic_id, status, confidence").eq("user_id", session!.user.id),
         ]);
         if (topicResult.error) throw topicResult.error;
         if (progressResult.error) throw progressResult.error;
 
-        const statusByTopic = new Map<string, TopicStatus>(
-          (progressResult.data ?? []).map((row: { topic_id: string; status: TopicStatus }) => [row.topic_id, row.status] as [string, TopicStatus]),
+        const progressByTopic = new Map<string, { status: TopicStatus; confidence: number | null }>(
+          (progressResult.data ?? []).map((row: { topic_id: string; status: TopicStatus; confidence: number | null }) => [row.topic_id, { status: row.status, confidence: row.confidence }] as [string, { status: TopicStatus; confidence: number | null }]),
         );
         const topicsBySubject = new Map<string, Topic[]>();
         for (const topic of topicResult.data ?? []) {
@@ -162,7 +162,8 @@ export default function App() {
             name: topic.name,
             description: topic.description,
             sort_order: topic.sort_order,
-            status: statusByTopic.get(topic.id) ?? "not_started",
+            status: progressByTopic.get(topic.id)?.status ?? "not_started",
+            confidence: progressByTopic.get(topic.id)?.confidence ?? null,
           });
           topicsBySubject.set(topic.subject_id, list);
         }
@@ -313,6 +314,29 @@ export default function App() {
       setSubjects((current) => current.map((subject) => ({
         ...subject,
         topics: subject.topics.map((item) => item.id === topic.id ? { ...item, status: nextStatus } : item),
+      })));
+    }
+    setSavingTopic(null);
+  }
+
+  async function updateTopicConfidence(topic: Topic, confidence: number | null) {
+    if (!supabase || !session?.user) return;
+    setSavingTopic(topic.id);
+    setError("");
+    const { error: saveError } = await supabase.from("topic_progress").upsert({
+      user_id: session.user.id,
+      topic_id: topic.id,
+      status: topic.status,
+      confidence,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "user_id,topic_id" });
+    if (saveError) {
+      setError(saveError.message);
+    } else {
+      setSelectedTopic((current) => current?.id === topic.id ? { ...current, confidence } : current);
+      setSubjects((current) => current.map((subject) => ({
+        ...subject,
+        topics: subject.topics.map((item) => item.id === topic.id ? { ...item, confidence } : item),
       })));
     }
     setSavingTopic(null);
@@ -626,7 +650,7 @@ export default function App() {
                   <div><span className="eyebrow">25-MINUTE FOCUS SESSION</span><strong className={focusSeconds===0?"focus-finished":""}>{focusSeconds===0?"Session complete":formatFocusTime(focusSeconds)}</strong><small>{focusSeconds===0?"Nice work. Take a short break before the next session.":"One focused block. No pressure to finish the whole topic."}</small></div>
                   <div className="focus-actions"><button className="primary-button" type="button" onClick={() => { if (focusSeconds===0) setFocusSeconds(25*60); setFocusRunning(!focusRunning); }}>{focusRunning?"Pause":focusSeconds===0?"Start again":"Start focus"}</button><button className="secondary-button" type="button" onClick={() => { setFocusRunning(false); setFocusSeconds(25*60); }}>Reset</button></div>
                 </div>
-                <div className="study-modal-footer"><label>Topic progress<select value={selectedTopic.status} disabled={savingTopic===selectedTopic.id} onChange={(event) => updateTopicStatus(selectedTopic,event.target.value as TopicStatus)}><option value="not_started">Not started</option><option value="learning">Learning</option><option value="completed">Studied</option></select></label><button className="primary-button" type="button" onClick={addTopicToPlanner}>Add a 25-min task to planner</button></div>
+                <div className="study-modal-footer"><label>Topic coverage<select value={selectedTopic.status} disabled={savingTopic===selectedTopic.id} onChange={(event) => updateTopicStatus(selectedTopic,event.target.value as TopicStatus)}><option value="not_started">Not started</option><option value="learning">Learning</option><option value="completed">Studied</option></select></label><label>Self-reported confidence<select value={selectedTopic.confidence == null ? "" : String(selectedTopic.confidence)} disabled={savingTopic===selectedTopic.id} onChange={(event) => updateTopicConfidence(selectedTopic,event.target.value ? Number(event.target.value) : null)}><option value="">Not rated</option><option value="1">1 · Not confident yet</option><option value="2">2 · A little confident</option><option value="3">3 · Somewhat confident</option><option value="4">4 · Confident</option><option value="5">5 · Very confident</option></select></label><button className="primary-button" type="button" onClick={addTopicToPlanner}>Add a 25-min task to planner</button></div><p className="study-confidence-note">Confidence is your own reflection, not a test result or mastery score.</p>
               </section>
             </div>
           )}
