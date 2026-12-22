@@ -388,7 +388,6 @@ export default function App() {
         dueAt: item.due_at,
         status: item.status,
       })),
-      timezone: profile.timezone ?? "Asia/Kolkata",
       existingTasks: tasks.map((task) => ({
         topicId: task.topic_id,
         scheduledDate: task.scheduled_date,
