@@ -269,11 +269,26 @@ export default function App() {
     if(result.error)setError(result.error.message);else setRevisionItems(current=>[...current.filter(item=>item.topic_id!==topic.id),result.data as RevisionItem]);
     setSavingRevision(null);
   }
-  async function completeRevision(item:RevisionItem) {
-    if(!supabase)return;setSavingRevision(item.topic_id);setError("");
-    const nextInterval=Math.min(Math.max(1,item.interval_days*2),30);const now=new Date();
-    const {data,error:err}=await supabase.from("revision_items").update({last_reviewed_at:now.toISOString(),review_count:item.review_count+1,interval_days:nextInterval,due_at:new Date(now.getTime()+nextInterval*86400000).toISOString(),status:"scheduled"}).eq("id",item.id).select("id,topic_id,due_at,interval_days,last_reviewed_at,review_count,status").single();
-    if(err)setError(err.message);else setRevisionItems(current=>current.map(row=>row.id===item.id?data as RevisionItem:row));setSavingRevision(null);
+  async function completeRevision(item:RevisionItem, quality:"again"|"hard"|"good"|"easy"="good") {
+    if(!supabase)return;
+    setSavingRevision(item.topic_id);setError("");
+    const {data,error:err}=await supabase.rpc("record_revision_review",{
+      p_revision_item_id:item.id,
+      p_quality:quality,
+      p_duration_minutes:null,
+      p_notes:null,
+    });
+    if(err){setError(err.message);setSavingRevision(null);return;}
+    const {data:updated,error:readError}=await supabase.from("revision_items")
+      .select("id,topic_id,due_at,interval_days,last_reviewed_at,review_count,status")
+      .eq("id",item.id).single();
+    if(readError){setError(readError.message);setSavingRevision(null);return;}
+    setRevisionItems(current=>current.map(row=>row.id===item.id?updated as RevisionItem:row));
+    const {data:event,error:eventError}=await supabase.from("revision_events")
+      .select("id,revision_item_id,topic_id,reviewed_at,quality,duration_minutes,notes")
+      .eq("revision_item_id",item.id).order("reviewed_at",{ascending:false}).limit(1).maybeSingle();
+    if(!eventError&&event)setRevisionEvents(current=>[event as RevisionEvent,...current.filter(row=>row.id!==event.id)].slice(0,100));
+    setSavingRevision(null);
   }
   async function removeRevision(item:RevisionItem) {
     if(!supabase)return;const {error:err}=await supabase.from("revision_items").delete().eq("id",item.id);if(err)setError(err.message);else setRevisionItems(current=>current.filter(row=>row.id!==item.id));
