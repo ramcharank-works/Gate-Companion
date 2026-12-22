@@ -11,7 +11,7 @@ type Topic = {
 };
 type Subject = { id: string; name: string; topics: Topic[] };
 type RevisionItem = { id: string; topic_id: string; due_at: string; review_count: number; status: "scheduled" | "completed" };
-type StudyTask = { id: string; title: string; topic_id: string | null; scheduled_date: string; estimated_minutes: number | null; status: "pending" | "in_progress" | "paused" | "completed" | "cancelled"; is_pinned:boolean };
+type StudyTask = { id: string; title: string; topic_id: string | null; scheduled_date: string; estimated_minutes: number | null; actual_minutes: number | null; status: "pending" | "in_progress" | "paused" | "completed" | "cancelled"; is_pinned:boolean };
 
 type Props = {
   subjects: Subject[];
@@ -98,7 +98,7 @@ export default function TodayGuide({ subjects, revisions, tasks, today, dailyMin
           </> : sourceTopic ? <>
             <button type="button" onClick={()=>onAddRecommendation(sourceTopic,15,recommendation.reason,today,"15-min focus: "+sourceTopic.name)}>15-min version</button>
             <button type="button" onClick={()=>onOpenTopic(sourceTopic)}>Open study space</button>
-            <button type="button" onClick={()=>onAddRecommendation(sourceTopic,suggestedMinutes,recommendation.reason,new Date(new Date(today+"T12:00:00").getTime()+86400000).toISOString().slice(0,10),"Deferred: "+sourceTopic.name);setExcludedTopicIds(current=>[...current,sourceTopic.id]);}>Tomorrow</button>
+            <button type="button" onClick={()=>{onAddRecommendation(sourceTopic,suggestedMinutes,recommendation.reason,new Date(new Date(today+"T12:00:00").getTime()+86400000).toISOString().slice(0,10),"Deferred: "+sourceTopic.name);setExcludedTopicIds(current=>[...current,sourceTopic.id]);}}>Tomorrow</button>
             <button type="button" onClick={()=>setExcludedTopicIds(current=>[...current,sourceTopic.id])}>Swap topic</button>
             <button type="button" onClick={()=>setExcludedTopicIds(current=>[...current,sourceTopic.id])}>Skip</button>
           </> : null}
