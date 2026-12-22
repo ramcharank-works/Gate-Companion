@@ -447,10 +447,6 @@ export default function App() {
       const topic=subjects.flatMap(subject=>subject.topics).find(item=>item.id===task.topic_id);
       if(topic)openTopicStudy(topic,task.id);
     }
-    if(status==="completed"&&task.title.startsWith("Review and recall:")&&task.topic_id){
-      const revision=revisionItems.find(item=>item.topic_id===task.topic_id&&item.status==="scheduled");
-      if(revision)await completeRevision(revision,"good");
-    }
   }
   async function toggleTask(task:StudyTask){
     await setTaskLifecycle(task,task.status==="completed"?"reopen":"complete");
@@ -794,7 +790,7 @@ export default function App() {
                 </div>
                 <div className="focus-panel">
                   <div><span className="eyebrow">25-MINUTE FOCUS SESSION</span><strong className={focusSeconds===0?"focus-finished":""}>{focusSeconds===0?"Session complete":formatFocusTime(focusSeconds)}</strong><small>{focusSeconds===0?"Nice work. Take a short break before the next session.":"One focused block. No pressure to finish the whole topic."}</small></div>
-                  <div className="focus-actions"><button className="primary-button" type="button" onClick={() => { if (focusSeconds===0) { setFocusSeconds(25*60); setFocusStartedAt(null); } else if (!focusRunning && !focusStartedAt) setFocusStartedAt(new Date().toISOString()); setFocusRunning(!focusRunning); }}>{focusRunning?"Pause":focusSeconds===0?"Start again":"Start focus"}</button><button className="secondary-button" type="button" onClick={() => { setFocusRunning(false); setFocusSeconds(25*60); setFocusStartedAt(null); }}>Reset</button>{focusStartedAt&&focusSeconds<25*60&&<button className="secondary-button" type="button" onClick={()=>saveFocusSession()}>Log {Math.max(1,Math.ceil((25*60-focusSeconds)/60))} min</button>}</div>
+                  <div className="focus-actions"><button className="primary-button" type="button" disabled={focusSeconds===0} onClick={() => { if (!focusRunning && !focusStartedAt) setFocusStartedAt(new Date().toISOString()); setFocusRunning(!focusRunning); }}>{focusRunning?"Pause":focusSeconds===0?"Session complete":focusStartedAt?"Resume focus":"Start focus"}</button><button className="secondary-button" type="button" onClick={() => { setFocusRunning(false); setFocusSeconds(25*60); setFocusStartedAt(null); }}>Reset</button>{focusStartedAt&&focusSeconds<25*60&&<button className="secondary-button" type="button" onClick={()=>saveFocusSession()}>Log {Math.max(1,Math.ceil((25*60-focusSeconds)/60))} min</button>}</div>
                 </div>
                 <div className="study-modal-footer"><label>Topic coverage<select value={selectedTopic.status} disabled={savingTopic===selectedTopic.id} onChange={(event) => updateTopicStatus(selectedTopic,event.target.value as TopicStatus)}><option value="not_started">Not started</option><option value="learning">Learning</option><option value="completed">Studied</option></select></label><label>Self-reported confidence<select value={selectedTopic.confidence == null ? "" : String(selectedTopic.confidence)} disabled={savingTopic===selectedTopic.id} onChange={(event) => updateTopicConfidence(selectedTopic,event.target.value ? Number(event.target.value) : null)}><option value="">Not rated</option><option value="1">1 · Not confident yet</option><option value="2">2 · A little confident</option><option value="3">3 · Somewhat confident</option><option value="4">4 · Confident</option><option value="5">5 · Very confident</option></select></label><button className="primary-button" type="button" onClick={addTopicToPlanner}>Add a 25-min task to planner</button></div><p className="study-confidence-note">Confidence is your own reflection, not a test result or mastery score.</p>
               </section>
