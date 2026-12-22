@@ -78,3 +78,30 @@ test("revision due dates use the student's timezone rather than the UTC date", (
   });
   assert.equal(result.kind, "continue-topic");
 });
+
+test("in-progress work is surfaced before starting another task", () => {
+  const result = recommendToday({
+    ...base,
+    tasks: [{ id: "active-task", title: "Continue DBMS", topicId: "active", scheduledDate: base.today, estimatedMinutes: 40, status: "in_progress" }],
+  });
+  assert.equal(result.kind, "planned-task");
+  assert.equal(result.taskStatus, "in_progress");
+});
+
+test("pinned student tasks take priority over other pending tasks", () => {
+  const result = recommendToday({
+    ...base,
+    tasks: [
+      { id: "ordinary", title: "Ordinary", topicId: null, scheduledDate: base.today, estimatedMinutes: 20, status: "pending" },
+      { id: "pinned", title: "Pinned commitment", topicId: null, scheduledDate: base.today, estimatedMinutes: 20, status: "pending", isPinned: true },
+    ],
+  });
+  assert.equal(result.kind, "planned-task");
+  assert.equal(result.taskId, "pinned");
+});
+
+test("a skipped topic can be swapped for the next suitable topic", () => {
+  const result = recommendToday({ ...base, excludedTopicIds: ["active"] });
+  assert.equal(result.kind, "start-topic");
+  assert.equal(result.topic.id, "new");
+});
