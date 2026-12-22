@@ -22,7 +22,8 @@ type StudySession = { id:string; task_id:string|null; topic_id:string|null; acti
 type QuestionAttempt = { id:string; question_id:string; is_correct:boolean; answered_at:string; assessment_questions?:{topic_id:string}[]|null };
 type TopicPrerequisite = { topic_id:string; prerequisite_topic_id:string; relationship_type:"strong"|"recommended" };
 const localDate = () => { const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
-const dateOffset = (baseDate:string, days:number) => { const d=new Date(`${baseDate}T12:00:00`); d.setDate(d.getDate()+days); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
+const dateOffset = (baseDate:string, days:number) => { const [year,month,day]=baseDate.split("-").map(Number); return new Date(Date.UTC(year,month-1,day+days)).toISOString().slice(0,10); };
+const zonedDateTimeToIso = (date:string,time:string,timezone:string) => { const [year,month,day]=date.split("-").map(Number); const [hour,minute]=time.split(":").map(Number); const target=Date.UTC(year,month-1,day,hour,minute); const parts=new Intl.DateTimeFormat("en-US",{timeZone:timezone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date(target)); const values=Object.fromEntries(parts.map(part=>[part.type,part.value])); const represented=Date.UTC(Number(values.year),Number(values.month)-1,Number(values.day),Number(values.hour),Number(values.minute)); return new Date(target-(represented-target)).toISOString(); };
 const dateInTimezone = (dateTime:string, timezone:string = "Asia/Kolkata") => new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(dateTime));
 
 export default function App() {
@@ -275,7 +276,7 @@ export default function App() {
     if(!supabase||!session?.user)return;
     setSavingRevision(topic.id);setError("");
     const nextDate=dateOffset(dateInTimezone(new Date().toISOString(),profile?.timezone??"Asia/Kolkata"),1);
-    const dueAt=new Date(nextDate+"T09:00:00").toISOString();
+    const dueAt=zonedDateTimeToIso(nextDate,"09:00",profile?.timezone??"Asia/Kolkata");
     const result=await supabase.from("revision_items").upsert({user_id:session.user.id,topic_id:topic.id,due_at:dueAt,interval_days:1,status:"scheduled"},{onConflict:"user_id,topic_id"}).select("id,topic_id,due_at,interval_days,last_reviewed_at,review_count,status").single();
     if(result.error)setError(result.error.message);else setRevisionItems(current=>[...current.filter(item=>item.topic_id!==topic.id),result.data as RevisionItem]);
     setSavingRevision(null);
