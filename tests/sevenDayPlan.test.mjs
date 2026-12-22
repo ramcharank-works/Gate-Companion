@@ -107,3 +107,15 @@ test("every generated task has a stable idempotency key and an explanation", () 
   assert.ok(result.every((task) => task.generationKey.length > 0 && task.recommendationReason.length > 0));
   assert.equal(new Set(result.map((task) => task.generationKey)).size, result.length);
 });
+
+test("reviewed prerequisite foundations are scheduled before their target topic", () => {
+  const result = buildSevenDayPlan({
+    ...base,
+    topics: [
+      { id: "target", name: "Operating Systems", status: "not_started" },
+      { id: "foundation", name: "Programming in C", status: "not_started" },
+    ],
+    prerequisites: [{ topicId: "target", prerequisiteTopicId: "foundation", relationshipType: "strong" }],
+  });
+  assert.equal(result.find((task) => task.kind === "learning")?.topicId, "foundation");
+});
