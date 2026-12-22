@@ -156,6 +156,8 @@ export function buildSevenDayPlan(input: SevenDayPlanInput): GeneratedPlanTask[]
         scheduledDate,
         estimatedMinutes: remaining,
         kind: "learning",
+        generationKey: scheduledDate + ":" + topic.id + ":learning",
+        recommendationReason: "Use a short focused block that fits the remaining daily time.",
       });
     }
     scheduledTopicIds.add(topic.id);
