@@ -119,3 +119,19 @@ test("reviewed prerequisite foundations are scheduled before their target topic"
   });
   assert.equal(result.find((task) => task.kind === "learning")?.topicId, "foundation");
 });
+
+test("strong foundations are scheduled before recommended foundations", () => {
+  const result = buildSevenDayPlan({
+    ...base,
+    topics: [
+      { id: "target", name: "Operating Systems", status: "not_started" },
+      { id: "optional", name: "Optional foundation", status: "not_started" },
+      { id: "strong", name: "Strong foundation", status: "not_started" },
+    ],
+    prerequisites: [
+      { topicId: "target", prerequisiteTopicId: "optional", relationshipType: "recommended" },
+      { topicId: "target", prerequisiteTopicId: "strong", relationshipType: "strong" },
+    ],
+  });
+  assert.equal(result.find((task) => task.kind === "learning")?.topicId, "strong");
+});
