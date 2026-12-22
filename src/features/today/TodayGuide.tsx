@@ -66,8 +66,9 @@ export default function TodayGuide({ subjects, revisions, tasks, today, dailyMin
     : undefined;
   const plannedTask = recommendation.kind === "planned-task";
   const dueRevision = recommendation.kind === "revision";
-  const todayTasks = tasks.filter((task) => task.scheduled_date === today && task.status !== "completed" && task.status !== "cancelled");
-  const taskMinutes = todayTasks.reduce((sum, task) => sum + (task.estimated_minutes ?? 0), 0);
+  const todayTasks = tasks.filter((task) => task.scheduled_date === today && task.status !== "cancelled");
+  const unfinishedTodayCount = todayTasks.filter((task) => task.status !== "completed").length;
+  const taskMinutes = todayTasks.reduce((sum, task) => sum + (task.status === "completed" ? (task.actual_minutes ?? task.estimated_minutes ?? 0) : (task.estimated_minutes ?? 0)), 0);
   const remaining = Math.max(0, dailyMinutes - taskMinutes);
   const suggestedMinutes = recommendation.durationMinutes ?? 0;
   const dueCount = revisions.filter((item) => item.status === "scheduled" && new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(item.due_at)) <= today).length;
@@ -97,7 +98,7 @@ export default function TodayGuide({ subjects, revisions, tasks, today, dailyMin
           </> : sourceTopic ? <>
             <button type="button" onClick={()=>onAddRecommendation(sourceTopic,15,recommendation.reason,today,"15-min focus: "+sourceTopic.name)}>15-min version</button>
             <button type="button" onClick={()=>onOpenTopic(sourceTopic)}>Open study space</button>
-            <button type="button" onClick={()=>onAddRecommendation(sourceTopic,suggestedMinutes,recommendation.reason,new Date(new Date(today+"T12:00:00").getTime()+86400000).toISOString().slice(0,10),"Deferred: "+sourceTopic.name)}>Tomorrow</button>
+            <button type="button" onClick={()=>onAddRecommendation(sourceTopic,suggestedMinutes,recommendation.reason,new Date(new Date(today+"T12:00:00").getTime()+86400000).toISOString().slice(0,10),"Deferred: "+sourceTopic.name);setExcludedTopicIds(current=>[...current,sourceTopic.id]);}>Tomorrow</button>
             <button type="button" onClick={()=>setExcludedTopicIds(current=>[...current,sourceTopic.id])}>Swap topic</button>
             <button type="button" onClick={()=>setExcludedTopicIds(current=>[...current,sourceTopic.id])}>Skip</button>
           </> : null}
@@ -105,7 +106,7 @@ export default function TodayGuide({ subjects, revisions, tasks, today, dailyMin
       </div>
       <div className="today-guide-details">
         <GuideAction label="TODAY'S COMMITMENTS">
-          <strong>{todayTasks.length} unfinished task{todayTasks.length === 1 ? "" : "s"}</strong>
+          <strong>{unfinishedTodayCount} unfinished task{unfinishedTodayCount === 1 ? "" : "s"}</strong>
           <small>{taskMinutes ? `${taskMinutes} minutes planned in your planner` : "No tasks scheduled yet. Keep today's plan realistic."}</small>
         </GuideAction>
         <GuideAction label="TIME BUDGET">
