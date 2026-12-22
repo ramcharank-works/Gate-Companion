@@ -15,7 +15,7 @@
 | 4. Daily intelligence | Implemented; validation in progress | Today recommendation, time-aware weekly plan, pinned work, weak-topic and confidence review, source-backed prerequisite guidance |
 | 5. Academic preparation | Implemented; content publication intentionally gated | Assessment attempt/evaluation infrastructure, private answer keys, topic resources, prerequisite links and course-mapping UI; no unreviewed questions or unsupported college mappings published |
 | 6. Frontend experience | In progress | Today-first workflow, topic support, practice centre, responsive states and code-split secondary panels; owner will supply visual references |
-| 7. Testing and validation | In progress | 43 domain tests pass in an isolated local TypeScript/Node run; CI workflow and rollback-only SQL smoke tests exist. Fresh full app build and browser/cross-account tests still required |
+| 7. Testing and validation | Automated build verified; end-to-end validation in progress | Latest GitHub Actions run passed domain tests, TypeScript and Vite production build. Database permission checks and rollback-only RPC smoke tests passed; browser and cross-account tests remain outstanding |
 | 8. Release | Pending | Fresh preview build, pilot validation and release checklist; production remains untouched |
 
 ## Current working branches and environments
@@ -38,6 +38,9 @@
 - Study sessions record activity and actual minutes separately from task completion.
 - Syllabus coverage and self-reported confidence remain distinct from practice evidence and revision history.
 - Practice infrastructure reads only published questions, records attempts, evaluates through an authenticated RPC and keeps answer keys in a non-exposed schema.
+- Assessment attempts can only be created by the owner and closed through a guarded RPC; direct client updates are denied so a submitted attempt cannot be reopened to rewrite evidence.
+- Study-session records are read-only to student clients; the owner-checked recording RPC is the only student-facing write path.
+- Practice reflection state stays synchronized with topic coverage/confidence so saving a confidence reflection cannot overwrite a newer topic status.
 - When no reviewed questions exist, Practice Centre offers an explicitly unscored reflection and an official mock-test reference.
 - Source-linked learning resources cover all 45 current syllabus topics; prerequisite relationships carry source labels.
 - College-course mapping UI is ready, but mappings remain unpublished until an official curriculum source is reviewed.
@@ -45,10 +48,13 @@
 
 ## Validation evidence and known limitations
 
-- Earlier V2 preview build completed with domain tests, TypeScript and Vite production build passing. Later changes require a fresh verification.
-- The latest available GitHub Actions run exposed a stale unused helper; it was removed. A fresh run for the newest commit is still required.
+- GitHub Actions run #31 passed the latest application code changes, including domain tests, TypeScript project build and Vite production build. Run #32 also passed after the README update.
+- The `TopicSupport` fallback now points to the official GATE syllabus index rather than a stale PDF path.
+- Supabase migration history includes additive protections for study-session integrity and assessment-attempt state transitions.
 - Database smoke tests for assessment evaluation, revision scheduling and study-session recording ran inside a transaction and were rolled back.
-- RLS is enabled on the new public tables. Private answer-key schema access is denied to both anon and authenticated roles; the evaluation RPC is executable only by authenticated users.
+- RLS is enabled on the new public tables. Private answer-key schema access is denied to both anon and authenticated roles; evaluation and close-attempt RPCs are executable only by authenticated users.
+- Permission checks confirmed authenticated clients can select study sessions but cannot insert/update/delete them directly; assessment attempts can be selected/inserted but not directly updated or deleted. Their state transition is handled by the owner-checked RPC.
+- A rollback-only authenticated-role smoke test successfully submitted a test assessment attempt; no test row was retained.
 - Supabase advisor still reports leaked-password protection disabled and intentional SECURITY DEFINER RPCs. Review these before a public release.
 - No assessment questions are currently published. This is deliberate until a human verifies question correctness, provenance and rights.
 - No college-course mappings are currently published because no official current curriculum source has been reviewed.
@@ -68,9 +74,7 @@
 
 ## Remaining execution order
 
-1. Finish and verify the daily learning workflow, practice empty-state and topic-support UI.
-2. Run a fresh full test, TypeScript and production build on the latest commit.
-3. Perform browser-level and cross-account checks on the current V2 preview.
-4. Inspect mobile usability and integrate owner-supplied design references without changing the product scope.
-5. Complete the pilot walkthrough and fix blockers before the 2026-12-31 friend review.
-6. Keep production release separate until the pilot is acceptable.
+1. Perform browser-level and cross-account checks on a fresh V2 preview; the previous preview may be stale while the Vercel deployment cap resets.
+2. Inspect mobile usability and integrate owner-supplied design references without changing the product scope.
+3. Complete the pilot walkthrough and fix blockers before the 2026-12-31 friend review.
+4. Keep production release separate until the pilot is acceptable.
