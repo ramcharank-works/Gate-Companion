@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../lib/supabase";
 
-type Topic = { id: string; name: string; description: string | null };
+type Topic = { id: string; name: string; description: string | null; status:"not_started"|"learning"|"completed"; confidence:number|null };
 type QuestionOption = string | { label?: string; value: string };
 type AssessmentQuestion = {
   id: string;
@@ -20,6 +20,7 @@ type Props = {
   userId: string;
   onStudySession: (session: { id: string; task_id: string | null; topic_id: string | null; activity_type: "practice"; started_at: string; ended_at: string | null; duration_minutes: number; status: "completed"; notes: string | null }) => void;
   onAttemptSaved: () => void;
+  onConfidenceSaved: (topicId:string,confidence:number) => void;
 };
 
 function optionParts(option: QuestionOption, index: number) {
@@ -33,7 +34,7 @@ function formatAnswer(value: unknown): string {
   return String(value ?? "No answer");
 }
 
-export default function PracticeCentre({ topic, userId, onStudySession, onAttemptSaved }: Props) {
+export default function PracticeCentre({ topic, userId, onStudySession, onAttemptSaved, onConfidenceSaved }: Props) {
   const [questions, setQuestions] = useState<AssessmentQuestion[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -46,6 +47,8 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [finished, setFinished] = useState(false);
   const [score, setScore] = useState(0);
+  const [reflectionConfidence,setReflectionConfidence]=useState("3");
+  const [savingReflection,setSavingReflection]=useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -57,6 +60,7 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
     setEvaluation(null);
     setFinished(false);
     setScore(0);
+    setReflectionConfidence(topic?.confidence==null?"3":String(topic.confidence));
     setError("");
     if (!topic || !supabase) return () => { alive = false; };
     setLoading(true);
@@ -76,6 +80,19 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
 
   const currentQuestion = questions[questionIndex];
   const currentOptions = useMemo(() => (currentQuestion?.options ?? []).map(optionParts), [currentQuestion]);
+
+  async function saveReflection() {
+    if(!supabase||!topic)return;
+    const confidence=Number(reflectionConfidence);
+    if(!Number.isInteger(confidence)||confidence<1||confidence>5)return;
+    setSavingReflection(true);setError("");
+    const {error:saveError}=await supabase.from("topic_progress").upsert({
+      user_id:userId,topic_id:topic.id,status:topic.status,confidence,updated_at:new Date().toISOString(),
+    },{onConflict:"user_id,topic_id"});
+    if(saveError)setError(saveError.message);
+    else onConfidenceSaved(topic.id,confidence);
+    setSavingReflection(false);
+  }
 
   async function startAttempt() {
     if (!supabase || !topic || !userId || questions.length === 0) return;
