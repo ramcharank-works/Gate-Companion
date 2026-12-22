@@ -16,7 +16,7 @@
 - Current client: `src/lib/supabase.ts`.
 - Current database core: exam branches, versioned syllabi, subjects, topics, student profiles, topic progress, study plans/tasks and revision items.
 - V2 additions: study sessions, assessment attempts/questions/attempts, private answer keys, revision events, learning resources, prerequisite relationships, course units and course-topic mappings.
-- Native Node domain tests and a V2 GitHub Actions workflow are present; the latest full build still needs a fresh verification.
+- Native Node domain tests and a V2 GitHub Actions workflow are present. The latest code and documentation commits passed the GitHub Actions domain-test, TypeScript and Vite production-build workflow.
 
 Keep the existing stack. Do not introduce a new backend framework, state-management library, or AI dependency without a demonstrated need.
 
@@ -116,7 +116,7 @@ Do not replace or destructively reinterpret the existing tables. Evolve incremen
 4. **question_attempts** — user-owned response/outcome for a question within an assessment attempt.
 5. **revision_events** — append-only user-owned review history; current due state remains in `revision_items`.
 
-These additive entities and their RLS policies are implemented on the connected V2 Supabase project. The answer-key table lives in non-exposed gc_private; student evaluation uses an authenticated, owner-checked RPC. Rollback-only SQL smoke tests cover assessment evaluation, revision recording and study-session recording.
+These additive entities and their RLS policies are implemented on the connected V2 Supabase project. The answer-key table lives in non-exposed gc_private; student evaluation uses an authenticated, owner-checked RPC. Study-session rows are read-only to student clients and can be created only through the owner-checked recording RPC. Assessment attempts can be created by their owner and can transition from in_progress to submitted/abandoned only through a guarded RPC; direct client updates are revoked. Rollback-only SQL smoke tests cover assessment evaluation, revision recording, study-session recording and assessment-attempt closure.
 
 ### Implemented additions for daily recommendations
 - Store a stable generation/request identifier so retries cannot duplicate generated tasks.
@@ -177,7 +177,7 @@ Current deterministic priority: pinned/in-progress/paused/pending work; due revi
 - Check views for RLS bypass behaviour; use security-invoker views when appropriate.
 - Add indexes for real user-scoped access patterns and foreign-key joins; verify with query plans/advisors rather than blindly indexing every column.
 - V2 migrations are additive and avoid destructive rewrites. New RPCs were smoke-tested inside a rollback transaction; continue browser and cross-account testing before release.
-- V2 additive migrations have been applied to the connected Supabase project. No destructive migration or production deployment has been performed. The security advisor still reports leaked-password protection disabled; review this before public release. SECURITY DEFINER RPCs are restricted to authenticated users, validate ownership, and keep answer keys outside the exposed schema.
+- V2 additive migrations have been applied to the connected Supabase project. Student clients cannot directly write study-session rows or update/delete assessment attempts; the supported actions use restricted owner-checked RPCs. No destructive migration or production deployment has been performed. The security advisor still reports leaked-password protection disabled; review this before public release. SECURITY DEFINER RPCs are restricted to authenticated users, validate ownership, and keep answer keys outside the exposed schema.
 
 Supabase's current changelog was checked on 2026-12-22. The recent breaking changes surfaced relate to Storage signed URL token expiry, SDK-specific migrations, and Supabase CLI v3 defaults; none justifies changing the current React + supabase-js v2 architecture. Recheck the changelog and relevant docs before any Supabase implementation or CLI operation.
 
