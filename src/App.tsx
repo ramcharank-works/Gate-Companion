@@ -300,10 +300,44 @@ export default function App() {
     if(err)setError(err.message);else{setProfile(data as Profile);setSettingsOpen(false);}setSavingProfile(false);
   }
 
-  function openTopicStudy(topic: Topic) {
+  function openTopicStudy(topic: Topic, taskId: string | null = null) {
     setSelectedTopic(topic);
+    setActiveTaskId(taskId);
+    setFocusStartedAt(null);
     setFocusRunning(false);
     setFocusSeconds(25 * 60);
+  }
+
+  async function saveFocusSession(activityType:"learning"|"practice"|"revision"="learning") {
+    if(!supabase||!session?.user||!selectedTopic)return;
+    const elapsedSeconds=25*60-focusSeconds;
+    const durationMinutes=Math.max(1,Math.ceil(elapsedSeconds/60));
+    const task=activeTaskId?tasks.find(item=>item.id===activeTaskId):undefined;
+    const {data,error:saveError}=await supabase.rpc("record_study_session",{
+      p_task_id:task?.id??null,
+      p_topic_id:selectedTopic.id,
+      p_activity_type:activityType,
+      p_duration_minutes:durationMinutes,
+      p_notes:null,
+    });
+    if(saveError){setError(saveError.message);return;}
+    const sessionId=data?.[0]?.session_id;
+    if(sessionId){
+      const {data:logged}=await supabase.from("study_sessions")
+        .select("id,task_id,topic_id,activity_type,started_at,ended_at,duration_minutes,status,notes")
+        .eq("id",sessionId).maybeSingle();
+      if(logged)setStudySessions(current=>[logged as StudySession,...current].slice(0,100));
+    }
+    if(task){
+      const {data:updated,error:readError}=await supabase.from("study_tasks")
+        .select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at,started_at,actual_minutes,origin,generation_key,recommendation_reason,is_pinned,is_user_edited,updated_at")
+        .eq("id",task.id).single();
+      if(readError)setError(readError.message);
+      else setTasks(current=>current.map(item=>item.id===task.id?updated as StudyTask:item));
+    }
+    setFocusRunning(false);
+    setFocusStartedAt(null);
+    setFocusSeconds(25*60);
   }
 
   function addTopicToPlanner() {
@@ -400,7 +434,7 @@ export default function App() {
     if(action==="start"||action==="resume"){
       setActiveTaskId(task.id);
       const topic=subjects.flatMap(subject=>subject.topics).find(item=>item.id===task.topic_id);
-      if(topic)openTopicStudy(topic);
+      if(topic)openTopicStudy(topic,task.id);
     }
     if(status==="completed"&&task.title.startsWith("Review and recall:")&&task.topic_id){
       const revision=revisionItems.find(item=>item.topic_id===task.topic_id&&item.status==="scheduled");
@@ -627,7 +661,7 @@ export default function App() {
           <span className="eyebrow"><span className="status-dot" /> STUDENT SPACE · TARGET GATE {profile?.exam_year ?? 2027}{syllabusVersionLabel ? ` · SYLLABUS ${syllabusVersionLabel}` : ""}</span>
           <h1>{profile?.display_name ? `Welcome, ${profile.display_name.split(" ")[0]}.` : "Your preparation"}<br /><span>starts here.</span></h1>
           <p className="setup-copy">Signed in as <strong>{session.user.email}</strong>. Daily target: <strong>{profile?.daily_available_minutes ?? 120} minutes</strong>. Your progress is saved to your account.</p>
-          <TodayGuide subjects={subjects} revisions={revisionItems} tasks={tasks} today={today} dailyMinutes={profile?.daily_available_minutes ?? 120} timezone={profile?.timezone ?? "Asia/Kolkata"} onOpenTopic={openTopicStudy} onGoToPlanner={() => document.getElementById("planner")?.scrollIntoView({ behavior: "smooth", block: "start" })} />
+          <TodayGuide subjects={subjects} revisions={revisionItems} tasks={tasks} today={today} dailyMinutes={profile?.daily_available_minutes ?? 120} timezone={profile?.timezone ?? "Asia/Kolkata"} onOpenTopic={openTopicStudy} onGoToPlanner={() => document.getElementById("planner")?.scrollIntoView({ behavior: "smooth", block: "start" })} onStartTask={(taskId)=>{const task=tasks.find(item=>item.id===taskId);if(task)setTaskLifecycle(task,task.status==="paused"?"resume":"start");}} />
           <section className="weekly-plan" id="roadmap">
             <div className="section-heading"><div><span className="eyebrow">YOUR PERSONAL ROADMAP</span><h2>Next 7 days</h2></div><span className="section-count">{activePlan ? `${completedPlanTasks}/${weeklyPlanTasks.length} tasks done` : "Ready to build"}</span></div>
             {!activePlan ? (
@@ -714,7 +748,7 @@ export default function App() {
                 </div>
                 <div className="focus-panel">
                   <div><span className="eyebrow">25-MINUTE FOCUS SESSION</span><strong className={focusSeconds===0?"focus-finished":""}>{focusSeconds===0?"Session complete":formatFocusTime(focusSeconds)}</strong><small>{focusSeconds===0?"Nice work. Take a short break before the next session.":"One focused block. No pressure to finish the whole topic."}</small></div>
-                  <div className="focus-actions"><button className="primary-button" type="button" onClick={() => { if (focusSeconds===0) setFocusSeconds(25*60); setFocusRunning(!focusRunning); }}>{focusRunning?"Pause":focusSeconds===0?"Start again":"Start focus"}</button><button className="secondary-button" type="button" onClick={() => { setFocusRunning(false); setFocusSeconds(25*60); }}>Reset</button></div>
+                  <div className="focus-actions"><button className="primary-button" type="button" onClick={() => { if (focusSeconds===0) { setFocusSeconds(25*60); setFocusStartedAt(null); } else if (!focusRunning && !focusStartedAt) setFocusStartedAt(new Date().toISOString()); setFocusRunning(!focusRunning); }}>{focusRunning?"Pause":focusSeconds===0?"Start again":"Start focus"}</button><button className="secondary-button" type="button" onClick={() => { setFocusRunning(false); setFocusSeconds(25*60); setFocusStartedAt(null); }}>Reset</button>{focusStartedAt&&focusSeconds<25*60&&<button className="secondary-button" type="button" onClick={()=>saveFocusSession()}>Log {Math.max(1,Math.ceil((25*60-focusSeconds)/60))} min</button>}</div>
                 </div>
                 <div className="study-modal-footer"><label>Topic coverage<select value={selectedTopic.status} disabled={savingTopic===selectedTopic.id} onChange={(event) => updateTopicStatus(selectedTopic,event.target.value as TopicStatus)}><option value="not_started">Not started</option><option value="learning">Learning</option><option value="completed">Studied</option></select></label><label>Self-reported confidence<select value={selectedTopic.confidence == null ? "" : String(selectedTopic.confidence)} disabled={savingTopic===selectedTopic.id} onChange={(event) => updateTopicConfidence(selectedTopic,event.target.value ? Number(event.target.value) : null)}><option value="">Not rated</option><option value="1">1 · Not confident yet</option><option value="2">2 · A little confident</option><option value="3">3 · Somewhat confident</option><option value="4">4 · Confident</option><option value="5">5 · Very confident</option></select></label><button className="primary-button" type="button" onClick={addTopicToPlanner}>Add a 25-min task to planner</button></div><p className="study-confidence-note">Confidence is your own reflection, not a test result or mastery score.</p>
               </section>
