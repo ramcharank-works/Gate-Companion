@@ -105,3 +105,52 @@ test("a skipped topic can be swapped for the next suitable topic", () => {
   assert.equal(result.kind, "start-topic");
   assert.equal(result.topic.id, "new");
 });
+
+test("recent weak assessment evidence is surfaced before ordinary new learning", () => {
+  const result = recommendToday({
+    ...base,
+    weakTopicIds: ["new"],
+  });
+  assert.equal(result.kind, "review-weak-topic");
+  assert.equal(result.topic.id, "new");
+});
+
+test("low self-reported confidence prompts a short revisit without claiming mastery", () => {
+  const result = recommendToday({
+    ...base,
+    topics: [
+      { id: "active", name: "Active topic", subjectName: "Algorithms", status: "learning", confidence: 2 },
+      { id: "new", name: "New topic", subjectName: "Algorithms", status: "not_started", confidence: null },
+    ],
+  });
+  assert.equal(result.kind, "review-confidence");
+  assert.equal(result.topic.id, "active");
+});
+
+test("uncompleted source-backed foundations are recommended before a new topic", () => {
+  const result = recommendToday({
+    ...base,
+    topics: [
+      { id: "foundation", name: "Programming in C", subjectName: "Programming", status: "not_started" },
+      { id: "target", name: "Processes", subjectName: "Operating Systems", status: "not_started" },
+    ],
+    prerequisites: [{ topicId: "target", prerequisiteTopicId: "foundation", relationshipType: "strong" }],
+  });
+  assert.equal(result.kind, "prerequisite");
+  assert.equal(result.topic.id, "foundation");
+  assert.equal(result.targetTopic.id, "target");
+  assert.match(result.reason, /not a blocker/);
+});
+
+test("a completed prerequisite does not delay the next topic", () => {
+  const result = recommendToday({
+    ...base,
+    topics: [
+      { id: "foundation", name: "Programming in C", subjectName: "Programming", status: "completed" },
+      { id: "target", name: "Processes", subjectName: "Operating Systems", status: "not_started" },
+    ],
+    prerequisites: [{ topicId: "target", prerequisiteTopicId: "foundation", relationshipType: "strong" }],
+  });
+  assert.equal(result.kind, "start-topic");
+  assert.equal(result.topic.id, "target");
+});
