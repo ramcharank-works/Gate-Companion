@@ -95,7 +95,7 @@ export default function TopicSupport({ topicId, topicName, onOpenTopic }: Props)
             <div><span>{resource.provider??resource.source_label} · {resource.resource_type}</span><strong>{resource.title}</strong>{resource.description&&<p>{resource.description}</p>}<small>{resource.language}{resource.last_checked_at?" · checked "+new Date(resource.last_checked_at).toLocaleDateString("en-IN"):""}</small></div>
             <a href={resource.url} target="_blank" rel="noreferrer">Open ↗</a>
             <a className="topic-resource-source" href={resource.source_url} target="_blank" rel="noreferrer">Source</a>
-          </article>):<div className="topic-support-empty"><p>No reviewed resource has been attached to this topic yet.</p><a href="https://gate2027.iitm.ac.in/static/doc/GATE2027_Syllabus/CS_GATE2027_Syllabus.pdf" target="_blank" rel="noreferrer">Official GATE CS syllabus ↗</a></div>}
+          </article>):<div className="topic-support-empty"><p>No reviewed resource has been attached to this topic yet.</p><a href="https://gate2027.iitm.ac.in/exam_papers_and_syllabus" target="_blank" rel="noreferrer">Official GATE CS syllabus ↗</a></div>}
         </div>
         <div className="topic-support-column">
           <strong>Helpful foundations</strong>
