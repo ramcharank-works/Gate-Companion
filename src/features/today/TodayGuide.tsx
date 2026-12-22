@@ -4,6 +4,7 @@ type Topic = {
   id: string;
   name: string;
   description: string | null;
+  sort_order: number;
   status: "not_started" | "learning" | "completed";
 };
 type Subject = { id: string; name: string; topics: Topic[] };
