@@ -1,0 +1,71 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { recommendToday } from "../.test-build/domain/learning/todayRecommendation.js";
+
+const topic = (id, status) => ({ id, name: id, subjectName: "CS", status });
+const base = {
+  today: "2026-12-22",
+  dailyAvailableMinutes: 60,
+  topics: [topic("active", "learning"), topic("new", "not_started")],
+  tasks: [],
+  revisions: [],
+};
+
+test("student's pending task takes priority over generated suggestions", () => {
+  const result = recommendToday({
+    ...base,
+    tasks: [{ id: "task-1", title: "College assignment", topicId: null, scheduledDate: base.today, estimatedMinutes: 40, status: "pending" }],
+    revisions: [{ id: "revision-1", topicId: "active", dueAt: "2026-12-20T09:00:00Z" }],
+  });
+  assert.equal(result.kind, "planned-task");
+  assert.equal(result.taskId, "task-1");
+});
+
+test("due revision is recommended before new or continuing coverage", () => {
+  const result = recommendToday({
+    ...base,
+    revisions: [{ id: "revision-1", topicId: "new", dueAt: "2026-12-22T09:00:00Z" }],
+  });
+  assert.equal(result.kind, "revision");
+  assert.equal(result.topic.id, "new");
+});
+
+test("active topic is continued before starting another topic", () => {
+  const result = recommendToday(base);
+  assert.equal(result.kind, "continue-topic");
+  assert.equal(result.topic.id, "active");
+});
+
+test("a new topic is suggested when no topic is active", () => {
+  const result = recommendToday({ ...base, topics: [topic("new", "not_started")] });
+  assert.equal(result.kind, "start-topic");
+  assert.equal(result.topic.id, "new");
+});
+
+test("no topic marked unstarted or learning leads to practice, not fake mastery", () => {
+  const result = recommendToday({ ...base, topics: [topic("done", "completed")] });
+  assert.equal(result.kind, "practice");
+  assert.match(result.reason, /not proof of mastery/);
+});
+
+test("recommendation duration never exceeds the available time", () => {
+  const result = recommendToday({ ...base, dailyAvailableMinutes: 8 });
+  assert.equal(result.durationMinutes, 8);
+});
+
+test("future revision is not treated as due today", () => {
+  const result = recommendToday({
+    ...base,
+    revisions: [{ id: "future", topicId: "active", dueAt: "2026-12-23T09:00:00Z" }],
+  });
+  assert.equal(result.kind, "continue-topic");
+});
+
+test("revision entries without a topic in the active syllabus are ignored", () => {
+  const result = recommendToday({
+    ...base,
+    topics: [],
+    revisions: [{ id: "orphan", topicId: "removed-topic", dueAt: "2026-12-20T09:00:00Z" }],
+  });
+  assert.equal(result.kind, "practice");
+});
