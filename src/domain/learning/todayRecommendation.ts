@@ -131,6 +131,19 @@ export function recommendToday(input: TodayRecommendationInput): TodayRecommenda
 
   const activeTopic = input.topics.find((topic) => topic.status === "learning" && !input.excludedTopicIds?.includes(topic.id));
   if (activeTopic) {
+    const foundation = (input.prerequisites ?? [])
+      .filter((item) => item.topicId === activeTopic.id)
+      .map((item) => ({ item, topic: topicById.get(item.prerequisiteTopicId) }))
+      .find(({ topic }) => topic && topic.status !== "completed" && !input.excludedTopicIds?.includes(topic.id));
+    if (foundation?.topic) {
+      return {
+        kind: "prerequisite",
+        topic: foundation.topic,
+        targetTopic: activeTopic,
+        durationMinutes: Math.min(DEFAULT_REVISION_MINUTES, minutes),
+        reason: (foundation.item.relationshipType === "strong" ? "A strong foundation" : "A recommended foundation") + " for " + activeTopic.name + " is " + foundation.topic.name + ". This is guidance, not a blocker.",
+      };
+    }
     return {
       kind: "continue-topic",
       topic: activeTopic,
