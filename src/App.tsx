@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import TodayGuide from "./features/today/TodayGuide";
-import PracticeCentre from "./features/practice/PracticeCentre";
-import TopicSupport from "./features/topics/TopicSupport";
+const PracticeCentre = lazy(() => import("./features/practice/PracticeCentre"));
+const TopicSupport = lazy(() => import("./features/topics/TopicSupport"));
 import { buildSevenDayPlan } from "./domain/planning/sevenDayPlan";
 import { transitionTask } from "./domain/planning/taskLifecycle";
 
@@ -19,6 +19,7 @@ type PlannerTab = "today"|"overdue"|"upcoming"|"completed";
 type RevisionItem = { id:string; topic_id:string; due_at:string; interval_days:number; last_reviewed_at:string|null; review_count:number; status:"scheduled"|"completed" };
 type RevisionEvent = { id:string; revision_item_id:string|null; topic_id:string; reviewed_at:string; quality:"again"|"hard"|"good"|"easy"; duration_minutes:number|null; notes:string|null };
 type StudySession = { id:string; task_id:string|null; topic_id:string|null; activity_type:"learning"|"practice"|"revision"|"lecture"|"other"; started_at:string; ended_at:string|null; duration_minutes:number; status:"completed"|"interrupted"; notes:string|null };
+type QuestionAttempt = { id:string; question_id:string; is_correct:boolean; answered_at:string };
 const localDate = () => { const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
 const dateOffset = (baseDate:string, days:number) => { const d=new Date(`${baseDate}T12:00:00`); d.setDate(d.getDate()+days); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
 const dateAfter = (days:number) => dateOffset(localDate(), days);
@@ -63,6 +64,7 @@ export default function App() {
   const [revisionItems, setRevisionItems] = useState<RevisionItem[]>([]);
   const [revisionEvents, setRevisionEvents] = useState<RevisionEvent[]>([]);
   const [studySessions, setStudySessions] = useState<StudySession[]>([]);
+  const [questionAttempts, setQuestionAttempts] = useState<QuestionAttempt[]>([]);
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   const [focusStartedAt, setFocusStartedAt] = useState<string | null>(null);
   const [savingRevision, setSavingRevision] = useState<string|null>(null);
