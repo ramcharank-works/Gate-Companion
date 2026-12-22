@@ -90,7 +90,7 @@ export default function TodayGuide({ subjects, revisions, tasks, today, dailyMin
           <button className="primary-button" type="button" disabled={!plannedTask && !sourceTopic} onClick={() => recommendation.kind === "planned-task" ? onStartTask(recommendation.taskId) : sourceTopic && onAddRecommendation(sourceTopic,suggestedMinutes,recommendation.reason,today,dueRevision?"Review and recall: "+sourceTopic.name:"Study: "+sourceTopic.name)}>
             {recommendation.kind === "planned-task" ? recommendation.taskStatus === "paused" ? "Resume task" : recommendation.taskStatus === "in_progress" ? "Continue task" : "Start planned task" : dueRevision ? "Add review to today" : recommendation.kind === "continue-topic" ? "Continue topic" : "Add to today's plan"} <span aria-hidden="true">↗</span>
           </button>
-          {plannedTask ? <>
+          {recommendation.kind === "planned-task" ? <>
             <button type="button" onClick={()=>onShortenTask(recommendation.taskId,15)}>Shorten to 15 min</button>
             <button type="button" onClick={()=>{onDeferTask(recommendation.taskId);setExcludedTaskIds(current=>[...current,recommendation.taskId]);}}>Tomorrow</button>
             <button type="button" onClick={()=>setExcludedTaskIds(current=>[...current,recommendation.taskId])}>Skip today</button>
