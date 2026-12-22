@@ -13,10 +13,13 @@ type Subject = { id: string; name: string; topics: Topic[] };
 type RevisionItem = { id: string; topic_id: string; due_at: string; review_count: number; status: "scheduled" | "completed" };
 type StudyTask = { id: string; title: string; topic_id: string | null; scheduled_date: string; estimated_minutes: number | null; actual_minutes: number | null; status: "pending" | "in_progress" | "paused" | "completed" | "cancelled"; is_pinned:boolean };
 
+type TopicPrerequisite = { topicId:string; prerequisiteTopicId:string; relationshipType:"strong"|"recommended" };
 type Props = {
   subjects: Subject[];
   revisions: RevisionItem[];
   tasks: StudyTask[];
+  prerequisites: TopicPrerequisite[];
+  weakTopicIds: string[];
   today: string;
   dailyMinutes: number;
   timezone: string;
@@ -31,7 +34,7 @@ function GuideAction({ label, children }: { label: string; children: ReactNode }
   return <div className="today-guide-detail"><span>{label}</span>{children}</div>;
 }
 
-export default function TodayGuide({ subjects, revisions, tasks, today, dailyMinutes, timezone, onOpenTopic, onStartTask, onAddRecommendation, onShortenTask, onDeferTask }: Props) {
+export default function TodayGuide({ subjects, revisions, tasks, prerequisites, weakTopicIds, today, dailyMinutes, timezone, onOpenTopic, onStartTask, onAddRecommendation, onShortenTask, onDeferTask }: Props) {
   const [excludedTopicIds,setExcludedTopicIds]=useState<string[]>([]);
   const [excludedTaskIds,setExcludedTaskIds]=useState<string[]>([]);
   const allTopics = subjects.flatMap((subject) => subject.topics.map((topic) => ({ ...topic, subjectName: subject.name })));
@@ -41,6 +44,8 @@ export default function TodayGuide({ subjects, revisions, tasks, today, dailyMin
     timezone,
     excludedTopicIds,
     excludedTaskIds,
+    prerequisites,
+    weakTopicIds,
     topics: allTopics,
     tasks: tasks.map((task) => ({
       id: task.id,
@@ -65,7 +70,7 @@ export default function TodayGuide({ subjects, revisions, tasks, today, dailyMin
     ? subjects.flatMap((subject) => subject.topics).find((topic) => topic.id === recommendedTopic.id)
     : undefined;
   const plannedTask = recommendation.kind === "planned-task";
-  const dueRevision = recommendation.kind === "revision";
+  const reviewAction = recommendation.kind === "revision" || recommendation.kind === "review-weak-topic" || recommendation.kind === "review-confidence" || recommendation.kind === "prerequisite";
   const todayTasks = tasks.filter((task) => task.scheduled_date === today && task.status !== "cancelled");
   const unfinishedTodayCount = todayTasks.filter((task) => task.status !== "completed").length;
   const taskMinutes = todayTasks.reduce((sum, task) => sum + (task.status === "completed" ? (task.actual_minutes ?? task.estimated_minutes ?? 0) : (task.estimated_minutes ?? 0)), 0);
@@ -82,14 +87,14 @@ export default function TodayGuide({ subjects, revisions, tasks, today, dailyMin
       <div className="today-guide-card">
         <div className="today-guide-card-copy">
           <span className="today-guide-kicker">YOUR NEXT BEST ACTION</span>
-          <h3>{plannedTask ? "Continue your planned work" : dueRevision ? "Review" : recommendation.kind === "continue-topic" ? "Continue learning" : recommendation.kind === "start-topic" ? "Start learning" : "Keep your learning active"}</h3>
+          <h3>{plannedTask ? "Continue your planned work" : recommendation.kind === "revision" ? "Review" : recommendation.kind === "review-weak-topic" ? "Revisit a topic that needs attention" : recommendation.kind === "review-confidence" ? "Build confidence" : recommendation.kind === "prerequisite" ? "Strengthen a foundation" : recommendation.kind === "continue-topic" ? "Continue learning" : recommendation.kind === "start-topic" ? "Start learning" : "Keep your learning active"}</h3>
           <strong className="today-guide-topic">{recommendation.kind === "planned-task" ? recommendation.title : recommendedTopic?.name ?? "Practice and revise"}</strong>
           <p>{recommendation.reason}</p>
           <span className="today-guide-subject">{suggestedMinutes ? `${suggestedMinutes} min suggested` : "Suggested next step"}{plannedTask ? " · already in your planner" : recommendedTopic ? ` · ${recommendedTopic.subjectName}` : ""}</span>
         </div>
         <div className="today-guide-actions">
-          <button className="primary-button" type="button" disabled={!plannedTask && !sourceTopic} onClick={() => recommendation.kind === "planned-task" ? onStartTask(recommendation.taskId) : sourceTopic && onAddRecommendation(sourceTopic,suggestedMinutes,recommendation.reason,today,dueRevision?"Review and recall: "+sourceTopic.name:"Study: "+sourceTopic.name)}>
-            {recommendation.kind === "planned-task" ? recommendation.taskStatus === "paused" ? "Resume task" : recommendation.taskStatus === "in_progress" ? "Continue task" : "Start planned task" : dueRevision ? "Add review to today" : recommendation.kind === "continue-topic" ? "Continue topic" : "Add to today's plan"} <span aria-hidden="true">↗</span>
+          <button className="primary-button" type="button" disabled={!plannedTask && !sourceTopic} onClick={() => recommendation.kind === "planned-task" ? onStartTask(recommendation.taskId) : sourceTopic && onAddRecommendation(sourceTopic,suggestedMinutes,recommendation.reason,today,reviewAction?"Review: "+sourceTopic.name:"Study: "+sourceTopic.name)}>
+            {recommendation.kind === "planned-task" ? recommendation.taskStatus === "paused" ? "Resume task" : recommendation.taskStatus === "in_progress" ? "Continue task" : "Start planned task" : reviewAction ? "Add review to today" : recommendation.kind === "continue-topic" ? "Continue topic" : "Add to today's plan"} <span aria-hidden="true">↗</span>
           </button>
           {recommendation.kind === "planned-task" ? <>
             <button type="button" onClick={()=>onShortenTask(recommendation.taskId,15)}>Shorten to 15 min</button>
