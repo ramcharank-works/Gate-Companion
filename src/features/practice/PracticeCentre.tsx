@@ -59,17 +59,17 @@ export default function PracticeCentre({ topic, userId, onStudySession }: Props)
     setError("");
     if (!topic || !supabase) return () => { alive = false; };
     setLoading(true);
-    supabase.from("assessment_questions")
-      .select("id,topic_id,question_type,prompt,options,source_type,source_reference,source_url,version")
-      .eq("topic_id", topic.id)
-      .eq("review_status", "published")
-      .order("created_at")
-      .then(({ data, error: queryError }) => {
-        if (!alive) return;
-        if (queryError) setError(queryError.message);
-        else setQuestions((data ?? []) as AssessmentQuestion[]);
-      })
-      .finally(() => { if (alive) setLoading(false); });
+    void (async () => {
+      const { data, error: queryError } = await supabase.from("assessment_questions")
+        .select("id,topic_id,question_type,prompt,options,source_type,source_reference,source_url,version")
+        .eq("topic_id", topic.id)
+        .eq("review_status", "published")
+        .order("created_at");
+      if (!alive) return;
+      if (queryError) setError(queryError.message);
+      else setQuestions((data ?? []) as AssessmentQuestion[]);
+      setLoading(false);
+    })();
     return () => { alive = false; };
   }, [topic?.id]);
 
@@ -108,7 +108,11 @@ export default function PracticeCentre({ topic, userId, onStudySession }: Props)
       }
       answer = Number(response);
     }
-    if ((currentQuestion.question_type === "single_choice" || currentQuestion.question_type === "multi_select") && !answer) {
+    if (currentQuestion.question_type === "single_choice" && !response) {
+      setError("Choose an answer before checking.");
+      return;
+    }
+    if (currentQuestion.question_type === "multi_select" && multiResponse.length === 0) {
       setError("Choose an answer before checking.");
       return;
     }
@@ -200,13 +204,13 @@ export default function PracticeCentre({ topic, userId, onStudySession }: Props)
         <div className="practice-start"><p>Questions shown here are reviewed and source-labelled. Each attempt is saved separately from topic coverage.</p><button className="primary-button" type="button" disabled={busy || questions.length===0} onClick={startAttempt}>{busy ? "Starting…" : "Start quick check"}</button></div>
       ) : currentQuestion ? (
         <div className="practice-question">
-          <div className="practice-question-meta"><span>Question {questionIndex+1} of {questions.length}</span><span>{currentQuestion.source_type === "official_pyq" ? "Official PYQ" : currentQuestion.source_type === "original" ? "Original practice" : "Curated practice"} · v{currentQuestion.version}</span></div>
+          <div className="practice-question-meta"><span>Question {questionIndex+1} of {questions.length}</span><span>{currentQuestion.source_type === "official_pyq" ? "Official PYQ" : currentQuestion.source_type === "original" ? "Original practice" : "Curated practice"}{currentQuestion.source_reference ? " · "+currentQuestion.source_reference : ""} · v{currentQuestion.version}</span></div>
           <p className="practice-question-prompt">{currentQuestion.prompt}</p>
           {currentQuestion.question_type === "single_choice" && <div className="practice-options">{currentOptions.map(option=><label key={option.value}><input type="radio" name="practice-answer" value={option.value} checked={response===option.value} disabled={!!evaluation} onChange={()=>setResponse(option.value)}/><span>{option.label}</span></label>)}</div>}
           {currentQuestion.question_type === "multi_select" && <div className="practice-options">{currentOptions.map(option=><label key={option.value}><input type="checkbox" checked={multiResponse.includes(option.value)} disabled={!!evaluation} onChange={event=>setMultiResponse(current=>event.target.checked?[...current,option.value]:current.filter(value=>value!==option.value))}/><span>{option.label}</span></label>)}</div>}
           {(currentQuestion.question_type === "numeric" || currentQuestion.question_type === "short_text") && <label className="practice-answer-input">{currentQuestion.question_type==="numeric"?"Your numerical answer":"Your answer"}<input value={response} disabled={!!evaluation} onChange={event=>setResponse(event.target.value)} placeholder={currentQuestion.question_type==="numeric"?"Enter a number":"Enter your answer"}/></label>}
           {evaluation && <div className={evaluation.is_correct?"practice-feedback correct":"practice-feedback incorrect"}><strong>{evaluation.is_correct?"Correct":"Not quite"}</strong><p>Answer: {formatAnswer(evaluation.correct_answer)}</p><p>{evaluation.explanation}</p></div>}
-          <div className="practice-question-actions">{!evaluation?<button className="primary-button" type="button" disabled={busy} onClick={submitAnswer}>{busy?"Checking…":"Check answer"}</button>:<button className="primary-button" type="button" disabled={busy} onClick={nextQuestion}>{questionIndex+1===questions.length?"Finish check":"Next question"}</button>}</div>
+          <>{currentQuestion.source_url && <a className="source-link" href={currentQuestion.source_url} target="_blank" rel="noreferrer">Open question source ↗</a>}<div className="practice-question-actions">{!evaluation?<button className="primary-button" type="button" disabled={busy} onClick={submitAnswer}>{busy?"Checking…":"Check answer"}</button>:<button className="primary-button" type="button" disabled={busy} onClick={nextQuestion}>{questionIndex+1===questions.length?"Finish check":"Next question"}</button>}</div></>
         </div>
       ) : null}
     </div>
