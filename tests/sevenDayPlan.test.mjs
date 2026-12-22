@@ -83,3 +83,27 @@ test("future local-day revisions are not pulled into the previous day", () => {
   const review = result.find((task) => task.kind === "revision");
   assert.equal(review?.scheduledDate, "2026-12-23");
 });
+
+test("a due revision is still scheduled for a topic marked studied", () => {
+  const result = buildSevenDayPlan({
+    ...base,
+    topics: [{ id: "done-1", name: "Studied topic", status: "completed" }],
+    revisions: [{ id: "revision-done", topicId: "done-1", dueAt: "2026-12-21T09:00:00Z", status: "scheduled" }],
+  });
+  assert.equal(result[0]?.kind, "revision");
+  assert.equal(result[0]?.topicId, "done-1");
+});
+
+test("completed work consumes its actual time, not only the estimate", () => {
+  const result = buildSevenDayPlan({
+    ...base,
+    existingTasks: [{ topicId: null, scheduledDate: base.startDate, estimatedMinutes: 10, actualMinutes: 55, status: "completed" }],
+  });
+  assert.equal(result.some((task) => task.scheduledDate === base.startDate), false);
+});
+
+test("every generated task has a stable idempotency key and an explanation", () => {
+  const result = buildSevenDayPlan(base);
+  assert.ok(result.every((task) => task.generationKey.length > 0 && task.recommendationReason.length > 0));
+  assert.equal(new Set(result.map((task) => task.generationKey)).size, result.length);
+});
