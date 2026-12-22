@@ -291,3 +291,11 @@ a{color:inherit;text-decoration:none}
 .practice-question-actions{margin-top:20px;display:flex;justify-content:flex-end}
 .practice-workspace .source-link{display:inline-block;margin-top:12px}
 @media(max-width:620px){.practice-workspace{padding:16px}.practice-workspace-heading{align-items:flex-start;flex-direction:column}.practice-question-meta{align-items:flex-start;flex-direction:column}}
+
+
+.task-status{display:inline-flex;width:max-content;margin-top:7px;padding:4px 7px;border:1px solid #ffffff1b;border-radius:4px;color:var(--muted);font-size:9px;text-transform:capitalize}
+.task-status-in_progress{border-color:#a8f06a55;color:#b7e99a}
+.task-status-paused{border-color:#e7bd6a55;color:#e7bd6a}
+.task-status-completed{border-color:#ffffff1b;color:#98a2b3}
+.task-reason{display:block!important;margin-top:5px;color:#a8b4c7!important;line-height:1.5}
+.task-edited-note{display:block!important;margin-top:3px;color:var(--muted)!important;font-size:9px}
