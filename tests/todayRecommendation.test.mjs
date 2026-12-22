@@ -69,3 +69,12 @@ test("revision entries without a topic in the active syllabus are ignored", () =
   });
   assert.equal(result.kind, "practice");
 });
+
+test("revision due dates use the student's timezone rather than the UTC date", () => {
+  const result = recommendToday({
+    ...base,
+    timezone: "Asia/Kolkata",
+    revisions: [{ id: "late-utc", topicId: "active", dueAt: "2026-12-22T22:00:00Z" }],
+  });
+  assert.equal(result.kind, "continue-topic");
+});
