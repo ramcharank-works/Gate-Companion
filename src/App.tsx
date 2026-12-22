@@ -19,7 +19,8 @@ type PlannerTab = "today"|"overdue"|"upcoming"|"completed";
 type RevisionItem = { id:string; topic_id:string; due_at:string; interval_days:number; last_reviewed_at:string|null; review_count:number; status:"scheduled"|"completed" };
 type RevisionEvent = { id:string; revision_item_id:string|null; topic_id:string; reviewed_at:string; quality:"again"|"hard"|"good"|"easy"; duration_minutes:number|null; notes:string|null };
 type StudySession = { id:string; task_id:string|null; topic_id:string|null; activity_type:"learning"|"practice"|"revision"|"lecture"|"other"; started_at:string; ended_at:string|null; duration_minutes:number; status:"completed"|"interrupted"; notes:string|null };
-type QuestionAttempt = { id:string; question_id:string; is_correct:boolean; answered_at:string };
+type QuestionAttempt = { id:string; question_id:string; is_correct:boolean; answered_at:string; assessment_questions?:{topic_id:string}|null };
+type TopicPrerequisite = { topic_id:string; prerequisite_topic_id:string; relationship_type:"strong"|"recommended" };
 const localDate = () => { const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
 const dateOffset = (baseDate:string, days:number) => { const d=new Date(`${baseDate}T12:00:00`); d.setDate(d.getDate()+days); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
 const dateAfter = (days:number) => dateOffset(localDate(), days);
@@ -65,6 +66,7 @@ export default function App() {
   const [revisionEvents, setRevisionEvents] = useState<RevisionEvent[]>([]);
   const [studySessions, setStudySessions] = useState<StudySession[]>([]);
   const [questionAttempts, setQuestionAttempts] = useState<QuestionAttempt[]>([]);
+  const [topicPrerequisites, setTopicPrerequisites] = useState<TopicPrerequisite[]>([]);
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   const [focusStartedAt, setFocusStartedAt] = useState<string | null>(null);
   const [savingRevision, setSavingRevision] = useState<string|null>(null);
@@ -213,13 +215,14 @@ export default function App() {
     let alive=true;
     async function loadTasks() {
       setLoadingTasks(true);
-      const [taskResult,planResult,revisionResult,sessionResult,eventResult,questionResult]=await Promise.all([
+      const [taskResult,planResult,revisionResult,sessionResult,eventResult,questionResult,prerequisiteResult]=await Promise.all([
         supabase!.from("study_tasks").select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at,started_at,actual_minutes,origin,generation_key,recommendation_reason,is_pinned,is_user_edited,updated_at").eq("user_id",session!.user.id).order("scheduled_date").order("created_at",{ascending:false}),
         supabase!.from("study_plans").select("id,title,start_date,target_date,status").eq("user_id",session!.user.id).eq("status","active").order("created_at",{ascending:false}).limit(1).maybeSingle(),
         supabase!.from("revision_items").select("id,topic_id,due_at,interval_days,last_reviewed_at,review_count,status").eq("user_id",session!.user.id).order("due_at"),
         supabase!.from("study_sessions").select("id,task_id,topic_id,activity_type,started_at,ended_at,duration_minutes,status,notes").eq("user_id",session!.user.id).order("started_at",{ascending:false}).limit(100),
         supabase!.from("revision_events").select("id,revision_item_id,topic_id,reviewed_at,quality,duration_minutes,notes").eq("user_id",session!.user.id).order("reviewed_at",{ascending:false}).limit(100),
-        supabase!.from("question_attempts").select("id,question_id,is_correct,answered_at").eq("user_id",session!.user.id).order("answered_at",{ascending:false}).limit(200),
+        supabase!.from("question_attempts").select("id,question_id,is_correct,answered_at,assessment_questions(topic_id)").eq("user_id",session!.user.id).order("answered_at",{ascending:false}).limit(200),
+        supabase!.from("topic_prerequisites").select("topic_id,prerequisite_topic_id,relationship_type").eq("review_status","published"),
       ]);
       if(!alive)return;
       if(taskResult.error)setError(taskResult.error.message); else setTasks((taskResult.data??[]) as StudyTask[]);
@@ -228,6 +231,7 @@ export default function App() {
       if(sessionResult.error)setError(sessionResult.error.message); else setStudySessions((sessionResult.data??[]) as StudySession[]);
       if(eventResult.error)setError(eventResult.error.message); else setRevisionEvents((eventResult.data??[]) as RevisionEvent[]);
       if(questionResult.error)setError(questionResult.error.message); else setQuestionAttempts((questionResult.data??[]) as QuestionAttempt[]);
+      if(prerequisiteResult.error)setError(prerequisiteResult.error.message); else setTopicPrerequisites((prerequisiteResult.data??[]) as TopicPrerequisite[]);
       setLoadingTasks(false);
     }
     loadTasks();
@@ -328,7 +332,7 @@ export default function App() {
   async function refreshQuestionAttempts() {
     if(!supabase||!session?.user)return;
     const {data,error:readError}=await supabase.from("question_attempts")
-      .select("id,question_id,is_correct,answered_at")
+      .select("id,question_id,is_correct,answered_at,assessment_questions(topic_id)")
       .eq("user_id",session.user.id).order("answered_at",{ascending:false}).limit(200);
     if(readError)setError(readError.message);
     else setQuestionAttempts((data??[]) as QuestionAttempt[]);
@@ -727,7 +731,7 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const d=ne
           <span className="eyebrow"><span className="status-dot" /> STUDENT SPACE · TARGET GATE {profile?.exam_year ?? 2027}{syllabusVersionLabel ? ` · SYLLABUS ${syllabusVersionLabel}` : ""}</span>
           <h1>{profile?.display_name ? `Welcome, ${profile.display_name.split(" ")[0]}.` : "Your preparation"}<br /><span>starts here.</span></h1>
           <p className="setup-copy">Signed in as <strong>{session.user.email}</strong>. Daily target: <strong>{profile?.daily_available_minutes ?? 120} minutes</strong>. Your progress is saved to your account.</p>
-          <TodayGuide subjects={subjects} revisions={revisionItems} tasks={tasks} today={today} dailyMinutes={profile?.daily_available_minutes ?? 120} timezone={profile?.timezone ?? "Asia/Kolkata"} onOpenTopic={openTopicStudy} onStartTask={(taskId)=>{const task=tasks.find(item=>item.id===taskId);if(task)setTaskLifecycle(task,task.status==="paused"?"resume":"start");}} onAddRecommendation={addRecommendationTask} onShortenTask={shortenTask} onDeferTask={(taskId)=>{const task=tasks.find(item=>item.id===taskId);if(task)moveTaskToTomorrow(task);}} />
+          <TodayGuide subjects={subjects} revisions={revisionItems} tasks={tasks} prerequisites={topicPrerequisites.map(item=>({topicId:item.topic_id,prerequisiteTopicId:item.prerequisite_topic_id,relationshipType:item.relationship_type}))} weakTopicIds={Array.from(questionAttempts.slice(0,20).reduce((map,attempt)=>{const topicId=attempt.assessment_questions?.topic_id;if(!topicId)return map;const current=map.get(topicId)??{total:0,correct:0};current.total+=1;if(attempt.is_correct)current.correct+=1;map.set(topicId,current);return map;},new Map<string,{total:number;correct:number}>())).filter(([,stats])=>stats.total>=2&&stats.correct/stats.total<0.5).map(([topicId])=>topicId)} today={today} dailyMinutes={profile?.daily_available_minutes ?? 120} timezone={profile?.timezone ?? "Asia/Kolkata"} onOpenTopic={openTopicStudy} onStartTask={(taskId)=>{const task=tasks.find(item=>item.id===taskId);if(task)setTaskLifecycle(task,task.status==="paused"?"resume":"start");}} onAddRecommendation={addRecommendationTask} onShortenTask={shortenTask} onDeferTask={(taskId)=>{const task=tasks.find(item=>item.id===taskId);if(task)moveTaskToTomorrow(task);}} />
           <section className="weekly-plan" id="roadmap">
             <div className="section-heading"><div><span className="eyebrow">YOUR PERSONAL ROADMAP</span><h2>Next 7 days</h2></div><span className="section-count">{activePlan ? `${completedPlanTasks}/${weeklyPlanTasks.length} tasks done` : "Ready to build"}</span></div>
             {!activePlan ? (
