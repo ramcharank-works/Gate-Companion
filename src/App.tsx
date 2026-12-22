@@ -476,6 +476,7 @@ export default function App() {
         topicId: task.topic_id,
         scheduledDate: task.scheduled_date,
         estimatedMinutes: task.estimated_minutes,
+        actualMinutes: task.actual_minutes,
         status: task.status,
       })),
     });
@@ -486,6 +487,9 @@ export default function App() {
       title: task.title,
       scheduled_date: task.scheduledDate,
       estimated_minutes: task.estimatedMinutes,
+      origin: "weekly_plan",
+      generation_key: task.generationKey,
+      recommendation_reason: task.recommendationReason,
     }));
     if (generatedTasks.length === 0) {
       await supabase.from("study_plans").delete().eq("id", planData.id).eq("user_id", session.user.id);
@@ -493,7 +497,9 @@ export default function App() {
       setGeneratingPlan(false);
       return;
     }
-    const { data: insertedTasks, error: taskError } = await supabase.from("study_tasks").insert(generatedTasks).select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at,started_at,actual_minutes,origin,generation_key,recommendation_reason,is_pinned,is_user_edited,updated_at");
+    const { data: insertedTasks, error: taskError } = await supabase.from("study_tasks")
+      .upsert(generatedTasks,{onConflict:"user_id,generation_key",ignoreDuplicates:true})
+      .select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at,started_at,actual_minutes,origin,generation_key,recommendation_reason,is_pinned,is_user_edited,updated_at");
     if (taskError) {
       await supabase.from("study_plans").delete().eq("id", planData.id).eq("user_id", session.user.id);
       setError(taskError.message);
