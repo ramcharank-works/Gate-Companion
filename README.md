@@ -1,35 +1,49 @@
 # Gate Companion
 
-A mobile-first preparation companion for GATE CSE aspirants. The first milestone focuses on student accounts, the official syllabus, personal progress, study planning, and revision.
+A mobile-first, focused preparation companion for GATE CSE aspirants.
 
-## Current milestone
+## V2 product direction
 
-**M1 — Preparation foundation**
+**Know where you are. Know what to do next. Make meaningful progress.**
 
-Implemented in the repository:
-- React + TypeScript + Vite frontend foundation
-- Supabase JavaScript client configuration
-- Student sign-up, sign-in, password-reset request, session persistence, and sign-out UI
-- PostgreSQL schema for profiles, branches, syllabus, topics, progress, plans, tasks, and revisions
-- Row Level Security policies for public syllabus reads and student-owned records
-- Auth trigger migration to create a student profile after account creation
+Gate Companion is designed to reduce planning fatigue and help students move through a realistic daily learning loop: choose a useful action, study, record what actually happened, practise, review, and adjust.
 
-Still to complete:
-- Apply and verify the auth profile trigger migration
-- Configure deployment environment variables
-- Run a production build and browser smoke tests
-- Test email verification, password recovery, and cross-account RLS isolation
-- Import reviewed official GATE CSE syllabus content
-- Build onboarding, syllabus, planner, progress, and revision workflows
+It is not a coaching marketplace, social feed, leaderboard, or generic AI chatbot.
 
-## Tech stack
+## Current V2 development scope
+
+Implemented foundation:
+- Student sign-up, sign-in, password-reset request, session persistence, and sign-out.
+- Progressive student setup with target exam year, paper, daily time budget, and timezone-aware planning.
+- Published, version-labelled syllabus selection, separate from target exam year.
+- Student-reported topic coverage and confidence, clearly distinguished from assessed evidence.
+- Today recommendation with explainable next action and controls to accept, shorten, swap, defer, or skip.
+- Seven-day planning that considers due revisions, existing commitments, topic continuity, and available time.
+- Idempotent generated task keys and persisted recommendation reasons.
+- Flexible task lifecycle: start, pause, resume, complete, reopen, cancel, and reschedule.
+- Study-session recording, with actual minutes kept separate from estimated task duration.
+- Quality-based spaced revision with append-only review history and atomic next-due scheduling.
+- Data model for versioned assessment questions, private answer keys, assessment attempts, and question attempts.
+- Data model for reviewed learning resources, prerequisites, and semester-to-GATE mapping.
+
+Still in active implementation and validation:
+- Student-facing assessment/checkpoint workflow and reviewed original question content.
+- Curated, source-checked learning resources.
+- A small, verified semester-to-GATE mapping pilot.
+- Prerequisite-aware recommendations where relationships are reviewed.
+- Full mobile and desktop journey testing, RLS isolation tests, and recovery scenarios.
+- Final interface refinement after design references and student feedback.
+
+## Technical stack
 
 - React 19 + TypeScript
 - Vite 6
-- Supabase Auth + PostgreSQL + RLS
-- Vercel planned for frontend hosting
+- Supabase Auth + PostgreSQL + Row Level Security
+- Vercel preview deployments
 
-## Run locally
+No privileged Supabase key is used in the browser. The frontend uses only the public client key.
+
+## Development
 
 Requirements: Node.js 20+ and npm.
 
@@ -39,53 +53,56 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Create a production build:
+Run domain tests and build:
 
 ```bash
+npm run test
 npm run build
 ```
 
-## Supabase environment variables
+The build runs the domain test suite, TypeScript project build, and Vite production build.
 
-Set these in `.env.local` for local development and in the hosting provider's environment settings for deployment:
+## Supabase environment
+
+Set these in `.env.local` for local development:
 
 ```env
 VITE_SUPABASE_URL=
 VITE_SUPABASE_ANON_KEY=
 ```
 
-Use the Supabase Project URL and the publishable/anon client key. Never put a service-role or secret key in browser code or any `VITE_` variable.
+Use the project URL and publishable/anon client key only. Never place a service-role or secret key in browser code or a `VITE_*` variable.
 
 ## Database migrations
 
-Run these files in Supabase SQL Editor in numerical order, if they have not already been applied:
+The initial schema and published GATE 2027 CS syllabus are defined in the numbered migrations:
+- `001_initial_schema.sql`
+- `002_row_level_security.sql`
+- `003_auth_profile_trigger.sql`
+- `004_gate_2027_cs_syllabus.sql`
 
-1. `supabase/migrations/001_initial_schema.sql`
-2. `supabase/migrations/002_row_level_security.sql`
-3. `supabase/migrations/003_auth_profile_trigger.sql`
+V2 additions are additive and preserve existing student rows:
+- `20261222133358_v2_learning_system_core.sql`
+- `20261222133622_v2_generation_key_unique.sql`
+- `20261222133713_v2_record_study_session.sql`
 
-The first two migrations were applied and verified during setup. The third migration adds automatic student-profile creation and still needs to be applied.
+These V2 migrations add study activity, assessment, revision history, resource, prerequisite, course-mapping, and idempotent planning support. The question answer key is stored in the non-exposed `gc_private` schema. Public API access to student-owned data is protected by RLS.
 
-## Product and security principles
+Do not rerun hosted migrations manually if they are already present in Supabase migration history. Check the project migration list first.
 
-- Mobile-first and accessible
-- Official syllabus before unverified content
-- Student data isolated with database Row Level Security
-- Never expose privileged Supabase credentials in the browser
-- Build and test one milestone at a time
-- Keep the core preparation tools useful without AI
+## Academic content integrity
 
+- The active syllabus version is shown separately from the student's target exam year.
+- Only published syllabus and reviewed/published learning content should be shown as official or verified.
+- Official PYQs must be distinguishable from original practice.
+- Question provenance and version are retained.
+- A completed task or self-reported topic status is not proof of mastery.
+- Assessment evidence, topic coverage, study activity, and revision history remain separate.
 
-## GATE 2027 syllabus import
+## Development branches
 
-The reviewed GATE 2027 CS and common General Aptitude syllabus is seeded by:
+- `feature/student-onboarding` — preserved V1 baseline.
+- `v2/product-blueprint` — approved product and technical planning documents.
+- `v2/development` — active V2 implementation and preview.
 
-- `supabase/migrations/004_gate_2027_cs_syllabus.sql`
-
-Source documents:
-- IIT Madras official GATE 2027 CS syllabus: https://gate2027.iitm.ac.in/static/doc/GATE2027_Syllabus/CS_GATE2027_Syllabus.pdf
-- IIT Madras official GATE 2027 General Aptitude syllabus: https://gate2027.iitm.ac.in/static/doc/GATE2027_Syllabus/GA_GATE2027_Syllabus.pdf
-
-Run migration 004 in Supabase SQL Editor after migrations 001–003. It is safe to rerun and marks the GATE 2027 CS syllabus as published.
-
-The student dashboard reads the published syllabus and the signed-in student's topic progress. Topic status updates are saved to `topic_progress` under the authenticated user's ID.
+The V2 preview is not the production release.
