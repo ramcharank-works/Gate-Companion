@@ -9,7 +9,7 @@ type Topic = { id: string; name: string; description: string | null; sort_order:
 type Subject = { id: string; name: string; sort_order: number; topics: Topic[] };
 type Profile = { display_name: string | null; exam_year: number | null; branch_id: string | null; daily_available_minutes: number | null };
 type ExamBranch = { id: string; code: string; name: string };
-type StudyTask = { id:string; title:string; topic_id:string|null; plan_id?:string|null; scheduled_date:string; estimated_minutes:number|null; status:"pending"|"completed"; completed_at:string|null };
+type StudyTask = { id:string; title:string; topic_id:string|null; plan_id?:string|null; scheduled_date:string; estimated_minutes:number|null; status:"pending"|"completed"|"cancelled"; completed_at:string|null };
 type StudyPlan = { id:string; title:string; start_date:string|null; target_date:string|null; status:"active"|"paused"|"completed"|"archived" };
 type PlannerTab = "today"|"overdue"|"upcoming"|"completed";
 type RevisionItem = { id:string; topic_id:string; due_at:string; interval_days:number; last_reviewed_at:string|null; review_count:number; status:"scheduled"|"completed" };
@@ -35,6 +35,7 @@ export default function App() {
   const [dailyAvailableMinutes, setDailyAvailableMinutes] = useState("120");
   const [savingProfile, setSavingProfile] = useState(false);
   const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [syllabusVersionLabel, setSyllabusVersionLabel] = useState<string | null>(null);
   const [loadingSyllabus, setLoadingSyllabus] = useState(false);
   const [expandedSubject, setExpandedSubject] = useState<string | null>(null);
   const [savingTopic, setSavingTopic] = useState<string | null>(null);
@@ -112,7 +113,7 @@ export default function App() {
 
         const versionResult = await supabase!
           .from("syllabus_versions")
-          .select("id")
+          .select("id, version_label, effective_year")
           .eq("branch_id", activeBranch.id)
           .eq("review_status", "published")
           .lte("effective_year", profileData?.exam_year ?? 2027)
@@ -121,8 +122,10 @@ export default function App() {
           .maybeSingle();
         if (versionResult.error) throw versionResult.error;
         if (!versionResult.data) {
+          if (alive) { setSubjects([]); setSyllabusVersionLabel(null); }
           throw new Error("No published syllabus is available for this paper and target exam year yet. Choose a later target year or check back after a syllabus is reviewed.");
         }
+        if (alive) setSyllabusVersionLabel(versionResult.data.version_label);
 
         const subjectResult = await supabase!
           .from("subjects")
@@ -431,8 +434,8 @@ export default function App() {
   const weeklyPlanTasks=tasks.filter((task) => task.plan_id === activePlan?.id);
   const completedPlanTasks=weeklyPlanTasks.filter((task) => task.status === "completed").length;
   const planIsComplete=weeklyPlanTasks.length > 0 && completedPlanTasks === weeklyPlanTasks.length;
-  const visibleTasks=tasks.filter(t=>plannerTab==="completed"?t.status==="completed":t.status!=="completed"&&(plannerTab==="overdue"?t.scheduled_date<today:plannerTab==="upcoming"?t.scheduled_date>today:t.scheduled_date===today));
-  const todayTasks=tasks.filter(t=>t.scheduled_date===today);
+  const visibleTasks=tasks.filter(t=>t.status!=="cancelled"&&(plannerTab==="completed"?t.status==="completed":t.status!=="completed"&&(plannerTab==="overdue"?t.scheduled_date<today:plannerTab==="upcoming"?t.scheduled_date>today:t.scheduled_date===today)));
+  const todayTasks=tasks.filter(t=>t.scheduled_date===today&&t.status!=="cancelled");
   const plannedMinutes=todayTasks.reduce((n,t)=>n+(t.estimated_minutes??0),0);
   const completedMinutes=todayTasks.filter(t=>t.status==="completed").reduce((n,t)=>n+(t.estimated_minutes??0),0);
   const dailyPercent=plannedMinutes?Math.min(100,Math.round(completedMinutes/plannedMinutes*100)):0;
@@ -501,7 +504,7 @@ export default function App() {
             <a href="#planner">Study planner</a>
             <a href="#revision">Revision</a><a href="#practice">Practice</a><a href="#insights">Insights</a><a href="#settings">Settings</a>
           </nav>
-          <span className="eyebrow"><span className="status-dot" /> STUDENT SPACE · GATE {profile?.exam_year ?? 2027}</span>
+          <span className="eyebrow"><span className="status-dot" /> STUDENT SPACE · TARGET GATE {profile?.exam_year ?? 2027}{syllabusVersionLabel ? ` · SYLLABUS ${syllabusVersionLabel}` : ""}</span>
           <h1>{profile?.display_name ? `Welcome, ${profile.display_name.split(" ")[0]}.` : "Your preparation"}<br /><span>starts here.</span></h1>
           <p className="setup-copy">Signed in as <strong>{session.user.email}</strong>. Daily target: <strong>{profile?.daily_available_minutes ?? 120} minutes</strong>. Your progress is saved to your account.</p>
           <TodayGuide subjects={subjects} revisions={revisionItems} tasks={tasks} today={today} dailyMinutes={profile?.daily_available_minutes ?? 120} onOpenTopic={openTopicStudy} onGoToPlanner={() => document.getElementById("planner")?.scrollIntoView({ behavior: "smooth", block: "start" })} />
@@ -531,7 +534,7 @@ export default function App() {
                 <option value="2031">GATE 2031</option>
                 <option value="2032">GATE 2032</option></select></label><label>Daily study target<div className="onboarding-minutes"><input type="number" min="30" max="600" step="15" value={dailyAvailableMinutes} onChange={event=>setDailyAvailableMinutes(event.target.value)}/><span>minutes / day</span></div></label><button className="primary-button" type="submit" disabled={savingProfile}>{savingProfile?"Saving…":"Save preferences"}</button></form>}</section>
 
-          <div className="section-heading" id="syllabus"><div><span className="eyebrow">OFFICIAL SYLLABUS</span><h2>GATE {branches.find((branch) => branch.id === profile?.branch_id)?.code ?? "CS"} · {profile?.exam_year ?? 2027}</h2></div><span className="section-count">{subjects.length} subjects</span></div>
+          <div className="section-heading" id="syllabus"><div><span className="eyebrow">OFFICIAL SYLLABUS</span><h2>GATE {branches.find((branch) => branch.id === profile?.branch_id)?.code ?? "CS"} · Target {profile?.exam_year ?? 2027}</h2><p className="section-help">Using the latest published syllabus: {syllabusVersionLabel ?? "not available"}.</p></div><span className="section-count">{subjects.length} subjects</span></div>
           {loadingSyllabus ? <p className="muted">Loading your syllabus…</p> : subjects.length === 0 ? (
             <div className="empty-state"><h3>Syllabus is not available yet</h3><p>A published syllabus for GATE {profile?.exam_year ?? 2027} is not available for this paper yet. Your profile and study preferences are saved.</p></div>
           ) : (
