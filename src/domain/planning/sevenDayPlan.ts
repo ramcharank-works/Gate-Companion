@@ -71,18 +71,19 @@ export function buildSevenDayPlan(input: SevenDayPlanInput): GeneratedPlanTask[]
     existingWeekTasks.map((task) => task.topicId).filter((id): id is string => Boolean(id)),
   );
   const topicById = new Map(input.topics.map((topic) => [topic.id, topic]));
-  const prerequisitePriorityIds = new Set(
-    (input.prerequisites ?? [])
-      .filter((item) => topicById.get(item.topicId)?.status !== "completed")
-      .map((item) => item.prerequisiteTopicId)
-      .filter((id) => topicById.get(id)?.status !== "completed" && !alreadyCommittedTopicIds.has(id)),
-  );
+  const prerequisitePriority = new Map<string, number>();
+  for (const item of input.prerequisites ?? []) {
+    if (topicById.get(item.topicId)?.status === "completed") continue;
+    if (topicById.get(item.prerequisiteTopicId)?.status === "completed" || alreadyCommittedTopicIds.has(item.prerequisiteTopicId)) continue;
+    const weight = item.relationshipType === "strong" ? 2 : 1;
+    prerequisitePriority.set(item.prerequisiteTopicId, Math.max(weight, prerequisitePriority.get(item.prerequisiteTopicId) ?? 0));
+  }
   const orderedTopics = input.topics
     .filter((topic) => topic.status !== "completed" && !alreadyCommittedTopicIds.has(topic.id))
     .slice()
     .sort((a, b) => {
-      const prerequisitePriority = Number(prerequisitePriorityIds.has(b.id)) - Number(prerequisitePriorityIds.has(a.id));
-      if (prerequisitePriority !== 0) return prerequisitePriority;
+      const foundationPriority = (prerequisitePriority.get(b.id) ?? 0) - (prerequisitePriority.get(a.id) ?? 0);
+      if (foundationPriority !== 0) return foundationPriority;
       return (a.status === "learning" ? 0 : 1) - (b.status === "learning" ? 0 : 1);
     });
 
