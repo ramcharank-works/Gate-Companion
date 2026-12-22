@@ -35,13 +35,18 @@ export type TodayRecommendationInput = {
   topics: LearningTopic[];
   tasks: PlannedStudyTask[];
   revisions: DueRevision[];
+  timezone?: string;
 };
 
 const DEFAULT_TOPIC_MINUTES = 30;
 const DEFAULT_REVISION_MINUTES = 15;
 
-function isDue(dateTime: string, today: string): boolean {
-  return dateTime.slice(0, 10) <= today;
+function dateInTimezone(dateTime: string, timezone: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(dateTime));
+}
+
+function isDue(dateTime: string, today: string, timezone: string): boolean {
+  return dateInTimezone(dateTime, timezone) <= today;
 }
 
 /**
@@ -51,6 +56,7 @@ function isDue(dateTime: string, today: string): boolean {
  */
 export function recommendToday(input: TodayRecommendationInput): TodayRecommendation {
   const { today, dailyAvailableMinutes } = input;
+  const timezone = input.timezone ?? "Asia/Kolkata";
   const minutes = Math.max(0, Math.floor(dailyAvailableMinutes));
   const todayTask = input.tasks.find(
     (task) => task.scheduledDate === today && task.status === "pending",
@@ -68,7 +74,7 @@ export function recommendToday(input: TodayRecommendationInput): TodayRecommenda
 
   const topicById = new Map(input.topics.map((topic) => [topic.id, topic]));
   const dueRevision = input.revisions
-    .filter((revision) => isDue(revision.dueAt, today) && topicById.has(revision.topicId))
+    .filter((revision) => isDue(revision.dueAt, today, timezone) && topicById.has(revision.topicId))
     .sort((a, b) => a.dueAt.localeCompare(b.dueAt))[0];
 
   if (dueRevision) {
