@@ -1,11 +1,11 @@
 # Gate Companion — Technical Architecture
 
-**Status:** Architecture proposal for owner review  
+**Status:** Approved for V2 implementation by owner direction on 2026-12-22  
 **Baseline:** `feature/student-onboarding`  
 **Planning branch:** `v2/product-blueprint`  
 **Last updated:** 2026-12-22
 
-> This document is a design proposal, not permission to apply database migrations or alter the connected Supabase project. All schema changes require a separate explicit approval.
+> The owner authorised uninterrupted V2 implementation within the agreed product scope on 2026-12-22. Implementations are additive and isolated to V2; production release remains a separate step. Academic content still requires human review before publication.
 
 ## 1. Current technical baseline
 
@@ -95,7 +95,7 @@ Proposed correction:
 - Never label an earlier published syllabus as an officially released future-year syllabus.
 - When a new official version is published and reviewed, allow a controlled version switch while preserving historical progress and its original syllabus references.
 
-The exact profile/schema migration is deferred until approved.
+Implemented on V2: the target exam year remains a student goal; the app selects the latest published syllabus whose effective year is on or before that target and displays the actual syllabus version.
 
 ## 5. Data model evolution — additive proposal
 
@@ -115,7 +115,7 @@ Do not replace or destructively reinterpret the existing tables. Evolve incremen
 4. **question_attempts** — user-owned response/outcome for a question within an assessment attempt.
 5. **revision_events** — append-only user-owned review history; current due state remains in `revision_items`.
 
-These are conceptual entities only. Final columns, constraints, indexes, and RLS policies must be designed from confirmed workflows before a migration is written.
+These additive entities and their RLS policies are implemented on the connected V2 Supabase project. The answer-key table lives in non-exposed gc_private; student evaluation uses an authenticated, owner-checked RPC. Rollback-only SQL smoke tests cover assessment evaluation, revision recording and study-session recording.
 
 ### Candidate additions for daily recommendations
 - Store a stable generation/request identifier so retries cannot duplicate generated tasks.
@@ -123,7 +123,7 @@ These are conceptual entities only. Final columns, constraints, indexes, and RLS
 - Distinguish generated tasks from manually created tasks.
 - Preserve completed and user-edited tasks during regeneration.
 
-Prefer adding minimal nullable metadata to existing task records or a small generation-run table only after the workflow is finalised. Do not introduce a complex event-sourcing architecture.
+Implemented with stable generation keys, recommendation reasons, task origin, pin/edit metadata and a unique user/generation index. No complex event-sourcing architecture was introduced.
 
 ### Later academic mapping
 A future mapping model may connect university courses/units and learning outcomes to GATE topics/concepts with relationship type (direct, partial/depth difference, GATE-only gap), source, review status, and syllabus version. Defer until the pilot course mapping is validated.
@@ -176,7 +176,7 @@ Do not hard-code one universal priority order until tested against real student 
 - Check views for RLS bypass behaviour; use security-invoker views when appropriate.
 - Add indexes for real user-scoped access patterns and foreign-key joins; verify with query plans/advisors rather than blindly indexing every column.
 - Migrations must be additive, reviewed, reversible where practical, and tested against a disposable/local database before hosted application.
-- No production SQL, migrations, or Supabase settings changes as part of this proposal.
+- V2 additive migrations have been applied to the connected Supabase project. No destructive migration or production deployment has been performed. The security advisor still reports leaked-password protection disabled; review this before public release. SECURITY DEFINER RPCs are restricted to authenticated users, validate ownership, and keep answer keys outside the exposed schema.
 
 Supabase's current changelog was checked on 2026-12-22. The recent breaking changes surfaced relate to Storage signed URL token expiry, SDK-specific migrations, and Supabase CLI v3 defaults; none justifies changing the current React + supabase-js v2 architecture. Recheck the changelog and relevant docs before any Supabase implementation or CLI operation.
 
@@ -207,7 +207,7 @@ Introduce automated tests incrementally.
 - Refresh/re-login persistence.
 - Mobile viewport and keyboard accessibility.
 
-The current repository has no test script in package.json. Choose and pin a test runner when implementing the first pure domain module; include the lockfile and CI command. Do not claim tests passed unless they have actually run.
+The repository now has native Node tests for pure domain modules and a V2 CI workflow. The last completed CI run caught a stale unused helper; it was removed, and later timezone/prerequisite changes still need a fresh full build. Do not claim the latest branch is release-ready until that build and browser checks pass.
 
 ## 10. Incremental implementation sequence
 
@@ -223,13 +223,13 @@ The current repository has no test script in package.json. Choose and pin a test
 10. Redesign frontend once comparable user journeys and visual direction are approved.
 11. Run regression, RLS, and student pilot validation before release.
 
-## 11. Explicit approval gates
+## 11. Execution boundaries
 
-Owner approval is required before:
-- Any hosted database schema or data change.
-- Any production deployment or merge into the V1 baseline.
-- Any destructive data migration or syllabus replacement.
-- Publishing academic questions or explanations as verified content.
-- Expanding the V2 scope with major new feature categories.
+The owner has authorised uninterrupted V2 implementation within the approved requirements. Routine code changes and additive V2 schema work can proceed without repeated approval pauses.
 
-Routine, isolated code changes on the V2 development branch can proceed under the approved requirements, with reviewable commits and tests.
+Still protected:
+- Preserve the V1 baseline; do not merge V2 into it during development.
+- Do not make destructive migrations or overwrite historical progress.
+- Do not publish AI-drafted or otherwise unreviewed academic questions as verified.
+- Do not publish college-course mappings without a current official curriculum source.
+- Keep production release separate from the student pilot and preview validation.
