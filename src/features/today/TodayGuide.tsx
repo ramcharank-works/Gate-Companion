@@ -96,6 +96,7 @@ export default function TodayGuide({ subjects, revisions, tasks, today, dailyMin
             <button type="button" onClick={()=>setExcludedTaskIds(current=>[...current,recommendation.taskId])}>Skip today</button>
           </> : sourceTopic ? <>
             <button type="button" onClick={()=>onAddRecommendation(sourceTopic,15,recommendation.reason,today,"15-min focus: "+sourceTopic.name)}>15-min version</button>
+            <button type="button" onClick={()=>onOpenTopic(sourceTopic)}>Open study space</button>
             <button type="button" onClick={()=>onAddRecommendation(sourceTopic,suggestedMinutes,recommendation.reason,new Date(new Date(today+"T12:00:00").getTime()+86400000).toISOString().slice(0,10),"Deferred: "+sourceTopic.name)}>Tomorrow</button>
             <button type="button" onClick={()=>setExcludedTopicIds(current=>[...current,sourceTopic.id])}>Swap topic</button>
             <button type="button" onClick={()=>setExcludedTopicIds(current=>[...current,sourceTopic.id])}>Skip</button>
