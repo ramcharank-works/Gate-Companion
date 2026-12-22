@@ -494,7 +494,7 @@ export default function App() {
           <span className="eyebrow"><span className="status-dot" /> STUDENT SPACE · GATE {profile?.exam_year ?? 2027}</span>
           <h1>{profile?.display_name ? `Welcome, ${profile.display_name.split(" ")[0]}.` : "Your preparation"}<br /><span>starts here.</span></h1>
           <p className="setup-copy">Signed in as <strong>{session.user.email}</strong>. Daily target: <strong>{profile?.daily_available_minutes ?? 120} minutes</strong>. Your progress is saved to your account.</p>
-          <TodayGuide subjects={subjects} revisions={revisionItems} tasks={tasks} today={today} dailyMinutes={profile?.daily_available_minutes ?? 120} onOpenTopic={openTopicStudy} />
+          <TodayGuide subjects={subjects} revisions={revisionItems} tasks={tasks} today={today} dailyMinutes={profile?.daily_available_minutes ?? 120} onOpenTopic={openTopicStudy} onGoToPlanner={() => document.getElementById("planner")?.scrollIntoView({ behavior: "smooth", block: "start" })} />
           <section className="weekly-plan" id="roadmap">
             <div className="section-heading"><div><span className="eyebrow">YOUR PERSONAL ROADMAP</span><h2>Next 7 days</h2></div><span className="section-count">{activePlan ? `${completedPlanTasks}/${weeklyPlanTasks.length} tasks done` : "Ready to build"}</span></div>
             {!activePlan ? (
