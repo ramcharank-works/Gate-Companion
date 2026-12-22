@@ -10,7 +10,7 @@ type Topic = {
 };
 type Subject = { id: string; name: string; topics: Topic[] };
 type RevisionItem = { id: string; topic_id: string; due_at: string; review_count: number; status: "scheduled" | "completed" };
-type StudyTask = { id: string; title: string; topic_id: string | null; scheduled_date: string; estimated_minutes: number | null; status: "pending" | "completed" };
+type StudyTask = { id: string; title: string; topic_id: string | null; scheduled_date: string; estimated_minutes: number | null; status: "pending" | "completed" | "cancelled" };
 
 type Props = {
   subjects: Subject[];
@@ -32,7 +32,7 @@ export default function TodayGuide({ subjects, revisions, tasks, today, dailyMin
     today,
     dailyAvailableMinutes: dailyMinutes,
     topics: allTopics,
-    tasks: tasks.map((task) => ({
+    tasks: tasks.filter((task) => task.status !== "cancelled").map((task) => ({
       id: task.id,
       title: task.title,
       topicId: task.topic_id,
@@ -55,7 +55,7 @@ export default function TodayGuide({ subjects, revisions, tasks, today, dailyMin
     : undefined;
   const plannedTask = recommendation.kind === "planned-task";
   const dueRevision = recommendation.kind === "revision";
-  const todayTasks = tasks.filter((task) => task.scheduled_date === today && task.status !== "completed");
+  const todayTasks = tasks.filter((task) => task.scheduled_date === today && task.status !== "completed" && task.status !== "cancelled");
   const taskMinutes = todayTasks.reduce((sum, task) => sum + (task.estimated_minutes ?? 0), 0);
   const remaining = Math.max(0, dailyMinutes - taskMinutes);
   const suggestedMinutes = recommendation.durationMinutes ?? 0;
