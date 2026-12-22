@@ -403,6 +403,7 @@ export default function App() {
       setError(saveError.message);
     } else {
       setSelectedTopic((current) => current?.id === topic.id ? { ...current, status: nextStatus } : current);
+      setPracticeTopic((current) => current?.id === topic.id ? { ...current, status: nextStatus } : current);
       setSubjects((current) => current.map((subject) => ({
         ...subject,
         topics: subject.topics.map((item) => item.id === topic.id ? { ...item, status: nextStatus } : item),
@@ -426,6 +427,7 @@ export default function App() {
       setError(saveError.message);
     } else {
       setSelectedTopic((current) => current?.id === topic.id ? { ...current, confidence } : current);
+      setPracticeTopic((current) => current?.id === topic.id ? { ...current, confidence } : current);
       setSubjects((current) => current.map((subject) => ({
         ...subject,
         topics: subject.topics.map((item) => item.id === topic.id ? { ...item, confidence } : item),
