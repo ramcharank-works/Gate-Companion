@@ -11,6 +11,8 @@ export type PlanRevision = {
   status: "scheduled" | "completed";
 };
 
+export type TopicPrerequisite = { topicId:string; prerequisiteTopicId:string; relationshipType:"strong"|"recommended" };
+
 export type ExistingPlanTask = {
   topicId: string | null;
   scheduledDate: string;
@@ -35,6 +37,7 @@ export type SevenDayPlanInput = {
   topics: PlanTopic[];
   revisions: PlanRevision[];
   existingTasks: ExistingPlanTask[];
+  prerequisites?: TopicPrerequisite[];
   timezone?: string;
 };
 
@@ -67,10 +70,21 @@ export function buildSevenDayPlan(input: SevenDayPlanInput): GeneratedPlanTask[]
   const alreadyCommittedTopicIds = new Set(
     existingWeekTasks.map((task) => task.topicId).filter((id): id is string => Boolean(id)),
   );
+  const topicById = new Map(input.topics.map((topic) => [topic.id, topic]));
+  const prerequisitePriorityIds = new Set(
+    (input.prerequisites ?? [])
+      .filter((item) => topicById.get(item.topicId)?.status !== "completed")
+      .map((item) => item.prerequisiteTopicId)
+      .filter((id) => topicById.get(id)?.status !== "completed" && !alreadyCommittedTopicIds.has(id)),
+  );
   const orderedTopics = input.topics
     .filter((topic) => topic.status !== "completed" && !alreadyCommittedTopicIds.has(topic.id))
     .slice()
-    .sort((a, b) => (a.status === "learning" ? 0 : 1) - (b.status === "learning" ? 0 : 1));
+    .sort((a, b) => {
+      const prerequisitePriority = Number(prerequisitePriorityIds.has(b.id)) - Number(prerequisitePriorityIds.has(a.id));
+      if (prerequisitePriority !== 0) return prerequisitePriority;
+      return (a.status === "learning" ? 0 : 1) - (b.status === "learning" ? 0 : 1);
+    });
 
   const orderedRevisions = input.revisions
     .filter((revision) => revision.status === "scheduled")
