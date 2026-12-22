@@ -23,7 +23,6 @@ type QuestionAttempt = { id:string; question_id:string; is_correct:boolean; answ
 type TopicPrerequisite = { topic_id:string; prerequisite_topic_id:string; relationship_type:"strong"|"recommended" };
 const localDate = () => { const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
 const dateOffset = (baseDate:string, days:number) => { const d=new Date(`${baseDate}T12:00:00`); d.setDate(d.getDate()+days); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
-const dateAfter = (days:number, timezone:string = "Asia/Kolkata") => dateOffset(dateInTimezone(new Date().toISOString(),timezone), days);
 const dateInTimezone = (dateTime:string, timezone:string = "Asia/Kolkata") => new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(dateTime));
 
 export default function App() {
