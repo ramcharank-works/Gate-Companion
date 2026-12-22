@@ -8,7 +8,7 @@ type AuthMode = "login" | "signup" | "reset";
 type TopicStatus = "not_started" | "learning" | "completed";
 type Topic = { id: string; name: string; description: string | null; sort_order: number; status: TopicStatus };
 type Subject = { id: string; name: string; sort_order: number; topics: Topic[] };
-type Profile = { display_name: string | null; exam_year: number | null; branch_id: string | null; daily_available_minutes: number | null };
+type Profile = { display_name: string | null; exam_year: number | null; branch_id: string | null; daily_available_minutes: number | null; timezone?: string };
 type ExamBranch = { id: string; code: string; name: string };
 type StudyTask = { id:string; title:string; topic_id:string|null; plan_id?:string|null; scheduled_date:string; estimated_minutes:number|null; status:"pending"|"completed"|"cancelled"; completed_at:string|null };
 type StudyPlan = { id:string; title:string; start_date:string|null; target_date:string|null; status:"active"|"paused"|"completed"|"archived" };
@@ -17,6 +17,7 @@ type RevisionItem = { id:string; topic_id:string; due_at:string; interval_days:n
 const localDate = () => { const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
 const dateOffset = (baseDate:string, days:number) => { const d=new Date(`${baseDate}T12:00:00`); d.setDate(d.getDate()+days); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
 const dateAfter = (days:number) => dateOffset(localDate(), days);
+const dateInTimezone = (dateTime:string, timezone:string = "Asia/Kolkata") => new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(dateTime));
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -93,7 +94,7 @@ export default function App() {
       setError("");
       try {
         const [profileResult, branchResult] = await Promise.all([
-          supabase!.from("student_profiles").select("display_name, exam_year, branch_id, daily_available_minutes").eq("id", session!.user.id).maybeSingle(),
+          supabase!.from("student_profiles").select("display_name, exam_year, branch_id, daily_available_minutes, timezone").eq("id", session!.user.id).maybeSingle(),
           supabase!.from("exam_branches").select("id, code, name").order("name"),
         ]);
         if (profileResult.error) throw profileResult.error;
@@ -268,7 +269,7 @@ export default function App() {
   async function saveProfileSettings(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();if(!supabase||!session?.user)return;const minutes=Number(dailyAvailableMinutes);
     if(!onboardingName.trim()||!Number.isInteger(minutes)||minutes<30||minutes>600){setError("Enter a name and a daily target between 30 and 600 minutes.");return;}
-    setSavingProfile(true);setError("");const {data,error:err}=await supabase.from("student_profiles").upsert({id:session.user.id,display_name:onboardingName.trim(),branch_id:onboardingBranchId,exam_year:Number(onboardingExamYear),daily_available_minutes:minutes,updated_at:new Date().toISOString()}).select("display_name,exam_year,branch_id,daily_available_minutes").single();
+    setSavingProfile(true);setError("");const {data,error:err}=await supabase.from("student_profiles").upsert({id:session.user.id,display_name:onboardingName.trim(),branch_id:onboardingBranchId,exam_year:Number(onboardingExamYear),daily_available_minutes:minutes,updated_at:new Date().toISOString()}).select("display_name,exam_year,branch_id,daily_available_minutes,timezone").single();
     if(err)setError(err.message);else{setProfile(data as Profile);setSettingsOpen(false);}setSavingProfile(false);
   }
 
@@ -375,6 +376,7 @@ export default function App() {
     const schedule = buildSevenDayPlan({
       startDate,
       dailyAvailableMinutes: dailyMinutes,
+      timezone: profile.timezone ?? "Asia/Kolkata",
       topics: subjects.flatMap((subject) => subject.topics.map((topic) => ({
         id: topic.id,
         name: topic.name,
@@ -386,6 +388,7 @@ export default function App() {
         dueAt: item.due_at,
         status: item.status,
       })),
+      timezone: profile.timezone ?? "Asia/Kolkata",
       existingTasks: tasks.map((task) => ({
         topicId: task.topic_id,
         scheduledDate: task.scheduled_date,
@@ -535,7 +538,7 @@ export default function App() {
           <span className="eyebrow"><span className="status-dot" /> STUDENT SPACE · TARGET GATE {profile?.exam_year ?? 2027}{syllabusVersionLabel ? ` · SYLLABUS ${syllabusVersionLabel}` : ""}</span>
           <h1>{profile?.display_name ? `Welcome, ${profile.display_name.split(" ")[0]}.` : "Your preparation"}<br /><span>starts here.</span></h1>
           <p className="setup-copy">Signed in as <strong>{session.user.email}</strong>. Daily target: <strong>{profile?.daily_available_minutes ?? 120} minutes</strong>. Your progress is saved to your account.</p>
-          <TodayGuide subjects={subjects} revisions={revisionItems} tasks={tasks} today={today} dailyMinutes={profile?.daily_available_minutes ?? 120} onOpenTopic={openTopicStudy} onGoToPlanner={() => document.getElementById("planner")?.scrollIntoView({ behavior: "smooth", block: "start" })} />
+          <TodayGuide subjects={subjects} revisions={revisionItems} tasks={tasks} today={today} dailyMinutes={profile?.daily_available_minutes ?? 120} timezone={profile?.timezone ?? "Asia/Kolkata"} onOpenTopic={openTopicStudy} onGoToPlanner={() => document.getElementById("planner")?.scrollIntoView({ behavior: "smooth", block: "start" })} />
           <section className="weekly-plan" id="roadmap">
             <div className="section-heading"><div><span className="eyebrow">YOUR PERSONAL ROADMAP</span><h2>Next 7 days</h2></div><span className="section-count">{activePlan ? `${completedPlanTasks}/${weeklyPlanTasks.length} tasks done` : "Ready to build"}</span></div>
             {!activePlan ? (
@@ -552,7 +555,7 @@ export default function App() {
             <div className="progress-stats"><span>{completedTopics} studied</span><span>{learningTopics} learning</span><span>{totalTopics} topics</span></div>
           </div>
 
-          <section className="planner-section" id="revision"><div className="section-heading"><div><span className="eyebrow">SPACED REVIEW</span><h2>Revision Centre</h2></div><span className="section-count">{revisionItems.length} saved topics</span></div><p className="section-help">Save topics to revisit. Each review schedules the next one further out.</p><div className="revision-list">{revisionItems.length===0?<div className="empty-state"><h3>Your revision list is empty</h3><p>Use “Add to revision” on any syllabus topic to build your review queue.</p></div>:revisionItems.map(item=>{const topic=subjects.flatMap(subject=>subject.topics).find(row=>row.id===item.topic_id);const due=item.due_at.slice(0,10)<=today;return <article className="revision-card" key={item.id}><div className="revision-main"><strong>{topic?.name??"Syllabus topic"}</strong><small>{due?"Due now":"Next review"} · {new Date(item.due_at).toLocaleDateString("en-IN")} · Reviewed {item.review_count} times · {item.interval_days}-day interval</small></div><div className="revision-actions"><button className="primary-button" type="button" disabled={savingRevision===item.topic_id} onClick={()=>completeRevision(item)}>Reviewed today</button><button className="secondary-button" type="button" onClick={()=>removeRevision(item)}>Remove</button></div></article>})}</div></section>
+          <section className="planner-section" id="revision"><div className="section-heading"><div><span className="eyebrow">SPACED REVIEW</span><h2>Revision Centre</h2></div><span className="section-count">{revisionItems.length} saved topics</span></div><p className="section-help">Save topics to revisit. Each review schedules the next one further out.</p><div className="revision-list">{revisionItems.length===0?<div className="empty-state"><h3>Your revision list is empty</h3><p>Use “Add to revision” on any syllabus topic to build your review queue.</p></div>:revisionItems.map(item=>{const topic=subjects.flatMap(subject=>subject.topics).find(row=>row.id===item.topic_id);const due=dateInTimezone(item.due_at,profile?.timezone??"Asia/Kolkata")<=today;return <article className="revision-card" key={item.id}><div className="revision-main"><strong>{topic?.name??"Syllabus topic"}</strong><small>{due?"Due now":"Next review"} · {new Date(item.due_at).toLocaleDateString("en-IN")} · Reviewed {item.review_count} times · {item.interval_days}-day interval</small></div><div className="revision-actions"><button className="primary-button" type="button" disabled={savingRevision===item.topic_id} onClick={()=>completeRevision(item)}>Reviewed today</button><button className="secondary-button" type="button" onClick={()=>removeRevision(item)}>Remove</button></div></article>})}</div></section>
           <section className="planner-section" id="practice"><div className="section-heading"><div><span className="eyebrow">ACTIVE RECALL</span><h2>Practice Centre</h2></div><span className="section-count">Topic self-practice</span></div><p className="section-help">Choose a topic, solve a question from trusted study material, then check your understanding. This is not an official GATE question bank.</p><div className="practice-picker"><label>Choose a topic<select value={practiceTopic?.id??""} onChange={event=>setPracticeTopic(subjects.flatMap(subject=>subject.topics).find(topic=>topic.id===event.target.value)??null)}><option value="">Select a syllabus topic</option>{subjects.map(subject=><optgroup key={subject.id} label={subject.name}>{subject.topics.map(topic=><option key={topic.id} value={topic.id}>{topic.name}</option>)}</optgroup>)}</select></label></div>{practiceTopic&&<div className="practice-card"><span className="eyebrow">SELF-PRACTICE SESSION</span><h3>{practiceTopic.name}</h3><p>{practiceTopic.description??"Use your notes or a trusted textbook to practise this topic."}</p><ol><li>Write the key definition or principle without looking at notes.</li><li>Solve one related example or previous-year question from a trusted source.</li><li>Explain why your method works and identify one doubt to revisit.</li></ol><div className="practice-actions"><button className="primary-button" type="button" onClick={()=>scheduleRevision(practiceTopic)}>Add to revision queue</button><button className="secondary-button" type="button" onClick={()=>openTopicStudy(practiceTopic)}>Open study space</button></div></div>}</section>
           <section className="planner-section" id="insights"><div className="section-heading"><div><span className="eyebrow">YOUR PREPARATION DATA</span><h2>Performance Insights</h2></div><span className="section-count">Based on saved activity</span></div><div className="insights-grid"><article><span>SYLLABUS COVERAGE</span><strong>{percentComplete}%</strong><small>{completedTopics} of {totalTopics} topics completed</small></article><article><span>STUDY TASKS</span><strong>{tasks.filter(task=>task.status==="completed").length}</strong><small>of {tasks.filter(task=>task.status!=="cancelled").length} active tasks</small></article><article><span>STUDY MINUTES</span><strong>{tasks.filter(task=>task.status==="completed").reduce((sum,task)=>sum+(task.estimated_minutes??0),0)}</strong><small>minutes from completed tasks</small></article><article><span>REVISION QUEUE</span><strong>{revisionItems.length}</strong><small>topics saved to revisit</small></article></div><div className="insight-subjects">{subjects.map(subject=>{const done=subject.topics.filter(topic=>topic.status==="completed").length;const count=subject.topics.length;return <div key={subject.id}><div><strong>{subject.name}</strong><small>{done}/{count} complete</small></div><div className="progress-track"><span style={{width:`${count?done/count*100:0}%`}}/></div></div>})}</div></section>
           <section className="planner-section" id="settings"><div className="section-heading"><div><span className="eyebrow">YOUR ACCOUNT</span><h2>Student Settings</h2></div><button className="secondary-button" type="button" onClick={()=>setSettingsOpen(!settingsOpen)}>{settingsOpen?"Close":"Edit preferences"}</button></div><div className="settings-summary"><div><span>Name</span><strong>{profile?.display_name??"Student"}</strong></div><div><span>Exam</span><strong>GATE {profile?.exam_year??2027} · {branches.find(branch=>branch.id===profile?.branch_id)?.code??"CS"}</strong></div><div><span>Daily target</span><strong>{profile?.daily_available_minutes??120} minutes</strong></div><div><span>Account</span><strong>{session.user.email}</strong></div></div>{settingsOpen&&<form className="onboarding-form settings-form" onSubmit={saveProfileSettings}><label>Your name<input value={onboardingName} onChange={event=>setOnboardingName(event.target.value)} maxLength={80} required/></label><label>GATE paper<select value={onboardingBranchId} onChange={event=>setOnboardingBranchId(event.target.value)}>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name} ({branch.code})</option>)}</select></label><label>Exam year<select value={onboardingExamYear} onChange={event=>setOnboardingExamYear(event.target.value)}><option value="2027">GATE 2027</option>
