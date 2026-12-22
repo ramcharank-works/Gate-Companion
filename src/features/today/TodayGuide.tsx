@@ -18,6 +18,7 @@ type Props = {
   tasks: StudyTask[];
   today: string;
   dailyMinutes: number;
+  timezone: string;
   onOpenTopic: (topic: Topic) => void;
   onGoToPlanner: () => void;
 };
@@ -26,11 +27,12 @@ function GuideAction({ label, children }: { label: string; children: ReactNode }
   return <div className="today-guide-detail"><span>{label}</span>{children}</div>;
 }
 
-export default function TodayGuide({ subjects, revisions, tasks, today, dailyMinutes, onOpenTopic, onGoToPlanner }: Props) {
+export default function TodayGuide({ subjects, revisions, tasks, today, dailyMinutes, timezone, onOpenTopic, onGoToPlanner }: Props) {
   const allTopics = subjects.flatMap((subject) => subject.topics.map((topic) => ({ ...topic, subjectName: subject.name })));
   const recommendation = recommendToday({
     today,
     dailyAvailableMinutes: dailyMinutes,
+    timezone,
     topics: allTopics,
     tasks: tasks.filter((task): task is StudyTask & { status: "pending" | "completed" } => task.status !== "cancelled").map((task) => ({
       id: task.id,
@@ -59,7 +61,7 @@ export default function TodayGuide({ subjects, revisions, tasks, today, dailyMin
   const taskMinutes = todayTasks.reduce((sum, task) => sum + (task.estimated_minutes ?? 0), 0);
   const remaining = Math.max(0, dailyMinutes - taskMinutes);
   const suggestedMinutes = recommendation.durationMinutes ?? 0;
-  const dueCount = revisions.filter((item) => item.status === "scheduled" && item.due_at.slice(0, 10) <= today).length;
+  const dueCount = revisions.filter((item) => item.status === "scheduled" && new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(item.due_at)) <= today).length;
 
   return (
     <section className="today-guide" id="today">
