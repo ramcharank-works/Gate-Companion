@@ -15,7 +15,7 @@
 | 4. Daily intelligence | Implemented; validation in progress | Today recommendation, time-aware weekly plan, pinned work, weak-topic and confidence review, source-backed prerequisite guidance |
 | 5. Academic preparation | Implemented; content publication intentionally gated | Assessment attempt/evaluation infrastructure, private answer keys, topic resources, prerequisite links and course-mapping UI; no unreviewed questions or unsupported college mappings published |
 | 6. Frontend experience | In progress | Today-first workflow, topic support, practice centre, responsive states and code-split secondary panels; owner will supply visual references |
-| 7. Testing and validation | In progress | Domain tests, CI workflow and rollback-only SQL smoke tests; fresh full build and browser/cross-account tests still required |
+| 7. Testing and validation | In progress | 43 domain tests pass in an isolated local TypeScript/Node run; CI workflow and rollback-only SQL smoke tests exist. Fresh full app build and browser/cross-account tests still required |
 | 8. Release | Pending | Fresh preview build, pilot validation and release checklist; production remains untouched |
 
 ## Current working branches and environments
