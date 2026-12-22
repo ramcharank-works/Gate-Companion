@@ -124,6 +124,7 @@ export default function App() {
           setOnboardingBranchId(profileData?.branch_id ?? activeBranch.id);
           setOnboardingExamYear(String(profileData?.exam_year ?? 2027));
           setDailyAvailableMinutes(String(profileData?.daily_available_minutes ?? 120));
+          setTaskDate(dateInTimezone(new Date().toISOString(),profileData?.timezone??Intl.DateTimeFormat().resolvedOptions().timeZone??"Asia/Kolkata"));
         }
 
         const versionResult = await supabase!
@@ -317,7 +318,7 @@ export default function App() {
     event.preventDefault();if(!supabase||!session?.user)return;const minutes=Number(dailyAvailableMinutes);
     if(!onboardingName.trim()||!Number.isInteger(minutes)||minutes<30||minutes>600){setError("Enter a name and a daily target between 30 and 600 minutes.");return;}
     setSavingProfile(true);setError("");const {data,error:err}=await supabase.from("student_profiles").upsert({id:session.user.id,display_name:onboardingName.trim(),branch_id:onboardingBranchId,exam_year:Number(onboardingExamYear),daily_available_minutes:minutes,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"Asia/Kolkata",updated_at:new Date().toISOString()}).select("display_name,exam_year,branch_id,daily_available_minutes,timezone").single();
-    if(err)setError(err.message);else{setProfile(data as Profile);setSettingsOpen(false);}setSavingProfile(false);
+    if(err)setError(err.message);else{setProfile(data as Profile);setTaskDate(dateInTimezone(new Date().toISOString(),data.timezone??"Asia/Kolkata"));setSettingsOpen(false);}setSavingProfile(false);
   }
 
   function openTopicStudy(topic: Topic, taskId: string | null = null) {
