@@ -9,7 +9,7 @@ type Topic = {
   status: "not_started" | "learning" | "completed";
 };
 type Subject = { id: string; name: string; topics: Topic[] };
-type RevisionItem = { id: string; topic_id: string; due_at: string; review_count: number };
+type RevisionItem = { id: string; topic_id: string; due_at: string; review_count: number; status: "scheduled" | "completed" };
 type StudyTask = { id: string; title: string; topic_id: string | null; scheduled_date: string; estimated_minutes: number | null; status: "pending" | "completed" };
 
 type Props = {
@@ -40,18 +40,26 @@ export default function TodayGuide({ subjects, revisions, tasks, today, dailyMin
       estimatedMinutes: task.estimated_minutes,
       status: task.status,
     })),
-    revisions: revisions.map((revision) => ({
-      id: revision.id,
-      topicId: revision.topic_id,
-      dueAt: revision.due_at,
-    })),
+    revisions: revisions
+      .filter((revision) => revision.status === "scheduled")
+      .map((revision) => ({
+        id: revision.id,
+        topicId: revision.topic_id,
+        dueAt: revision.due_at,
+      })),
   });
+
   const recommendedTopic = "topic" in recommendation ? recommendation.topic : undefined;
+  const sourceTopic = recommendedTopic
+    ? subjects.flatMap((subject) => subject.topics).find((topic) => topic.id === recommendedTopic.id)
+    : undefined;
   const plannedTask = recommendation.kind === "planned-task";
   const dueRevision = recommendation.kind === "revision";
   const todayTasks = tasks.filter((task) => task.scheduled_date === today && task.status !== "completed");
   const taskMinutes = todayTasks.reduce((sum, task) => sum + (task.estimated_minutes ?? 0), 0);
   const remaining = Math.max(0, dailyMinutes - taskMinutes);
+  const suggestedMinutes = recommendation.durationMinutes ?? 0;
+  const dueCount = revisions.filter((item) => item.status === "scheduled" && item.due_at.slice(0, 10) <= today).length;
 
   return (
     <section className="today-guide" id="today">
@@ -65,10 +73,10 @@ export default function TodayGuide({ subjects, revisions, tasks, today, dailyMin
           <h3>{plannedTask ? "Continue your planned work" : dueRevision ? "Review" : recommendation.kind === "continue-topic" ? "Continue learning" : recommendation.kind === "start-topic" ? "Start learning" : "Keep your learning active"}</h3>
           <strong className="today-guide-topic">{recommendation.kind === "planned-task" ? recommendation.title : recommendedTopic?.name ?? "Practice and revise"}</strong>
           <p>{recommendation.reason}</p>
-          <span className="today-guide-subject">{recommendation.durationMinutes} min suggested{plannedTask ? " · already in your planner" : recommendedTopic ? ` · ${recommendedTopic.subjectName}` : ""}</span>
+          <span className="today-guide-subject">{suggestedMinutes ? `${suggestedMinutes} min suggested` : "Suggested next step"}{plannedTask ? " · already in your planner" : recommendedTopic ? ` · ${recommendedTopic.subjectName}` : ""}</span>
         </div>
-        <button className="primary-button" type="button" disabled={!plannedTask && !recommendedTopic} onClick={() => plannedTask ? onGoToPlanner() : recommendedTopic && onOpenTopic(recommendedTopic)}>
-          {plannedTask ? "Go to today’s plan" : dueRevision ? "Open revision" : learningTopic ? "Continue topic" : "Start this topic"} <span aria-hidden="true">↗</span>
+        <button className="primary-button" type="button" disabled={!plannedTask && !sourceTopic} onClick={() => plannedTask ? onGoToPlanner() : sourceTopic && onOpenTopic(sourceTopic)}>
+          {plannedTask ? "Go to today’s plan" : dueRevision ? "Review this topic" : recommendation.kind === "continue-topic" ? "Continue topic" : "Start this topic"} <span aria-hidden="true">↗</span>
         </button>
       </div>
       <div className="today-guide-details">
@@ -81,7 +89,7 @@ export default function TodayGuide({ subjects, revisions, tasks, today, dailyMin
           <small>From your {dailyMinutes}-minute daily target, before adding any new work.</small>
         </GuideAction>
         <GuideAction label="REVISION QUEUE">
-          <strong>{revisions.filter((item) => item.due_at.slice(0, 10) <= today).length} due now</strong>
+          <strong>{dueCount} due now</strong>
           <small>Reviews are reminders to retrieve and check what you remember.</small>
         </GuideAction>
       </div>
