@@ -154,3 +154,20 @@ test("a completed prerequisite does not delay the next topic", () => {
   assert.equal(result.kind, "start-topic");
   assert.equal(result.topic.id, "target");
 });
+
+test("strong foundations are recommended before optional foundations", () => {
+  const result = recommendToday({
+    ...base,
+    topics: [
+      { id: "optional", name: "Optional", subjectName: "CS", status: "not_started" },
+      { id: "strong", name: "Strong", subjectName: "CS", status: "not_started" },
+      { id: "target", name: "Target", subjectName: "CS", status: "learning" },
+    ],
+    prerequisites: [
+      { topicId: "target", prerequisiteTopicId: "optional", relationshipType: "recommended" },
+      { topicId: "target", prerequisiteTopicId: "strong", relationshipType: "strong" },
+    ],
+  });
+  assert.equal(result.kind, "prerequisite");
+  assert.equal(result.topic.id, "strong");
+});
