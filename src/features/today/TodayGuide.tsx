@@ -29,13 +29,14 @@ type Props = {
   onAddRecommendation: (topic: Topic, minutes: number, reason: string, scheduledDate: string, title: string) => void;
   onShortenTask: (taskId: string, minutes: number) => void;
   onDeferTask: (taskId: string) => void;
+  onGoToPractice: () => void;
 };
 
 function GuideAction({ label, children }: { label: string; children: ReactNode }) {
   return <div className="today-guide-detail"><span>{label}</span>{children}</div>;
 }
 
-export default function TodayGuide({ subjects, revisions, tasks, prerequisites, weakTopicIds, today, dailyMinutes, timezone, onOpenTopic, onStartTask, onAddRecommendation, onShortenTask, onDeferTask }: Props) {
+export default function TodayGuide({ subjects, revisions, tasks, prerequisites, weakTopicIds, today, dailyMinutes, timezone, onOpenTopic, onStartTask, onAddRecommendation, onShortenTask, onDeferTask, onGoToPractice }: Props) {
   const [excludedTopicIds,setExcludedTopicIds]=useState<string[]>([]);
   const [excludedTaskIds,setExcludedTaskIds]=useState<string[]>([]);
   const allTopics = subjects.flatMap((subject) => subject.topics.map((topic) => ({ ...topic, subjectName: subject.name })));
@@ -94,8 +95,8 @@ export default function TodayGuide({ subjects, revisions, tasks, prerequisites, 
           <span className="today-guide-subject">{suggestedMinutes ? `${suggestedMinutes} min suggested` : "Suggested next step"}{plannedTask ? " · already in your planner" : recommendedTopic ? ` · ${recommendedTopic.subjectName}` : ""}</span>
         </div>
         <div className="today-guide-actions">
-          <button className="primary-button" type="button" disabled={!plannedTask && !sourceTopic} onClick={() => recommendation.kind === "planned-task" ? onStartTask(recommendation.taskId) : sourceTopic && onAddRecommendation(sourceTopic,suggestedMinutes,recommendation.reason,today,reviewAction?"Review: "+sourceTopic.name:"Study: "+sourceTopic.name)}>
-            {recommendation.kind === "planned-task" ? recommendation.taskStatus === "paused" ? "Resume task" : recommendation.taskStatus === "in_progress" ? "Continue task" : "Start planned task" : reviewAction ? "Add review to today" : recommendation.kind === "continue-topic" ? "Continue topic" : "Add to today's plan"} <span aria-hidden="true">↗</span>
+          <button className="primary-button" type="button" disabled={!plannedTask && !sourceTopic && recommendation.kind !== "practice"} onClick={() => recommendation.kind === "planned-task" ? onStartTask(recommendation.taskId) : recommendation.kind === "practice" ? onGoToPractice() : sourceTopic && onAddRecommendation(sourceTopic,suggestedMinutes,recommendation.reason,today,reviewAction?"Review: "+sourceTopic.name:"Study: "+sourceTopic.name)}>
+            {recommendation.kind === "planned-task" ? recommendation.taskStatus === "paused" ? "Resume task" : recommendation.taskStatus === "in_progress" ? "Continue task" : "Start planned task" : recommendation.kind === "practice" ? "Open Practice Centre" : reviewAction ? "Add review to today" : recommendation.kind === "continue-topic" ? "Continue topic" : "Add to today's plan"} <span aria-hidden="true">↗</span>
           </button>
           {recommendation.kind === "planned-task" ? <>
             <button type="button" onClick={()=>onShortenTask(recommendation.taskId,15)}>Shorten to 15 min</button>
