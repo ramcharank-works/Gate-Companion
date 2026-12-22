@@ -23,7 +23,7 @@ type QuestionAttempt = { id:string; question_id:string; is_correct:boolean; answ
 type TopicPrerequisite = { topic_id:string; prerequisite_topic_id:string; relationship_type:"strong"|"recommended" };
 const localDate = () => { const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
 const dateOffset = (baseDate:string, days:number) => { const d=new Date(`${baseDate}T12:00:00`); d.setDate(d.getDate()+days); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
-const dateAfter = (days:number) => dateOffset(localDate(), days);
+const dateAfter = (days:number, timezone:string = "Asia/Kolkata") => dateOffset(dateInTimezone(new Date().toISOString(),timezone), days);
 const dateInTimezone = (dateTime:string, timezone:string = "Asia/Kolkata") => new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(dateTime));
 
 export default function App() {
@@ -317,7 +317,7 @@ export default function App() {
   async function saveProfileSettings(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();if(!supabase||!session?.user)return;const minutes=Number(dailyAvailableMinutes);
     if(!onboardingName.trim()||!Number.isInteger(minutes)||minutes<30||minutes>600){setError("Enter a name and a daily target between 30 and 600 minutes.");return;}
-    setSavingProfile(true);setError("");const {data,error:err}=await supabase.from("student_profiles").upsert({id:session.user.id,display_name:onboardingName.trim(),branch_id:onboardingBranchId,exam_year:Number(onboardingExamYear),daily_available_minutes:minutes,updated_at:new Date().toISOString()}).select("display_name,exam_year,branch_id,daily_available_minutes,timezone").single();
+    setSavingProfile(true);setError("");const {data,error:err}=await supabase.from("student_profiles").upsert({id:session.user.id,display_name:onboardingName.trim(),branch_id:onboardingBranchId,exam_year:Number(onboardingExamYear),daily_available_minutes:minutes,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"Asia/Kolkata",updated_at:new Date().toISOString()}).select("display_name,exam_year,branch_id,daily_available_minutes,timezone").single();
     if(err)setError(err.message);else{setProfile(data as Profile);setSettingsOpen(false);}setSavingProfile(false);
   }
 
@@ -375,7 +375,7 @@ export default function App() {
     setFocusRunning(false);
     setTaskTitle(`Study: ${selectedTopic.name}`);
     setTaskTopic(selectedTopic.id);
-    setTaskDate(localDate());
+    setTaskDate(dateInTimezone(new Date().toISOString(),profile?.timezone??"Asia/Kolkata"));
     setTaskMinutes("25");
     setEditingTaskId(null);
     setSelectedTopic(null);
@@ -432,8 +432,8 @@ export default function App() {
     setSavingTopic(null);
   }
 
-  function resetTaskForm(){setTaskTitle("");setTaskTopic("");setTaskDate(localDate());setTaskMinutes("45");setEditingTaskId(null);}
-  function beginEditTask(task:StudyTask){setTaskTitle(task.title);setTaskTopic(task.topic_id??"");setTaskDate(task.scheduled_date);setTaskMinutes(String(task.estimated_minutes??45));setEditingTaskId(task.id);setPlannerTab(task.scheduled_date<localDate()&&task.status!=="completed"?"overdue":task.scheduled_date>localDate()&&task.status!=="completed"?"upcoming":task.status==="completed"?"completed":"today");document.getElementById("planner-form")?.scrollIntoView({behavior:"smooth",block:"center"});}
+  function resetTaskForm(){setTaskTitle("");setTaskTopic("");setTaskDate(dateInTimezone(new Date().toISOString(),profile?.timezone??"Asia/Kolkata"));setTaskMinutes("45");setEditingTaskId(null);}
+  function beginEditTask(task:StudyTask){setTaskTitle(task.title);setTaskTopic(task.topic_id??"");setTaskDate(task.scheduled_date);setTaskMinutes(String(task.estimated_minutes??45));setEditingTaskId(task.id);setPlannerTab(task.scheduled_date<dateInTimezone(new Date().toISOString(),profile?.timezone??"Asia/Kolkata")&&task.status!=="completed"?"overdue":task.scheduled_date>dateInTimezone(new Date().toISOString(),profile?.timezone??"Asia/Kolkata")&&task.status!=="completed"?"upcoming":task.status==="completed"?"completed":"today");document.getElementById("planner-form")?.scrollIntoView({behavior:"smooth",block:"center"});}
   async function saveTask(event:FormEvent<HTMLFormElement>){
     event.preventDefault();if(!supabase||!session?.user)return;
     const minutes=Number(taskMinutes);
@@ -443,7 +443,7 @@ export default function App() {
     const result=editingTaskId
       ?await supabase.from("study_tasks").update({...payload,is_user_edited:true}).eq("id",editingTaskId).select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at,started_at,actual_minutes,origin,generation_key,recommendation_reason,is_pinned,is_user_edited,updated_at").single()
       :await supabase.from("study_tasks").insert({...payload,origin:"manual"}).select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at,started_at,actual_minutes,origin,generation_key,recommendation_reason,is_pinned,is_user_edited,updated_at").single();
-    if(result.error)setError(result.error.message);else{const saved=result.data as StudyTask;setTasks(current=>editingTaskId?current.map(t=>t.id===saved.id?saved:t):[saved,...current]);resetTaskForm();setPlannerTab(saved.scheduled_date<localDate()?"overdue":saved.scheduled_date>localDate()?"upcoming":"today");}
+    if(result.error)setError(result.error.message);else{const saved=result.data as StudyTask;setTasks(current=>editingTaskId?current.map(t=>t.id===saved.id?saved:t):[saved,...current]);resetTaskForm();setPlannerTab(saved.scheduled_date<dateInTimezone(new Date().toISOString(),profile?.timezone??"Asia/Kolkata")?"overdue":saved.scheduled_date>dateInTimezone(new Date().toISOString(),profile?.timezone??"Asia/Kolkata")?"upcoming":"today");}
     setSavingTask(false);
   }
   async function setTaskLifecycle(task:StudyTask, action:"start"|"pause"|"resume"|"complete"|"cancel"|"reopen") {
@@ -496,7 +496,7 @@ export default function App() {
     if(err)setError(err.message);
     else setTasks(current=>current.map(item=>item.id===task.id?data as StudyTask:item));
   }
-async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const d=new Date();d.setDate(d.getDate()+1);const next=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);const {data,error:err}=await supabase.from("study_tasks").update({scheduled_date:next,is_user_edited:true,updated_at:new Date().toISOString()}).eq("id",task.id).select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at,started_at,actual_minutes,origin,generation_key,recommendation_reason,is_pinned,is_user_edited,updated_at").single();if(err)setError(err.message);else setTasks(current=>current.map(t=>t.id===task.id?data as StudyTask:t));}
+async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next=dateOffset(dateInTimezone(new Date().toISOString(),profile?.timezone??"Asia/Kolkata"),1);const {data,error:err}=await supabase.from("study_tasks").update({scheduled_date:next,is_user_edited:true,updated_at:new Date().toISOString()}).eq("id",task.id).select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at,started_at,actual_minutes,origin,generation_key,recommendation_reason,is_pinned,is_user_edited,updated_at").single();if(err)setError(err.message);else setTasks(current=>current.map(t=>t.id===task.id?data as StudyTask:t));}
 
   async function addRecommendationTask(topic:Topic,minutes:number,reason:string,scheduledDate:string,title:string) {
     if(!supabase||!session?.user)return;
@@ -512,7 +512,7 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const d=ne
     if(saveError){setError(saveError.message);setSavingTask(false);return;}
     if(data&&data.length>0){
       setTasks(current=>[...data as StudyTask[],...current]);
-      setPlannerTab(scheduledDate<localDate()?"overdue":scheduledDate>localDate()?"upcoming":"today");
+      setPlannerTab(scheduledDate<dateInTimezone(new Date().toISOString(),profile?.timezone??"Asia/Kolkata")?"overdue":scheduledDate>dateInTimezone(new Date().toISOString(),profile?.timezone??"Asia/Kolkata")?"upcoming":"today");
     }else{
       const {data:existing}=await supabase.from("study_tasks")
         .select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at,started_at,actual_minutes,origin,generation_key,recommendation_reason,is_pinned,is_user_edited,updated_at")
@@ -546,8 +546,8 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const d=ne
       const { error: closeError } = await supabase.from("study_plans").update({ status: "completed" }).eq("id", activePlan.id).eq("user_id", session.user.id);
       if (closeError) { setError(closeError.message); setGeneratingPlan(false); return; }
     }
-    const startDate = localDate();
-    const endDate = dateAfter(6);
+    const startDate = dateInTimezone(new Date().toISOString(),profile.timezone??"Asia/Kolkata");
+    const endDate = dateOffset(startDate,6);
     const { data: planData, error: planError } = await supabase.from("study_plans").insert({
       user_id: session.user.id,
       title: `7-day GATE ${profile.exam_year ?? 2027} focus plan`,
@@ -654,7 +654,7 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const d=ne
   const completedTopics = useMemo(() => subjects.reduce((sum, subject) => sum + subject.topics.filter((topic) => topic.status === "completed").length, 0), [subjects]);
   const learningTopics = useMemo(() => subjects.reduce((sum, subject) => sum + subject.topics.filter((topic) => topic.status === "learning").length, 0), [subjects]);
   const percentComplete = totalTopics ? Math.round((completedTopics / totalTopics) * 100) : 0;
-  const today=localDate();
+  const today=dateInTimezone(new Date().toISOString(),profile?.timezone??"Asia/Kolkata");
   const weeklyPlanTasks=tasks.filter((task) => task.plan_id === activePlan?.id && task.status !== "cancelled");
   const completedPlanTasks=weeklyPlanTasks.filter((task) => task.status === "completed").length;
   const planIsComplete=weeklyPlanTasks.length > 0 && completedPlanTasks === weeklyPlanTasks.length;
