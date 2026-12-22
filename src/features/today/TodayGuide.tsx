@@ -14,6 +14,7 @@ type RevisionItem = { id: string; topic_id: string; due_at: string; review_count
 type StudyTask = { id: string; title: string; topic_id: string | null; scheduled_date: string; estimated_minutes: number | null; actual_minutes: number | null; status: "pending" | "in_progress" | "paused" | "completed" | "cancelled"; is_pinned:boolean };
 
 type TopicPrerequisite = { topicId:string; prerequisiteTopicId:string; relationshipType:"strong"|"recommended" };
+const addDateDays=(date:string,days:number)=>{const [year,month,day]=date.split("-").map(Number);return new Date(Date.UTC(year,month-1,day+days)).toISOString().slice(0,10);};
 type Props = {
   subjects: Subject[];
   revisions: RevisionItem[];
@@ -103,7 +104,7 @@ export default function TodayGuide({ subjects, revisions, tasks, prerequisites, 
           </> : sourceTopic ? <>
             <button type="button" onClick={()=>onAddRecommendation(sourceTopic,15,recommendation.reason,today,"15-min focus: "+sourceTopic.name)}>15-min version</button>
             <button type="button" onClick={()=>onOpenTopic(sourceTopic)}>Open study space</button>
-            <button type="button" onClick={()=>{onAddRecommendation(sourceTopic,suggestedMinutes,recommendation.reason,new Date(new Date(today+"T12:00:00").getTime()+86400000).toISOString().slice(0,10),"Deferred: "+sourceTopic.name);setExcludedTopicIds(current=>[...current,sourceTopic.id]);}}>Tomorrow</button>
+            <button type="button" onClick={()=>{onAddRecommendation(sourceTopic,suggestedMinutes,recommendation.reason,addDateDays(today,1),"Deferred: "+sourceTopic.name);setExcludedTopicIds(current=>[...current,sourceTopic.id]);}}>Tomorrow</button>
             <button type="button" onClick={()=>setExcludedTopicIds(current=>[...current,sourceTopic.id])}>Swap topic</button>
             <button type="button" onClick={()=>setExcludedTopicIds(current=>[...current,sourceTopic.id])}>Skip</button>
           </> : null}
