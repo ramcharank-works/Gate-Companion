@@ -152,6 +152,22 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
     setBusy(false);
   }
 
+  async function abandonAttempt() {
+    if(!supabase||!attemptId)return;
+    setBusy(true);
+    const {error:abandonError}=await supabase.from("assessment_attempts")
+      .update({status:"abandoned"}).eq("id",attemptId).eq("user_id",userId);
+    if(abandonError)setError(abandonError.message);
+    else{
+      setAttemptId(null);
+      setEvaluation(null);
+      setResponse("");
+      setMultiResponse([]);
+      setQuestionIndex(0);
+    }
+    setBusy(false);
+  }
+
   async function finishAttempt() {
     if (!supabase || !attemptId || !topic) return;
     setBusy(true);
@@ -232,7 +248,7 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
           {currentQuestion.question_type === "multi_select" && <div className="practice-options">{currentOptions.map(option=><label key={option.value}><input type="checkbox" checked={multiResponse.includes(option.value)} disabled={!!evaluation} onChange={event=>setMultiResponse(current=>event.target.checked?[...current,option.value]:current.filter(value=>value!==option.value))}/><span>{option.label}</span></label>)}</div>}
           {(currentQuestion.question_type === "numeric" || currentQuestion.question_type === "short_text") && <label className="practice-answer-input">{currentQuestion.question_type==="numeric"?"Your numerical answer":"Your answer"}<input value={response} disabled={!!evaluation} onChange={event=>setResponse(event.target.value)} placeholder={currentQuestion.question_type==="numeric"?"Enter a number":"Enter your answer"}/></label>}
           {evaluation && <div className={evaluation.is_correct?"practice-feedback correct":"practice-feedback incorrect"}><strong>{evaluation.is_correct?"Correct":"Not quite"}</strong><p>Answer: {formatAnswer(evaluation.correct_answer)}</p><p>{evaluation.explanation}</p></div>}
-          <>{currentQuestion.source_url && <a className="source-link" href={currentQuestion.source_url} target="_blank" rel="noreferrer">Open question source ↗</a>}<div className="practice-question-actions">{!evaluation?<button className="primary-button" type="button" disabled={busy} onClick={submitAnswer}>{busy?"Checking…":"Check answer"}</button>:<button className="primary-button" type="button" disabled={busy} onClick={nextQuestion}>{questionIndex+1===questions.length?"Finish check":"Next question"}</button>}</div></>
+          <>{currentQuestion.source_url && <a className="source-link" href={currentQuestion.source_url} target="_blank" rel="noreferrer">Open question source ↗</a>}<div className="practice-question-actions"><button className="secondary-button" type="button" disabled={busy} onClick={abandonAttempt}>Exit check</button>{!evaluation?<button className="primary-button" type="button" disabled={busy} onClick={submitAnswer}>{busy?"Checking…":"Check answer"}</button>:<button className="primary-button" type="button" disabled={busy} onClick={nextQuestion}>{questionIndex+1===questions.length?"Finish check":"Next question"}</button>}</div></>
         </div>
       ) : null}
     </div>
