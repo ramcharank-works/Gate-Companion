@@ -15,7 +15,8 @@ export type ExistingPlanTask = {
   topicId: string | null;
   scheduledDate: string;
   estimatedMinutes: number | null;
-  status: "pending" | "completed" | "cancelled";
+  status: "pending" | "in_progress" | "paused" | "completed" | "cancelled";
+  actualMinutes?: number | null;
 };
 
 export type GeneratedPlanTask = {
@@ -24,6 +25,8 @@ export type GeneratedPlanTask = {
   scheduledDate: string;
   estimatedMinutes: number;
   kind: "revision" | "learning" | "practice";
+  generationKey: string;
+  recommendationReason: string;
 };
 
 export type SevenDayPlanInput = {
@@ -81,7 +84,10 @@ export function buildSevenDayPlan(input: SevenDayPlanInput): GeneratedPlanTask[]
     );
     let remaining = Math.max(
       0,
-      budget - dayCommitments.reduce((sum, task) => sum + Math.max(0, task.estimatedMinutes ?? 0), 0),
+      budget - dayCommitments.reduce((sum, task) => {
+        const used = task.status === "completed" ? (task.actualMinutes ?? task.estimatedMinutes ?? 0) : (task.estimatedMinutes ?? 0);
+        return sum + Math.max(0, used);
+      }, 0),
     );
 
     if (remaining >= 15) {
@@ -90,7 +96,7 @@ export function buildSevenDayPlan(input: SevenDayPlanInput): GeneratedPlanTask[]
         if (reviewsAdded >= 2 || remaining < 15) break;
         if (scheduledRevisionIds.has(revision.id) || dateInTimezone(revision.dueAt, timezone) > scheduledDate) continue;
         const topic = input.topics.find((candidate) => candidate.id === revision.topicId);
-        if (!topic || topic.status === "completed") {
+        if (!topic) {
           scheduledRevisionIds.add(revision.id);
           continue;
         }
@@ -102,6 +108,8 @@ export function buildSevenDayPlan(input: SevenDayPlanInput): GeneratedPlanTask[]
           scheduledDate,
           estimatedMinutes: 15,
           kind: "revision",
+          generationKey: scheduledDate + ":" + topic.id + ":revision:" + revision.id,
+          recommendationReason: "Due review: revisit this topic and test recall before reading notes.",
         });
         scheduledRevisionIds.add(revision.id);
         scheduledTopicIds.add(topic.id);
@@ -127,6 +135,8 @@ export function buildSevenDayPlan(input: SevenDayPlanInput): GeneratedPlanTask[]
         scheduledDate,
         estimatedMinutes: safeLearningMinutes,
         kind: "learning",
+        generationKey: scheduledDate + ":" + topic.id + ":learning",
+        recommendationReason: topic.status === "learning" ? "Continue a topic already in progress." : "Start the next unstarted topic in the active syllabus.",
       });
       if (practiceMinutes >= 5) {
         generated.push({
@@ -135,6 +145,8 @@ export function buildSevenDayPlan(input: SevenDayPlanInput): GeneratedPlanTask[]
           scheduledDate,
           estimatedMinutes: practiceMinutes,
           kind: "practice",
+          generationKey: scheduledDate + ":" + topic.id + ":practice",
+          recommendationReason: "Apply the concept with a short practice and recall block.",
         });
       }
     } else {
