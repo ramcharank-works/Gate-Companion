@@ -32,7 +32,12 @@ export type SevenDayPlanInput = {
   topics: PlanTopic[];
   revisions: PlanRevision[];
   existingTasks: ExistingPlanTask[];
+  timezone?: string;
 };
+
+function dateInTimezone(dateTime: string, timezone: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(dateTime));
+}
 
 function addDays(date: string, days: number): string {
   const [year, month, day] = date.split("-").map(Number);
@@ -46,6 +51,7 @@ function addDays(date: string, days: number): string {
  */
 export function buildSevenDayPlan(input: SevenDayPlanInput): GeneratedPlanTask[] {
   const budget = Math.max(0, Math.floor(input.dailyAvailableMinutes));
+  const timezone = input.timezone ?? "Asia/Kolkata";
   if (budget < 5) return [];
 
   const generated: GeneratedPlanTask[] = [];
@@ -82,7 +88,7 @@ export function buildSevenDayPlan(input: SevenDayPlanInput): GeneratedPlanTask[]
       let reviewsAdded = 0;
       for (const revision of orderedRevisions) {
         if (reviewsAdded >= 2 || remaining < 15) break;
-        if (scheduledRevisionIds.has(revision.id) || revision.dueAt.slice(0, 10) > scheduledDate) continue;
+        if (scheduledRevisionIds.has(revision.id) || dateInTimezone(revision.dueAt, timezone) > scheduledDate) continue;
         const topic = input.topics.find((candidate) => candidate.id === revision.topicId);
         if (!topic || topic.status === "completed") {
           scheduledRevisionIds.add(revision.id);
