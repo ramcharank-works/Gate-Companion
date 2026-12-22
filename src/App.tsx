@@ -474,6 +474,41 @@ export default function App() {
   async function deleteTask(task:StudyTask){if(!supabase||!window.confirm(`Delete "${task.title}"?`))return;const {error:err}=await supabase.from("study_tasks").delete().eq("id",task.id);if(err)setError(err.message);else{setTasks(current=>current.filter(t=>t.id!==task.id));if(editingTaskId===task.id)resetTaskForm();}}
   async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const d=new Date();d.setDate(d.getDate()+1);const next=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);const {data,error:err}=await supabase.from("study_tasks").update({scheduled_date:next,is_user_edited:true,updated_at:new Date().toISOString()}).eq("id",task.id).select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at,started_at,actual_minutes,origin,generation_key,recommendation_reason,is_pinned,is_user_edited,updated_at").single();if(err)setError(err.message);else setTasks(current=>current.map(t=>t.id===task.id?data as StudyTask:t));}
 
+  async function addRecommendationTask(topic:Topic,minutes:number,reason:string,scheduledDate:string,title:string) {
+    if(!supabase||!session?.user)return;
+    const safeMinutes=Math.max(5,Math.min(480,Math.floor(minutes||15)));
+    const generationKey="recommendation:"+scheduledDate+":"+topic.id+":"+title.trim().toLowerCase().replace(/[^a-z0-9]+/g,"-");
+    setSavingTask(true);setError("");
+    const {data,error:saveError}=await supabase.from("study_tasks").upsert({
+      user_id:session.user.id,topic_id:topic.id,title:title.trim(),scheduled_date:scheduledDate,
+      estimated_minutes:safeMinutes,origin:"recommendation",generation_key:generationKey,
+      recommendation_reason:reason,is_user_edited:false,
+    },{onConflict:"user_id,generation_key",ignoreDuplicates:true})
+      .select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at,started_at,actual_minutes,origin,generation_key,recommendation_reason,is_pinned,is_user_edited,updated_at");
+    if(saveError){setError(saveError.message);setSavingTask(false);return;}
+    if(data&&data.length>0){
+      setTasks(current=>[...data as StudyTask[],...current]);
+      setPlannerTab(scheduledDate<localDate()?"overdue":scheduledDate>localDate()?"upcoming":"today");
+    }else{
+      const {data:existing}=await supabase.from("study_tasks")
+        .select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at,started_at,actual_minutes,origin,generation_key,recommendation_reason,is_pinned,is_user_edited,updated_at")
+        .eq("user_id",session.user.id).eq("generation_key",generationKey).maybeSingle();
+      if(existing)setTasks(current=>current.some(task=>task.id===existing.id)?current:[existing as StudyTask,...current]);
+    }
+    setSavingTask(false);
+    document.getElementById("planner")?.scrollIntoView({behavior:"smooth",block:"start"});
+  }
+
+  async function shortenTask(taskId:string,minutes:number) {
+    if(!supabase)return;
+    const {data,error:err}=await supabase.from("study_tasks")
+      .update({estimated_minutes:minutes,is_user_edited:true,updated_at:new Date().toISOString()})
+      .eq("id",taskId)
+      .select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at,started_at,actual_minutes,origin,generation_key,recommendation_reason,is_pinned,is_user_edited,updated_at").single();
+    if(err)setError(err.message);
+    else setTasks(current=>current.map(task=>task.id===taskId?data as StudyTask:task));
+  }
+
   async function generateSevenDayPlan() {
     if (!supabase || !session?.user || !profile || subjects.length === 0) return;
     const existingPlanTasks = tasks.filter((task) => task.plan_id === activePlan?.id && task.status !== "cancelled");
@@ -672,7 +707,7 @@ export default function App() {
           <span className="eyebrow"><span className="status-dot" /> STUDENT SPACE · TARGET GATE {profile?.exam_year ?? 2027}{syllabusVersionLabel ? ` · SYLLABUS ${syllabusVersionLabel}` : ""}</span>
           <h1>{profile?.display_name ? `Welcome, ${profile.display_name.split(" ")[0]}.` : "Your preparation"}<br /><span>starts here.</span></h1>
           <p className="setup-copy">Signed in as <strong>{session.user.email}</strong>. Daily target: <strong>{profile?.daily_available_minutes ?? 120} minutes</strong>. Your progress is saved to your account.</p>
-          <TodayGuide subjects={subjects} revisions={revisionItems} tasks={tasks} today={today} dailyMinutes={profile?.daily_available_minutes ?? 120} timezone={profile?.timezone ?? "Asia/Kolkata"} onOpenTopic={openTopicStudy} onGoToPlanner={() => document.getElementById("planner")?.scrollIntoView({ behavior: "smooth", block: "start" })} onStartTask={(taskId)=>{const task=tasks.find(item=>item.id===taskId);if(task)setTaskLifecycle(task,task.status==="paused"?"resume":"start");}} />
+          <TodayGuide subjects={subjects} revisions={revisionItems} tasks={tasks} today={today} dailyMinutes={profile?.daily_available_minutes ?? 120} timezone={profile?.timezone ?? "Asia/Kolkata"} onOpenTopic={openTopicStudy} onGoToPlanner={() => document.getElementById("planner")?.scrollIntoView({ behavior: "smooth", block: "start" })} onStartTask={(taskId)=>{const task=tasks.find(item=>item.id===taskId);if(task)setTaskLifecycle(task,task.status==="paused"?"resume":"start");}} onAddRecommendation={addRecommendationTask} onShortenTask={shortenTask} onDeferTask={moveTaskToTomorrow} />
           <section className="weekly-plan" id="roadmap">
             <div className="section-heading"><div><span className="eyebrow">YOUR PERSONAL ROADMAP</span><h2>Next 7 days</h2></div><span className="section-count">{activePlan ? `${completedPlanTasks}/${weeklyPlanTasks.length} tasks done` : "Ready to build"}</span></div>
             {!activePlan ? (
