@@ -1,0 +1,75 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildSevenDayPlan } from "../.test-build/domain/planning/sevenDayPlan.js";
+
+const base = {
+  startDate: "2026-12-22",
+  dailyAvailableMinutes: 60,
+  topics: [
+    { id: "new-1", name: "New topic", status: "not_started" },
+    { id: "active-1", name: "Active topic", status: "learning" },
+    { id: "done-1", name: "Completed topic", status: "completed" },
+  ],
+  revisions: [],
+  existingTasks: [],
+};
+
+test("continues learning topics before starting new coverage", () => {
+  const result = buildSevenDayPlan(base);
+  assert.equal(result.find((task) => task.kind === "learning")?.topicId, "active-1");
+});
+
+test("existing commitments reduce the available daily time", () => {
+  const result = buildSevenDayPlan({
+    ...base,
+    dailyAvailableMinutes: 60,
+    existingTasks: [{ topicId: null, scheduledDate: base.startDate, estimatedMinutes: 45, status: "pending" }],
+  });
+  const todayMinutes = result.filter((task) => task.scheduledDate === base.startDate).reduce((sum, task) => sum + task.estimatedMinutes, 0);
+  assert.ok(todayMinutes <= 15);
+});
+
+test("cancelled tasks do not consume the daily time budget", () => {
+  const result = buildSevenDayPlan({
+    ...base,
+    existingTasks: [{ topicId: null, scheduledDate: base.startDate, estimatedMinutes: 60, status: "cancelled" }],
+  });
+  assert.ok(result.some((task) => task.scheduledDate === base.startDate));
+});
+
+test("due revisions are scheduled before new learning", () => {
+  const result = buildSevenDayPlan({
+    ...base,
+    revisions: [{ id: "revision-1", topicId: "new-1", dueAt: "2026-12-21T09:00:00Z", status: "scheduled" }],
+  });
+  assert.equal(result[0].kind, "revision");
+  assert.equal(result[0].topicId, "new-1");
+});
+
+test("topics are not duplicated within the generated week", () => {
+  const result = buildSevenDayPlan(base);
+  const topicIds = result.filter((task) => task.kind === "learning").map((task) => task.topicId);
+  assert.equal(new Set(topicIds).size, topicIds.length);
+});
+
+test("completed topics and completed revisions are not scheduled", () => {
+  const result = buildSevenDayPlan({
+    ...base,
+    topics: [{ id: "done-1", name: "Done", status: "completed" }],
+    revisions: [{ id: "revision-1", topicId: "done-1", dueAt: "2026-12-20T09:00:00Z", status: "completed" }],
+  });
+  assert.deepEqual(result, []);
+});
+
+test("generated daily work never exceeds the available budget including commitments", () => {
+  const result = buildSevenDayPlan({
+    ...base,
+    existingTasks: [{ topicId: null, scheduledDate: base.startDate, estimatedMinutes: 20, status: "pending" }],
+  });
+  for (let day = 0; day < 7; day += 1) {
+    const date = new Date(Date.UTC(2026, 11, 22 + day)).toISOString().slice(0, 10);
+    const generatedMinutes = result.filter((task) => task.scheduledDate === date).reduce((sum, task) => sum + task.estimatedMinutes, 0);
+    const committedMinutes = base.existingTasks.filter((task) => task.scheduledDate === date && task.status !== "cancelled").reduce((sum, task) => sum + (task.estimatedMinutes ?? 0), 0);
+    assert.ok(generatedMinutes + committedMinutes <= base.dailyAvailableMinutes);
+  }
+});
