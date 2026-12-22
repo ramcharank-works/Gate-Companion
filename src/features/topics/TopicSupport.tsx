@@ -63,7 +63,7 @@ export default function TopicSupport({ topicId, topicName, onOpenTopic }: Props)
 
   return (
     <section className="topic-support">
-      <div className="topic-support-heading"><div><span className="eyebrow">LEARNING SUPPORT</span><h3>Resources and foundations</h3></div></div>
+      <div className="topic-support-heading"><div><span className="eyebrow">LEARNING SUPPORT</span><h3>Resources and foundations for {topicName}</h3></div></div>
       {loading?<p className="muted">Checking reviewed resources…</p>:error?<p className="form-message error-message">{error}</p>:null}
       <div className="topic-support-grid">
         <div className="topic-support-column">
