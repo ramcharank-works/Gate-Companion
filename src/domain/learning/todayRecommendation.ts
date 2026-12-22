@@ -26,7 +26,7 @@ export type DueRevision = {
 };
 
 export type TodayRecommendation =
-  | { kind: "planned-task"; title: string; taskId: string; durationMinutes: number | null; reason: string }
+  | { kind: "planned-task"; title: string; taskId: string; taskStatus: "pending" | "in_progress" | "paused"; durationMinutes: number | null; reason: string }
   | { kind: "revision"; topic: LearningTopic; revisionId: string; durationMinutes: number; reason: string }
   | { kind: "continue-topic" | "start-topic"; topic: LearningTopic; durationMinutes: number; reason: string }
   | { kind: "practice"; durationMinutes: number; reason: string };
@@ -73,6 +73,7 @@ export function recommendToday(input: TodayRecommendationInput): TodayRecommenda
       kind: "planned-task",
       title: todayTask.title,
       taskId: todayTask.id,
+      taskStatus: todayTask.status as "pending" | "in_progress" | "paused",
       durationMinutes: Math.min(todayTask.estimatedMinutes ?? minutes, minutes),
       reason: todayTask.status === "in_progress"
         ? "You already started this task. Continue it before opening another task."
