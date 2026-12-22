@@ -63,7 +63,7 @@ export default function TodayGuide({ subjects, revisions, tasks, today, dailyMin
         <div className="today-guide-card-copy">
           <span className="today-guide-kicker">YOUR NEXT BEST ACTION</span>
           <h3>{plannedTask ? "Continue your planned work" : dueRevision ? "Review" : recommendation.kind === "continue-topic" ? "Continue learning" : recommendation.kind === "start-topic" ? "Start learning" : "Keep your learning active"}</h3>
-          <strong className="today-guide-topic">{plannedTask ? recommendation.title : recommendedTopic?.name ?? "Practice and revise"}</strong>
+          <strong className="today-guide-topic">{recommendation.kind === "planned-task" ? recommendation.title : recommendedTopic?.name ?? "Practice and revise"}</strong>
           <p>{recommendation.reason}</p>
           <span className="today-guide-subject">{recommendation.durationMinutes} min suggested{plannedTask ? " · already in your planner" : recommendedTopic ? ` · ${recommendedTopic.subjectName}` : ""}</span>
         </div>
