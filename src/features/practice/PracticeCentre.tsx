@@ -19,6 +19,7 @@ type Props = {
   topic: Topic | null;
   userId: string;
   onStudySession: (session: { id: string; task_id: string | null; topic_id: string | null; activity_type: "practice"; started_at: string; ended_at: string | null; duration_minutes: number; status: "completed"; notes: string | null }) => void;
+  onAttemptSaved: () => void;
 };
 
 function optionParts(option: QuestionOption, index: number) {
@@ -32,7 +33,7 @@ function formatAnswer(value: unknown): string {
   return String(value ?? "No answer");
 }
 
-export default function PracticeCentre({ topic, userId, onStudySession }: Props) {
+export default function PracticeCentre({ topic, userId, onStudySession, onAttemptSaved }: Props) {
   const [questions, setQuestions] = useState<AssessmentQuestion[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -165,6 +166,7 @@ export default function PracticeCentre({ topic, userId, onStudySession }: Props)
     }
     setFinished(true);
     setAttemptId(null);
+    onAttemptSaved();
     setBusy(false);
   }
 
