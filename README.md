@@ -23,13 +23,14 @@ Implemented foundation:
 - Flexible task lifecycle: start, pause, resume, complete, reopen, cancel, and reschedule.
 - Study-session recording, with actual minutes kept separate from estimated task duration.
 - Quality-based spaced revision with append-only review history and atomic next-due scheduling.
+- Topic-linked practice workflow that loads only reviewed questions, records attempts, evaluates answers without exposing answer keys, and records practice sessions.
 - Data model for versioned assessment questions, private answer keys, assessment attempts, and question attempts.
 - Data model for reviewed learning resources, prerequisites, and semester-to-GATE mapping.
 
 Still in active implementation and validation:
 - Student-facing assessment/checkpoint workflow and reviewed original question content.
-- Curated, source-checked learning resources.
-- A small, verified semester-to-GATE mapping pilot.
+- Continued expansion and checking of curated learning resources.
+- A small, verified semester-to-GATE mapping pilot (the UI and schema are ready; no college mapping is published until an official curriculum source is available).
 - Prerequisite-aware recommendations where relationships are reviewed.
 - Full mobile and desktop journey testing, RLS isolation tests, and recovery scenarios.
 - Final interface refinement after design references and student feedback.
