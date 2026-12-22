@@ -1,0 +1,147 @@
+export type PlanTopic = {
+  id: string;
+  name: string;
+  status: "not_started" | "learning" | "completed";
+};
+
+export type PlanRevision = {
+  id: string;
+  topicId: string;
+  dueAt: string;
+  status: "scheduled" | "completed";
+};
+
+export type ExistingPlanTask = {
+  topicId: string | null;
+  scheduledDate: string;
+  estimatedMinutes: number | null;
+  status: "pending" | "completed" | "cancelled";
+};
+
+export type GeneratedPlanTask = {
+  title: string;
+  topicId: string;
+  scheduledDate: string;
+  estimatedMinutes: number;
+  kind: "revision" | "learning" | "practice";
+};
+
+export type SevenDayPlanInput = {
+  startDate: string;
+  dailyAvailableMinutes: number;
+  topics: PlanTopic[];
+  revisions: PlanRevision[];
+  existingTasks: ExistingPlanTask[];
+};
+
+function addDays(date: string, days: number): string {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+}
+
+/**
+ * Builds a conservative seven-day plan around existing commitments.
+ * It never schedules more estimated minutes than the student's daily budget,
+ * excludes cancelled work, and does not repeat a topic within this plan.
+ */
+export function buildSevenDayPlan(input: SevenDayPlanInput): GeneratedPlanTask[] {
+  const budget = Math.max(0, Math.floor(input.dailyAvailableMinutes));
+  if (budget < 5) return [];
+
+  const generated: GeneratedPlanTask[] = [];
+  const scheduledTopicIds = new Set<string>();
+  const scheduledRevisionIds = new Set<string>();
+  const weekEnd = addDays(input.startDate, 6);
+  const existingWeekTasks = input.existingTasks.filter(
+    (task) => task.status !== "cancelled" && task.scheduledDate >= input.startDate && task.scheduledDate <= weekEnd,
+  );
+  const alreadyCommittedTopicIds = new Set(
+    existingWeekTasks.map((task) => task.topicId).filter((id): id is string => Boolean(id)),
+  );
+  const orderedTopics = input.topics
+    .filter((topic) => topic.status !== "completed" && !alreadyCommittedTopicIds.has(topic.id))
+    .slice()
+    .sort((a, b) => (a.status === "learning" ? 0 : 1) - (b.status === "learning" ? 0 : 1));
+
+  const orderedRevisions = input.revisions
+    .filter((revision) => revision.status === "scheduled")
+    .slice()
+    .sort((a, b) => a.dueAt.localeCompare(b.dueAt));
+
+  for (let dayIndex = 0; dayIndex < 7; dayIndex += 1) {
+    const scheduledDate = addDays(input.startDate, dayIndex);
+    const dayCommitments = input.existingTasks.filter(
+      (task) => task.scheduledDate === scheduledDate && task.status !== "cancelled",
+    );
+    let remaining = Math.max(
+      0,
+      budget - dayCommitments.reduce((sum, task) => sum + Math.max(0, task.estimatedMinutes ?? 0), 0),
+    );
+
+    if (remaining >= 15) {
+      let reviewsAdded = 0;
+      for (const revision of orderedRevisions) {
+        if (reviewsAdded >= 2 || remaining < 15) break;
+        if (scheduledRevisionIds.has(revision.id) || revision.dueAt.slice(0, 10) > scheduledDate) continue;
+        const topic = input.topics.find((candidate) => candidate.id === revision.topicId);
+        if (!topic || topic.status === "completed") {
+          scheduledRevisionIds.add(revision.id);
+          continue;
+        }
+        if (dayCommitments.some((task) => task.topicId === topic.id)) continue;
+
+        generated.push({
+          title: `Review and recall: ${topic.name}`,
+          topicId: topic.id,
+          scheduledDate,
+          estimatedMinutes: 15,
+          kind: "revision",
+        });
+        scheduledRevisionIds.add(revision.id);
+        scheduledTopicIds.add(topic.id);
+        remaining -= 15;
+        reviewsAdded += 1;
+      }
+    }
+
+    if (remaining < 15) continue;
+    const topic = orderedTopics.find(
+      (candidate) => !scheduledTopicIds.has(candidate.id) &&
+        !dayCommitments.some((task) => task.topicId === candidate.id),
+    );
+    if (!topic) continue;
+
+    if (remaining >= 25) {
+      const learningMinutes = Math.max(15, Math.floor((remaining * 0.65) / 5) * 5);
+      const safeLearningMinutes = Math.min(remaining - 5, learningMinutes);
+      const practiceMinutes = remaining - safeLearningMinutes;
+      generated.push({
+        title: `Learn and understand: ${topic.name}`,
+        topicId: topic.id,
+        scheduledDate,
+        estimatedMinutes: safeLearningMinutes,
+        kind: "learning",
+      });
+      if (practiceMinutes >= 5) {
+        generated.push({
+          title: `Practise and recall: ${topic.name}`,
+          topicId: topic.id,
+          scheduledDate,
+          estimatedMinutes: practiceMinutes,
+          kind: "practice",
+        });
+      }
+    } else {
+      generated.push({
+        title: `Focused study: ${topic.name}`,
+        topicId: topic.id,
+        scheduledDate,
+        estimatedMinutes: remaining,
+        kind: "learning",
+      });
+    }
+    scheduledTopicIds.add(topic.id);
+  }
+
+  return generated;
+}
