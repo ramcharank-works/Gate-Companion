@@ -78,6 +78,8 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
     return () => { alive = false; };
   }, [topic?.id]);
 
+  useEffect(()=>{setReflectionConfidence(topic?.confidence==null?"3":String(topic.confidence));},[topic?.id,topic?.confidence]);
+
   const currentQuestion = questions[questionIndex];
   const currentOptions = useMemo(() => (currentQuestion?.options ?? []).map(optionParts), [currentQuestion]);
 
