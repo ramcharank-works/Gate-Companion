@@ -1,0 +1,110 @@
+export type TopicStatus = "not_started" | "learning" | "completed";
+
+export type LearningTopic = {
+  id: string;
+  name: string;
+  subjectName: string;
+  status: TopicStatus;
+  estimatedMinutes?: number | null;
+};
+
+export type PlannedStudyTask = {
+  id: string;
+  title: string;
+  topicId: string | null;
+  scheduledDate: string;
+  estimatedMinutes: number | null;
+  status: "pending" | "completed";
+};
+
+export type DueRevision = {
+  id: string;
+  topicId: string;
+  dueAt: string;
+};
+
+export type TodayRecommendation =
+  | { kind: "planned-task"; title: string; taskId: string; durationMinutes: number | null; reason: string }
+  | { kind: "revision"; topic: LearningTopic; revisionId: string; durationMinutes: number; reason: string }
+  | { kind: "continue-topic" | "start-topic"; topic: LearningTopic; durationMinutes: number; reason: string }
+  | { kind: "practice"; durationMinutes: number; reason: string };
+
+export type TodayRecommendationInput = {
+  today: string;
+  dailyAvailableMinutes: number;
+  topics: LearningTopic[];
+  tasks: PlannedStudyTask[];
+  revisions: DueRevision[];
+};
+
+const DEFAULT_TOPIC_MINUTES = 30;
+const DEFAULT_REVISION_MINUTES = 15;
+
+function isDue(dateTime: string, today: string): boolean {
+  return dateTime.slice(0, 10) <= today;
+}
+
+/**
+ * Chooses one explainable next action. Student-created commitments take
+ * precedence; otherwise due revision, active learning, then new coverage.
+ * This is a suggestion only and never changes or writes student data.
+ */
+export function recommendToday(input: TodayRecommendationInput): TodayRecommendation {
+  const { today, dailyAvailableMinutes } = input;
+  const minutes = Math.max(0, Math.floor(dailyAvailableMinutes));
+  const todayTask = input.tasks.find(
+    (task) => task.scheduledDate === today && task.status === "pending",
+  );
+
+  if (todayTask) {
+    return {
+      kind: "planned-task",
+      title: todayTask.title,
+      taskId: todayTask.id,
+      durationMinutes: todayTask.estimatedMinutes,
+      reason: "You already committed to this work today. Keep your own plan in control before adding more study.",
+    };
+  }
+
+  const topicById = new Map(input.topics.map((topic) => [topic.id, topic]));
+  const dueRevision = input.revisions
+    .filter((revision) => isDue(revision.dueAt, today) && topicById.has(revision.topicId))
+    .sort((a, b) => a.dueAt.localeCompare(b.dueAt))[0];
+
+  if (dueRevision) {
+    const topic = topicById.get(dueRevision.topicId)!;
+    return {
+      kind: "revision",
+      topic,
+      revisionId: dueRevision.id,
+      durationMinutes: Math.min(DEFAULT_REVISION_MINUTES, minutes),
+      reason: "This topic is due for a review. Revisit it and check what you can recall before looking at your notes.",
+    };
+  }
+
+  const activeTopic = input.topics.find((topic) => topic.status === "learning");
+  if (activeTopic) {
+    return {
+      kind: "continue-topic",
+      topic: activeTopic,
+      durationMinutes: Math.min(activeTopic.estimatedMinutes ?? DEFAULT_TOPIC_MINUTES, minutes),
+      reason: "You have already started this topic. Continue it before opening too many new topics.",
+    };
+  }
+
+  const nextTopic = input.topics.find((topic) => topic.status === "not_started");
+  if (nextTopic) {
+    return {
+      kind: "start-topic",
+      topic: nextTopic,
+      durationMinutes: Math.min(nextTopic.estimatedMinutes ?? DEFAULT_TOPIC_MINUTES, minutes),
+      reason: "This is the next unstarted topic in your current syllabus. Begin with the core idea, then work through an example.",
+    };
+  }
+
+  return {
+    kind: "practice",
+    durationMinutes: Math.min(DEFAULT_REVISION_MINUTES, minutes),
+    reason: "Your current syllabus topics are marked as studied. Use a short practice check or revision to test what you can recall; coverage is not proof of mastery.",
+  };
+}
