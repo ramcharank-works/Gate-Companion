@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { recommendToday } from "../../domain/learning/todayRecommendation";
 
 type Topic = {
   id: string;
@@ -27,23 +28,27 @@ function GuideAction({ label, children }: { label: string; children: ReactNode }
 
 export default function TodayGuide({ subjects, revisions, tasks, today, dailyMinutes, onOpenTopic, onGoToPlanner }: Props) {
   const allTopics = subjects.flatMap((subject) => subject.topics.map((topic) => ({ ...topic, subjectName: subject.name })));
-  const topicById = new Map(allTopics.map((topic) => [topic.id, topic]));
-  const plannedTask = tasks.find((task) => task.scheduled_date === today && task.status !== "completed");
-  const dueRevision = revisions
-    .filter((item) => item.due_at.slice(0, 10) <= today)
-    .sort((a, b) => a.due_at.localeCompare(b.due_at))[0];
-  const learningTopic = allTopics.find((topic) => topic.status === "learning");
-  const nextTopic = allTopics.find((topic) => topic.status === "not_started");
-  const recommendedTopic = dueRevision ? topicById.get(dueRevision.topic_id) : learningTopic ?? nextTopic;
-  const reason = plannedTask
-    ? "You already committed to this work today. Keep your own plan in control before adding more study."
-    : dueRevision
-    ? "This topic is due for a review. Revisiting it now helps you check what has stayed in memory."
-    : learningTopic
-      ? "You have already started this topic. Continue it before opening too many new topics."
-      : nextTopic
-        ? "This is the next unstarted topic in your current syllabus. Begin with the core idea, then work through an example."
-        : "Your current syllabus topics are all marked as studied. Use revision and practice to keep checking your understanding.";
+  const recommendation = recommendToday({
+    today,
+    dailyAvailableMinutes: dailyMinutes,
+    topics: allTopics,
+    tasks: tasks.map((task) => ({
+      id: task.id,
+      title: task.title,
+      topicId: task.topic_id,
+      scheduledDate: task.scheduled_date,
+      estimatedMinutes: task.estimated_minutes,
+      status: task.status,
+    })),
+    revisions: revisions.map((revision) => ({
+      id: revision.id,
+      topicId: revision.topic_id,
+      dueAt: revision.due_at,
+    })),
+  });
+  const recommendedTopic = "topic" in recommendation ? recommendation.topic : undefined;
+  const plannedTask = recommendation.kind === "planned-task";
+  const dueRevision = recommendation.kind === "revision";
   const todayTasks = tasks.filter((task) => task.scheduled_date === today && task.status !== "completed");
   const taskMinutes = todayTasks.reduce((sum, task) => sum + (task.estimated_minutes ?? 0), 0);
   const remaining = Math.max(0, dailyMinutes - taskMinutes);
@@ -57,10 +62,10 @@ export default function TodayGuide({ subjects, revisions, tasks, today, dailyMin
       <div className="today-guide-card">
         <div className="today-guide-card-copy">
           <span className="today-guide-kicker">YOUR NEXT BEST ACTION</span>
-          <h3>{plannedTask ? "Continue your planned work" : recommendedTopic ? (dueRevision ? "Review" : learningTopic ? "Continue learning" : "Start learning") : "Keep your learning active"}</h3>
-          <strong className="today-guide-topic">{plannedTask?.title ?? recommendedTopic?.name ?? "Practice and revise"}</strong>
-          <p>{reason}</p>
-          {plannedTask ? <span className="today-guide-subject">{plannedTask.estimated_minutes ?? "Flexible"} min · already in your planner</span> : recommendedTopic && <span className="today-guide-subject">{recommendedTopic.subjectName}</span>}
+          <h3>{plannedTask ? "Continue your planned work" : dueRevision ? "Review" : recommendation.kind === "continue-topic" ? "Continue learning" : recommendation.kind === "start-topic" ? "Start learning" : "Keep your learning active"}</h3>
+          <strong className="today-guide-topic">{plannedTask ? recommendation.title : recommendedTopic?.name ?? "Practice and revise"}</strong>
+          <p>{recommendation.reason}</p>
+          <span className="today-guide-subject">{recommendation.durationMinutes} min suggested{plannedTask ? " · already in your planner" : recommendedTopic ? ` · ${recommendedTopic.subjectName}` : ""}</span>
         </div>
         <button className="primary-button" type="button" disabled={!plannedTask && !recommendedTopic} onClick={() => plannedTask ? onGoToPlanner() : recommendedTopic && onOpenTopic(recommendedTopic)}>
           {plannedTask ? "Go to today’s plan" : dueRevision ? "Open revision" : learningTopic ? "Continue topic" : "Start this topic"} <span aria-hidden="true">↗</span>
