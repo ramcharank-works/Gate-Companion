@@ -73,3 +73,13 @@ test("generated daily work never exceeds the available budget including commitme
     assert.ok(generatedMinutes + committedMinutes <= base.dailyAvailableMinutes);
   }
 });
+
+test("future local-day revisions are not pulled into the previous day", () => {
+  const result = buildSevenDayPlan({
+    ...base,
+    timezone: "Asia/Kolkata",
+    revisions: [{ id: "late-utc", topicId: "new-1", dueAt: "2026-12-22T22:00:00Z", status: "scheduled" }],
+  });
+  const review = result.find((task) => task.kind === "revision");
+  assert.equal(review?.scheduledDate, "2026-12-23");
+});
