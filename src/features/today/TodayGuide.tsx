@@ -7,6 +7,7 @@ type Topic = {
   description: string | null;
   sort_order: number;
   status: "not_started" | "learning" | "completed";
+  confidence: number | null;
 };
 type Subject = { id: string; name: string; topics: Topic[] };
 type RevisionItem = { id: string; topic_id: string; due_at: string; review_count: number; status: "scheduled" | "completed" };
