@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import TodayGuide from "./features/today/TodayGuide";
+import { buildSevenDayPlan } from "./domain/planning/sevenDayPlan";
 
 type AuthMode = "login" | "signup" | "reset";
 type TopicStatus = "not_started" | "learning" | "completed";
@@ -359,21 +360,36 @@ export default function App() {
       setGeneratingPlan(false);
       return;
     }
-    const orderedTopics = subjects.flatMap((subject) => subject.topics.map((topic) => ({ ...topic, subjectName: subject.name })))
-      .filter((topic) => topic.status !== "completed")
-      .sort((a, b) => (a.status === "learning" ? 0 : 1) - (b.status === "learning" ? 0 : 1));
     const dailyMinutes = profile.daily_available_minutes ?? 120;
-    const learningMinutes = Math.max(15, Math.round((dailyMinutes * 0.65) / 5) * 5);
-    const practiceMinutes = Math.max(1, dailyMinutes - learningMinutes);
-    const generatedTasks = Array.from({ length: 7 }, (_, dayIndex) => {
-      const topic = orderedTopics[dayIndex];
-      if (!topic) return [];
-      const scheduledDate = dateAfter(dayIndex);
-      return [
-        { user_id: session.user.id, plan_id: planData.id, topic_id: topic.id, title: `Learn & understand: ${topic.name}`, scheduled_date: scheduledDate, estimated_minutes: learningMinutes },
-        { user_id: session.user.id, plan_id: planData.id, topic_id: topic.id, title: `Practice & recall: ${topic.name}`, scheduled_date: scheduledDate, estimated_minutes: practiceMinutes },
-      ];
-    }).flat();
+    const schedule = buildSevenDayPlan({
+      startDate,
+      dailyAvailableMinutes: dailyMinutes,
+      topics: subjects.flatMap((subject) => subject.topics.map((topic) => ({
+        id: topic.id,
+        name: topic.name,
+        status: topic.status,
+      }))),
+      revisions: revisionItems.map((item) => ({
+        id: item.id,
+        topicId: item.topic_id,
+        dueAt: item.due_at,
+        status: item.status,
+      })),
+      existingTasks: tasks.map((task) => ({
+        topicId: task.topic_id,
+        scheduledDate: task.scheduled_date,
+        estimatedMinutes: task.estimated_minutes,
+        status: task.status,
+      })),
+    });
+    const generatedTasks = schedule.map((task) => ({
+      user_id: session.user.id,
+      plan_id: planData.id,
+      topic_id: task.topicId,
+      title: task.title,
+      scheduled_date: task.scheduledDate,
+      estimated_minutes: task.estimatedMinutes,
+    }));
     if (generatedTasks.length === 0) {
       await supabase.from("study_plans").delete().eq("id", planData.id).eq("user_id", session.user.id);
       setError("You have completed every topic currently in this syllabus. Great work — add or review syllabus content before creating another plan.");
