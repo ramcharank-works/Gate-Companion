@@ -81,17 +81,20 @@ The initial schema and published GATE 2027 CS syllabus are defined in the number
 - `002_row_level_security.sql`
 - `003_auth_profile_trigger.sql`
 - `004_gate_2027_cs_syllabus.sql`
+- `005_restrict_rls_auto_enable_function.sql`
 
 V2 additions are additive and preserve existing student rows:
 - `20261222133358_v2_learning_system_core.sql`
 - `20261222133622_v2_generation_key_unique.sql`
 - `20261222133713_v2_record_study_session.sql`
 
-These V2 migrations add study activity, assessment, revision history, resource, prerequisite, course-mapping, and idempotent planning support. The question answer key is stored in the non-exposed `gc_private` schema. Public API access to student-owned data is protected by RLS.
+These V2 migrations add study activity, assessment, revision history, resource, prerequisite, course-mapping, and idempotent planning support. The question answer key is stored in the non-exposed `gc_private` schema. Public API access to student-owned data is protected by RLS. All 45 current syllabus topics have at least one source-checked resource link; prerequisite relationships are source-labelled. No assessment questions or college-course mappings are published until human question review or an official curriculum source is available.
 
 Do not rerun hosted migrations manually if they are already present in Supabase migration history. Check the project migration list first.
 
 ## Academic content integrity
+
+See [`docs/CONTENT_PIPELINE.md`](docs/CONTENT_PIPELINE.md) for the human review, publication, provenance and answer-key security rules.
 
 - The active syllabus version is shown separately from the student's target exam year.
 - Only published syllabus and reviewed/published learning content should be shown as official or verified.
