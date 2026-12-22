@@ -3,6 +3,7 @@ import type { Session } from "@supabase/supabase-js";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import TodayGuide from "./features/today/TodayGuide";
 import { buildSevenDayPlan } from "./domain/planning/sevenDayPlan";
+import { transitionTask } from "./domain/planning/taskLifecycle";
 
 type AuthMode = "login" | "signup" | "reset";
 type TopicStatus = "not_started" | "learning" | "completed";
@@ -10,10 +11,12 @@ type Topic = { id: string; name: string; description: string | null; sort_order:
 type Subject = { id: string; name: string; sort_order: number; topics: Topic[] };
 type Profile = { display_name: string | null; exam_year: number | null; branch_id: string | null; daily_available_minutes: number | null; timezone?: string };
 type ExamBranch = { id: string; code: string; name: string };
-type StudyTask = { id:string; title:string; topic_id:string|null; plan_id?:string|null; scheduled_date:string; estimated_minutes:number|null; status:"pending"|"completed"|"cancelled"; completed_at:string|null };
+type StudyTask = { id:string; title:string; topic_id:string|null; plan_id:string|null; scheduled_date:string; estimated_minutes:number|null; status:"pending"|"in_progress"|"paused"|"completed"|"cancelled"; completed_at:string|null; started_at:string|null; actual_minutes:number|null; origin:"manual"|"recommendation"|"weekly_plan"; generation_key:string|null; recommendation_reason:string|null; is_pinned:boolean; is_user_edited:boolean; updated_at:string };
 type StudyPlan = { id:string; title:string; start_date:string|null; target_date:string|null; status:"active"|"paused"|"completed"|"archived" };
 type PlannerTab = "today"|"overdue"|"upcoming"|"completed";
 type RevisionItem = { id:string; topic_id:string; due_at:string; interval_days:number; last_reviewed_at:string|null; review_count:number; status:"scheduled"|"completed" };
+type RevisionEvent = { id:string; revision_item_id:string|null; topic_id:string; reviewed_at:string; quality:"again"|"hard"|"good"|"easy"; duration_minutes:number|null; notes:string|null };
+type StudySession = { id:string; task_id:string|null; topic_id:string|null; activity_type:"learning"|"practice"|"revision"|"lecture"|"other"; started_at:string; ended_at:string|null; duration_minutes:number; status:"completed"|"interrupted"; notes:string|null };
 const localDate = () => { const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
 const dateOffset = (baseDate:string, days:number) => { const d=new Date(`${baseDate}T12:00:00`); d.setDate(d.getDate()+days); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
 const dateAfter = (days:number) => dateOffset(localDate(), days);
@@ -56,6 +59,10 @@ export default function App() {
   const [focusSeconds, setFocusSeconds] = useState(25 * 60);
   const [focusRunning, setFocusRunning] = useState(false);
   const [revisionItems, setRevisionItems] = useState<RevisionItem[]>([]);
+  const [revisionEvents, setRevisionEvents] = useState<RevisionEvent[]>([]);
+  const [studySessions, setStudySessions] = useState<StudySession[]>([]);
+  const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
+  const [focusStartedAt, setFocusStartedAt] = useState<string | null>(null);
   const [savingRevision, setSavingRevision] = useState<string|null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [practiceTopic, setPracticeTopic] = useState<Topic|null>(null);
@@ -202,15 +209,19 @@ export default function App() {
     let alive=true;
     async function loadTasks() {
       setLoadingTasks(true);
-      const [taskResult,planResult,revisionResult]=await Promise.all([
-        supabase!.from("study_tasks").select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at").eq("user_id",session!.user.id).order("scheduled_date").order("created_at",{ascending:false}),
+      const [taskResult,planResult,revisionResult,sessionResult,eventResult]=await Promise.all([
+        supabase!.from("study_tasks").select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at,started_at,actual_minutes,origin,generation_key,recommendation_reason,is_pinned,is_user_edited,updated_at").eq("user_id",session!.user.id).order("scheduled_date").order("created_at",{ascending:false}),
         supabase!.from("study_plans").select("id,title,start_date,target_date,status").eq("user_id",session!.user.id).eq("status","active").order("created_at",{ascending:false}).limit(1).maybeSingle(),
         supabase!.from("revision_items").select("id,topic_id,due_at,interval_days,last_reviewed_at,review_count,status").eq("user_id",session!.user.id).order("due_at"),
+        supabase!.from("study_sessions").select("id,task_id,topic_id,activity_type,started_at,ended_at,duration_minutes,status,notes").eq("user_id",session!.user.id).order("started_at",{ascending:false}).limit(100),
+        supabase!.from("revision_events").select("id,revision_item_id,topic_id,reviewed_at,quality,duration_minutes,notes").eq("user_id",session!.user.id).order("reviewed_at",{ascending:false}).limit(100),
       ]);
       if(!alive)return;
       if(taskResult.error)setError(taskResult.error.message); else setTasks((taskResult.data??[]) as StudyTask[]);
       if(planResult.error)setError(planResult.error.message); else setActivePlan(planResult.data as StudyPlan|null);
       if(revisionResult.error)setError(revisionResult.error.message); else setRevisionItems((revisionResult.data??[]) as RevisionItem[]);
+      if(sessionResult.error)setError(sessionResult.error.message); else setStudySessions((sessionResult.data??[]) as StudySession[]);
+      if(eventResult.error)setError(eventResult.error.message); else setRevisionEvents((eventResult.data??[]) as RevisionEvent[]);
       setLoadingTasks(false);
     }
     loadTasks();
