@@ -217,6 +217,7 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
           <h3>No reviewed questions published for this topic yet</h3>
           <p>We won't invent a question or label an unchecked answer as verified. Use this short self-practice routine until a reviewed check is available:</p>
           <ol><li>Explain the central concept without looking at notes.</li><li>Solve one related example from your textbook or trusted course material.</li><li>Write down the step where you felt uncertain and add the topic to revision.</li></ol>
+          <div className="practice-reflection"><strong>Reflection check · not scored</strong><p>After practising, how confident are you explaining this topic without notes?</p><select value={reflectionConfidence} onChange={event=>setReflectionConfidence(event.target.value)}><option value="1">1 · Not confident yet</option><option value="2">2 · A little confident</option><option value="3">3 · Somewhat confident</option><option value="4">4 · Confident</option><option value="5">5 · Very confident</option></select><button className="secondary-button" type="button" disabled={savingReflection} onClick={saveReflection}>{savingReflection?"Saving…":"Save reflection"}</button><small>This updates only your self-reported confidence. It does not change syllabus coverage or mastery.</small></div>
           <a className="source-link" href="https://gate2027.iitm.ac.in/mock_test_links" target="_blank" rel="noreferrer">Official GATE 2027 mock-test links ↗</a>
         </div>
       ) : !attemptId ? (
