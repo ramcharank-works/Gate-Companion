@@ -90,8 +90,9 @@ V2 additions are additive and preserve existing student rows:
 - `20261222134653_v2_reviewed_learning_resources.sql`
 - `20261222134905_v2_expand_topic_resources.sql`
 - `20261222230800_v2_protect_study_session_integrity.sql`
+- `20261222233000_v2_lock_assessment_attempt_transitions.sql`
 
-These V2 migrations add study activity, assessment, revision history, resource, prerequisite, course-mapping, and idempotent planning support. Student clients can read their own study-session records, but can write them only through the authenticated, owner-checked recording function. The question answer key is stored in the non-exposed `gc_private` schema. Public API access to student-owned data is protected by RLS. All 45 current syllabus topics have at least one source-checked resource link; prerequisite relationships are source-labelled. No assessment questions or college-course mappings are published until human question review or an official curriculum source is available.
+These V2 migrations add study activity, assessment, revision history, resource, prerequisite, course-mapping, and idempotent planning support. Student clients can read their own study-session records, but can write them only through the authenticated, owner-checked recording function. Assessment attempts can be created by their owner and closed through a guarded RPC; direct updates that could reopen an attempt or rewrite its evidence are denied. The question answer key is stored in the non-exposed `gc_private` schema. Public API access to student-owned data is protected by RLS. All 45 current syllabus topics have at least one source-checked resource link; prerequisite relationships are source-labelled. No assessment questions or college-course mappings are published until human question review or an official curriculum source is available.
 
 Do not rerun hosted migrations manually if they are already present in Supabase migration history. Check the project migration list first.
 
@@ -112,6 +113,6 @@ See [`docs/CONTENT_PIPELINE.md`](docs/CONTENT_PIPELINE.md) for the human review,
 - `v2/product-blueprint` — approved product and technical planning documents.
 - `v2/development` — active V2 implementation and preview.
 
-The latest GitHub Actions run on the development branch passed the domain tests, TypeScript project build, and Vite production build. Database checks also confirmed that V2 public tables have RLS enabled and that the private assessment answer-key schema is inaccessible to `anon` and `authenticated` clients. Full cross-account and browser journey validation remains pending.
+GitHub Actions CI runs the domain tests, TypeScript project build, and Vite production build on development pushes. Database checks confirmed that V2 public tables have RLS enabled, study sessions are not directly writable, assessment attempts cannot be directly updated, and the private assessment answer-key schema is inaccessible to `anon` and `authenticated` clients. Full cross-account and browser journey validation remains pending.
 
 The V2 preview is not the production release.
