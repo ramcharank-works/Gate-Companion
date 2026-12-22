@@ -158,7 +158,8 @@ export function recommendToday(input: TodayRecommendationInput): TodayRecommenda
     const foundation = (input.prerequisites ?? [])
       .filter((item) => item.topicId === nextTopic.id)
       .map((item) => ({ item, topic: topicById.get(item.prerequisiteTopicId) }))
-      .find(({ topic }) => topic && topic.status !== "completed" && !input.excludedTopicIds?.includes(topic.id));
+      .filter(({ topic }) => topic && topic.status !== "completed" && !input.excludedTopicIds?.includes(topic.id))
+      .sort((a, b) => (a.item.relationshipType === "strong" ? 0 : 1) - (b.item.relationshipType === "strong" ? 0 : 1))[0];
     if (foundation?.topic) {
       return {
         kind: "prerequisite",
