@@ -11,7 +11,7 @@ type Topic = {
 };
 type Subject = { id: string; name: string; topics: Topic[] };
 type RevisionItem = { id: string; topic_id: string; due_at: string; review_count: number; status: "scheduled" | "completed" };
-type StudyTask = { id: string; title: string; topic_id: string | null; scheduled_date: string; estimated_minutes: number | null; status: "pending" | "completed" | "cancelled" };
+type StudyTask = { id: string; title: string; topic_id: string | null; scheduled_date: string; estimated_minutes: number | null; status: "pending" | "in_progress" | "paused" | "completed" | "cancelled"; is_pinned:boolean };
 
 type Props = {
   subjects: Subject[];
@@ -22,26 +22,28 @@ type Props = {
   timezone: string;
   onOpenTopic: (topic: Topic) => void;
   onGoToPlanner: () => void;
+  onStartTask: (taskId: string) => void;
 };
 
 function GuideAction({ label, children }: { label: string; children: ReactNode }) {
   return <div className="today-guide-detail"><span>{label}</span>{children}</div>;
 }
 
-export default function TodayGuide({ subjects, revisions, tasks, today, dailyMinutes, timezone, onOpenTopic, onGoToPlanner }: Props) {
+export default function TodayGuide({ subjects, revisions, tasks, today, dailyMinutes, timezone, onOpenTopic, onGoToPlanner, onStartTask }: Props) {
   const allTopics = subjects.flatMap((subject) => subject.topics.map((topic) => ({ ...topic, subjectName: subject.name })));
   const recommendation = recommendToday({
     today,
     dailyAvailableMinutes: dailyMinutes,
     timezone,
     topics: allTopics,
-    tasks: tasks.filter((task): task is StudyTask & { status: "pending" | "completed" } => task.status !== "cancelled").map((task) => ({
+    tasks: tasks.map((task) => ({
       id: task.id,
       title: task.title,
       topicId: task.topic_id,
       scheduledDate: task.scheduled_date,
       estimatedMinutes: task.estimated_minutes,
       status: task.status,
+      isPinned: task.is_pinned,
     })),
     revisions: revisions
       .filter((revision) => revision.status === "scheduled")
@@ -78,8 +80,8 @@ export default function TodayGuide({ subjects, revisions, tasks, today, dailyMin
           <p>{recommendation.reason}</p>
           <span className="today-guide-subject">{suggestedMinutes ? `${suggestedMinutes} min suggested` : "Suggested next step"}{plannedTask ? " · already in your planner" : recommendedTopic ? ` · ${recommendedTopic.subjectName}` : ""}</span>
         </div>
-        <button className="primary-button" type="button" disabled={!plannedTask && !sourceTopic} onClick={() => plannedTask ? onGoToPlanner() : sourceTopic && onOpenTopic(sourceTopic)}>
-          {plannedTask ? "Go to today’s plan" : dueRevision ? "Review this topic" : recommendation.kind === "continue-topic" ? "Continue topic" : "Start this topic"} <span aria-hidden="true">↗</span>
+        <button className="primary-button" type="button" disabled={!plannedTask && !sourceTopic} onClick={() => plannedTask ? onStartTask(recommendation.taskId) : sourceTopic && onOpenTopic(sourceTopic)}>
+          {plannedTask ? recommendation.taskStatus === "paused" ? "Resume task" : recommendation.taskStatus === "in_progress" ? "Continue task" : "Start planned task" : dueRevision ? "Review this topic" : recommendation.kind === "continue-topic" ? "Continue topic" : "Start this topic"} <span aria-hidden="true">↗</span>
         </button>
       </div>
       <div className="today-guide-details">
