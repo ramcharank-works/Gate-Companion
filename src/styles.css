@@ -245,3 +245,21 @@ a{color:inherit;text-decoration:none}
 .study-modal-footer{flex-wrap:wrap;align-items:flex-end}
 .study-confidence-note{margin:9px 0 0;color:var(--muted);font-size:9px;line-height:1.6}
 @media(max-width:620px){.study-modal-footer{flex-wrap:nowrap}}
+
+
+/* Daily recommendation actions and learning workflow states */
+.today-guide-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;max-width:360px}
+.today-guide-actions .primary-button{margin-top:0}
+.today-guide-actions>button:not(.primary-button){min-height:34px;padding:0 10px;border:1px solid #ffffff22;border-radius:7px;background:#ffffff08;color:#cbd5e7;font-size:10px;font-weight:700}
+.today-guide-actions>button:not(.primary-button):hover{border-color:#a8f06a66;color:#f4f6fb}
+.revision-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.revision-quality-actions{display:flex;gap:5px;flex-wrap:wrap}
+.revision-quality-actions button{min-height:34px;padding:0 10px;border:1px solid #ffffff22;border-radius:6px;background:#ffffff08;color:#dce3ef;font-size:10px;font-weight:700}
+.revision-quality-actions button:hover{border-color:#a8f06a66}
+.revision-history{margin-top:22px;padding:18px;border:1px solid #ffffff18;border-radius:9px;background:#ffffff05}
+.revision-history h3{margin:0 0 12px;font-size:13px}
+.revision-history-row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid #ffffff10;font-size:10px}
+.revision-history-row span{color:var(--muted);text-transform:capitalize}
+.task-card .task-card-actions{flex-wrap:wrap}
+.task-card .task-card-actions button{white-space:nowrap}
+@media(max-width:620px){.today-guide-actions{max-width:none}.revision-actions{justify-content:flex-start}.revision-history-row{flex-direction:column;gap:4px}}
