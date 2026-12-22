@@ -61,9 +61,9 @@ function isDue(dateTime: string, today: string, timezone: string): boolean {
 }
 
 /**
- * Chooses one explainable next action. Student-created commitments take
- * precedence; otherwise due revision, active learning, then new coverage.
- * This is a suggestion only and never changes or writes student data.
+ * Chooses one explainable next action. Student commitments and due reviews
+ * come first, followed by recent weakness/confidence evidence, active learning,
+ * source-backed foundations and new coverage. This never writes student data.
  */
 export function recommendToday(input: TodayRecommendationInput): TodayRecommendation {
   const { today, dailyAvailableMinutes } = input;
@@ -134,7 +134,8 @@ export function recommendToday(input: TodayRecommendationInput): TodayRecommenda
     const foundation = (input.prerequisites ?? [])
       .filter((item) => item.topicId === activeTopic.id)
       .map((item) => ({ item, topic: topicById.get(item.prerequisiteTopicId) }))
-      .find(({ topic }) => topic && topic.status !== "completed" && !input.excludedTopicIds?.includes(topic.id));
+      .filter(({ topic }) => topic && topic.status !== "completed" && !input.excludedTopicIds?.includes(topic.id))
+      .sort((a, b) => (a.item.relationshipType === "strong" ? 0 : 1) - (b.item.relationshipType === "strong" ? 0 : 1))[0];
     if (foundation?.topic) {
       return {
         kind: "prerequisite",
