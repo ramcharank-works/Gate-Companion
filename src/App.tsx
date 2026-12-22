@@ -210,7 +210,7 @@ export default function App() {
     async function loadTasks() {
       setLoadingTasks(true);
       const [taskResult,planResult,revisionResult,sessionResult,eventResult]=await Promise.all([
-        supabase!.from("study_tasks").select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at,started_at,actual_minutes,origin,generation_key,recommendation_reason,is_pinned,is_user_edited,updated_at").eq("user_id",session!.user.id).order("scheduled_date").order("created_at",{ascending:false}),
+        supabase!.from("study_tasks").select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at,started_at,actual_minutes,origin,generation_key,recommendation_reason,is_pinned,is_user_edited,updated_at,started_at,actual_minutes,origin,generation_key,recommendation_reason,is_pinned,is_user_edited,updated_at").eq("user_id",session!.user.id).order("scheduled_date").order("created_at",{ascending:false}),
         supabase!.from("study_plans").select("id,title,start_date,target_date,status").eq("user_id",session!.user.id).eq("status","active").order("created_at",{ascending:false}).limit(1).maybeSingle(),
         supabase!.from("revision_items").select("id,topic_id,due_at,interval_days,last_reviewed_at,review_count,status").eq("user_id",session!.user.id).order("due_at"),
         supabase!.from("study_sessions").select("id,task_id,topic_id,activity_type,started_at,ended_at,duration_minutes,status,notes").eq("user_id",session!.user.id).order("started_at",{ascending:false}).limit(100),
@@ -375,30 +375,59 @@ export default function App() {
     const minutes=Number(taskMinutes);
     if(!taskTitle.trim()||!taskDate||!Number.isInteger(minutes)||minutes<5||minutes>480){setError("Enter a task title and duration between 5 and 480 minutes.");return;}
     setSavingTask(true);setError("");
-    const payload={title:taskTitle.trim(),topic_id:taskTopic||null,scheduled_date:taskDate,estimated_minutes:minutes,user_id:session.user.id};
-    const result=editingTaskId?await supabase.from("study_tasks").update(payload).eq("id",editingTaskId).select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at").single():await supabase.from("study_tasks").insert(payload).select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at").single();
+    const payload={title:taskTitle.trim(),topic_id:taskTopic||null,scheduled_date:taskDate,estimated_minutes:minutes,user_id:session.user.id,updated_at:new Date().toISOString()};
+    const result=editingTaskId
+      ?await supabase.from("study_tasks").update({...payload,is_user_edited:true}).eq("id",editingTaskId).select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at,started_at,actual_minutes,origin,generation_key,recommendation_reason,is_pinned,is_user_edited,updated_at").single()
+      :await supabase.from("study_tasks").insert({...payload,origin:"manual"}).select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at,started_at,actual_minutes,origin,generation_key,recommendation_reason,is_pinned,is_user_edited,updated_at").single();
     if(result.error)setError(result.error.message);else{const saved=result.data as StudyTask;setTasks(current=>editingTaskId?current.map(t=>t.id===saved.id?saved:t):[saved,...current]);resetTaskForm();setPlannerTab(saved.scheduled_date<localDate()?"overdue":saved.scheduled_date>localDate()?"upcoming":"today");}
     setSavingTask(false);
   }
-  async function toggleTask(task:StudyTask){
-    if(!supabase||task.status==="cancelled")return;
-    const status=task.status==="completed"?"pending":"completed";
-    const completed_at=status==="completed"?new Date().toISOString():null;
-    const {data,error:err}=await supabase.from("study_tasks").update({status,completed_at}).eq("id",task.id).select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at").single();
+  async function setTaskLifecycle(task:StudyTask, action:"start"|"pause"|"resume"|"complete"|"cancel"|"reopen") {
+    if(!supabase)return;
+    const status=transitionTask(task.status,action);
+    if(!status)return;
+    const now=new Date().toISOString();
+    const patch={
+      status,
+      started_at:action==="start"||action==="resume"?(task.started_at??now):task.started_at,
+      completed_at:status==="completed"?now:null,
+      updated_at:now,
+      is_user_edited:true,
+    };
+    const {data,error:err}=await supabase.from("study_tasks").update(patch).eq("id",task.id).select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at,started_at,actual_minutes,origin,generation_key,recommendation_reason,is_pinned,is_user_edited,updated_at").single();
     if(err){setError(err.message);return;}
     setTasks(current=>current.map(t=>t.id===task.id?data as StudyTask:t));
+    if(action==="start"||action==="resume"){
+      setActiveTaskId(task.id);
+      const topic=subjects.flatMap(subject=>subject.topics).find(item=>item.id===task.topic_id);
+      if(topic)openTopicStudy(topic);
+    }
     if(status==="completed"&&task.title.startsWith("Review and recall:")&&task.topic_id){
       const revision=revisionItems.find(item=>item.topic_id===task.topic_id&&item.status==="scheduled");
-      if(revision)await completeRevision(revision);
+      if(revision)await completeRevision(revision,"good");
     }
   }
+  async function toggleTask(task:StudyTask){
+    await setTaskLifecycle(task,task.status==="completed"?"reopen":"complete");
+  }
   async function cancelTask(task:StudyTask){
-    if(!supabase||task.status!=="pending")return;
-    const {data,error:err}=await supabase.from("study_tasks").update({status:"cancelled",completed_at:null}).eq("id",task.id).select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at").single();
-    if(err)setError(err.message);else setTasks(current=>current.map(t=>t.id===task.id?data as StudyTask:t));
+    await setTaskLifecycle(task,"cancel");
+  }
+  async function recordTaskSession(task:StudyTask,durationMinutes:number,activityType:"learning"|"practice"|"revision"|"lecture"|"other"="learning"){
+    if(!supabase||!session?.user)return;
+    const {data,error:err}=await supabase.rpc("record_study_session",{
+      p_task_id:task.id,p_topic_id:task.topic_id,p_activity_type:activityType,
+      p_duration_minutes:durationMinutes,p_notes:null,
+    });
+    if(err){setError(err.message);return;}
+    const {data:updated,error:readError}=await supabase.from("study_tasks").select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at,started_at,actual_minutes,origin,generation_key,recommendation_reason,is_pinned,is_user_edited,updated_at").eq("id",task.id).single();
+    if(readError){setError(readError.message);return;}
+    setTasks(current=>current.map(item=>item.id===task.id?updated as StudyTask:item));
+    const {data:latest}=await supabase.from("study_sessions").select("id,task_id,topic_id,activity_type,started_at,ended_at,duration_minutes,status,notes").eq("id",data[0]?.session_id).maybeSingle();
+    if(latest)setStudySessions(current=>[latest as StudySession,...current].slice(0,100));
   }
   async function deleteTask(task:StudyTask){if(!supabase||!window.confirm(`Delete "${task.title}"?`))return;const {error:err}=await supabase.from("study_tasks").delete().eq("id",task.id);if(err)setError(err.message);else{setTasks(current=>current.filter(t=>t.id!==task.id));if(editingTaskId===task.id)resetTaskForm();}}
-  async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const d=new Date();d.setDate(d.getDate()+1);const next=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);const {data,error:err}=await supabase.from("study_tasks").update({scheduled_date:next}).eq("id",task.id).select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at").single();if(err)setError(err.message);else setTasks(current=>current.map(t=>t.id===task.id?data as StudyTask:t));}
+  async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const d=new Date();d.setDate(d.getDate()+1);const next=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);const {data,error:err}=await supabase.from("study_tasks").update({scheduled_date:next,is_user_edited:true,updated_at:new Date().toISOString()}).eq("id",task.id).select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at,started_at,actual_minutes,origin,generation_key,recommendation_reason,is_pinned,is_user_edited,updated_at").single();if(err)setError(err.message);else setTasks(current=>current.map(t=>t.id===task.id?data as StudyTask:t));}
 
   async function generateSevenDayPlan() {
     if (!supabase || !session?.user || !profile || subjects.length === 0) return;
@@ -464,7 +493,7 @@ export default function App() {
       setGeneratingPlan(false);
       return;
     }
-    const { data: insertedTasks, error: taskError } = await supabase.from("study_tasks").insert(generatedTasks).select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at");
+    const { data: insertedTasks, error: taskError } = await supabase.from("study_tasks").insert(generatedTasks).select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at,started_at,actual_minutes,origin,generation_key,recommendation_reason,is_pinned,is_user_edited,updated_at");
     if (taskError) {
       await supabase.from("study_plans").delete().eq("id", planData.id).eq("user_id", session.user.id);
       setError(taskError.message);
