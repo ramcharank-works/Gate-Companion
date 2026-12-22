@@ -6,6 +6,7 @@ export type LearningTopic = {
   subjectName: string;
   status: TopicStatus;
   estimatedMinutes?: number | null;
+  confidence?: number | null;
 };
 
 export type PlannedStudyTask = {
@@ -19,6 +20,8 @@ export type PlannedStudyTask = {
   isUserEdited?: boolean;
 };
 
+export type TopicPrerequisite = { topicId: string; prerequisiteTopicId: string; relationshipType: "strong" | "recommended" };
+
 export type DueRevision = {
   id: string;
   topicId: string;
@@ -28,6 +31,8 @@ export type DueRevision = {
 export type TodayRecommendation =
   | { kind: "planned-task"; title: string; taskId: string; topicId: string | null; taskStatus: "pending" | "in_progress" | "paused"; durationMinutes: number | null; reason: string }
   | { kind: "revision"; topic: LearningTopic; revisionId: string; durationMinutes: number; reason: string }
+  | { kind: "review-weak-topic" | "review-confidence"; topic: LearningTopic; durationMinutes: number; reason: string }
+  | { kind: "prerequisite"; topic: LearningTopic; targetTopic: LearningTopic; durationMinutes: number; reason: string }
   | { kind: "continue-topic" | "start-topic"; topic: LearningTopic; durationMinutes: number; reason: string }
   | { kind: "practice"; durationMinutes: number; reason: string };
 
@@ -37,6 +42,8 @@ export type TodayRecommendationInput = {
   topics: LearningTopic[];
   tasks: PlannedStudyTask[];
   revisions: DueRevision[];
+  prerequisites?: TopicPrerequisite[];
+  weakTopicIds?: string[];
   timezone?: string;
   excludedTopicIds?: string[];
   excludedTaskIds?: string[];
@@ -99,6 +106,26 @@ export function recommendToday(input: TodayRecommendationInput): TodayRecommenda
       revisionId: dueRevision.id,
       durationMinutes: Math.min(DEFAULT_REVISION_MINUTES, minutes),
       reason: "This topic is due for a review. Revisit it and check what you can recall before looking at your notes.",
+    };
+  }
+
+  const weakTopic = input.topics.find((topic) => input.weakTopicIds?.includes(topic.id) && !input.excludedTopicIds?.includes(topic.id));
+  if (weakTopic) {
+    return {
+      kind: "review-weak-topic",
+      topic: weakTopic,
+      durationMinutes: Math.min(DEFAULT_REVISION_MINUTES, minutes),
+      reason: "Recent checked answers show this topic may need another look. Revisit the concept, then try a fresh question.",
+    };
+  }
+
+  const lowConfidenceTopic = input.topics.find((topic) => topic.confidence != null && topic.confidence <= 2 && topic.status !== "not_started" && !input.excludedTopicIds?.includes(topic.id));
+  if (lowConfidenceTopic) {
+    return {
+      kind: "review-confidence",
+      topic: lowConfidenceTopic,
+      durationMinutes: Math.min(DEFAULT_REVISION_MINUTES, minutes),
+      reason: "You marked your confidence in this topic as low. A short recall session may help you identify what needs attention.",
     };
   }
 
