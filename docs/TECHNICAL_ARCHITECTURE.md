@@ -14,8 +14,9 @@
 - Hosting: Vercel.
 - Current app entry point: a large `src/App.tsx` containing authentication, data loading, state, direct Supabase queries, business logic, and UI.
 - Current client: `src/lib/supabase.ts`.
-- Current database core: exam branches, syllabus versions, subjects, topics, student profiles, topic progress, study plans, study tasks, revision items.
-- No automated test runner or test script is currently declared in the inspected package manifest.
+- Current database core: exam branches, versioned syllabi, subjects, topics, student profiles, topic progress, study plans/tasks and revision items.
+- V2 additions: study sessions, assessment attempts/questions/attempts, private answer keys, revision events, learning resources, prerequisite relationships, course units and course-topic mappings.
+- Native Node domain tests and a V2 GitHub Actions workflow are present; the latest full build still needs a fresh verification.
 
 Keep the existing stack. Do not introduce a new backend framework, state-management library, or AI dependency without a demonstrated need.
 
@@ -71,11 +72,11 @@ Keep the following concepts separate:
 |---|---|---|
 | Topic coverage | Student-reported study status | Existing `topic_progress` |
 | Planned work | Intended action and schedule | Existing `study_tasks` |
-| Study activity | What actually happened during a learning session | New event record proposed; not yet approved |
-| Assessment attempt | Evidence from a defined checkpoint or test | New attempt records proposed; not yet approved |
-| Question attempt | Student's response and correctness for one item | New attempt records proposed; not yet approved |
+| Study activity | What actually happened during a learning session | `study_sessions` |
+| Assessment attempt | Evidence from a defined checkpoint or test | `assessment_attempts` |
+| Question attempt | Student's response and correctness for one item | `question_attempts` |
 | Revision schedule | Current next review due | Existing `revision_items` |
-| Revision history | What happened during each review | New append-only event record proposed; not yet approved |
+| Revision history | What happened during each review | Append-only `revision_events` |
 
 Rules:
 - Completing a task must not automatically mark a topic covered or mastered.
@@ -108,7 +109,7 @@ Do not replace or destructively reinterpret the existing tables. Evolve incremen
 - `study_plans`, `study_tasks`: planned work.
 - `revision_items`: current revision schedule.
 
-### Candidate additions for core learning
+### Implemented additions for core learning
 1. **study_sessions** — user-owned record of an actual study activity; topic/task references optional; start/end timestamps, actual duration, activity type, and completion state. A timer can suggest duration but a student should confirm or edit the record.
 2. **assessment_attempts** — user-owned attempt against a versioned checkpoint; started/submitted timestamps and aggregate outcome.
 3. **assessment_questions** — curated content item with topic mapping, question type, source/provenance, review state, version, and answer/explanation metadata. Keep draft/unreviewed content out of student-facing published queries.
@@ -117,7 +118,7 @@ Do not replace or destructively reinterpret the existing tables. Evolve incremen
 
 These additive entities and their RLS policies are implemented on the connected V2 Supabase project. The answer-key table lives in non-exposed gc_private; student evaluation uses an authenticated, owner-checked RPC. Rollback-only SQL smoke tests cover assessment evaluation, revision recording and study-session recording.
 
-### Candidate additions for daily recommendations
+### Implemented additions for daily recommendations
 - Store a stable generation/request identifier so retries cannot duplicate generated tasks.
 - Store recommendation reason and source metadata so the student can understand why a task appeared.
 - Distinguish generated tasks from manually created tasks.
@@ -125,8 +126,8 @@ These additive entities and their RLS policies are implemented on the connected 
 
 Implemented with stable generation keys, recommendation reasons, task origin, pin/edit metadata and a unique user/generation index. No complex event-sourcing architecture was introduced.
 
-### Later academic mapping
-A future mapping model may connect university courses/units and learning outcomes to GATE topics/concepts with relationship type (direct, partial/depth difference, GATE-only gap), source, review status, and syllabus version. Defer until the pilot course mapping is validated.
+### College-course mapping
+The `course_units` and `course_topic_mappings` model and student-facing panel are implemented. No mappings are published until an official, current institution curriculum is available and reviewed.
 
 ## 6. Recommendation engine
 
@@ -155,14 +156,14 @@ Required behaviours:
 - If no suitable action fits, explain why and offer a smaller next step.
 - Ranking rules must be covered by fixture-based tests before release.
 
-Do not hard-code one universal priority order until tested against real student scenarios.
+Current deterministic priority: pinned/in-progress/paused/pending work; due revision; recent weak-topic evidence; low self-reported confidence; active topic (or its uncompleted source-backed foundation); next new topic (or its foundation); practice fallback. The student can skip or defer suggestions; prerequisites are guidance, not blockers.
 
 ## 7. Time and date handling
 
 - Store event timestamps as UTC `timestamptz`.
 - Keep scheduled planner dates as calendar `date` values.
-- Use the student's saved timezone when determining Today, overdue, and due reviews; do not rely blindly on the device's timezone.
-- Default timezone can remain `Asia/Kolkata` for the initial India-focused pilot, while allowing future updates.
+- Use the student's saved timezone when determining Today, overdue, due reviews, snoozes and weekly plan dates.
+- The onboarding flow detects the device timezone and saves it; `Asia/Kolkata` remains the fallback.
 - Test date boundaries around midnight and daylight-saving transitions for future timezone support.
 
 ## 8. Supabase security and migrations
@@ -175,7 +176,7 @@ Do not hard-code one universal priority order until tested against real student 
 - Avoid adding SECURITY DEFINER functions unless there is a reviewed, necessary reason and a restricted execution surface.
 - Check views for RLS bypass behaviour; use security-invoker views when appropriate.
 - Add indexes for real user-scoped access patterns and foreign-key joins; verify with query plans/advisors rather than blindly indexing every column.
-- Migrations must be additive, reviewed, reversible where practical, and tested against a disposable/local database before hosted application.
+- V2 migrations are additive and avoid destructive rewrites. New RPCs were smoke-tested inside a rollback transaction; continue browser and cross-account testing before release.
 - V2 additive migrations have been applied to the connected Supabase project. No destructive migration or production deployment has been performed. The security advisor still reports leaked-password protection disabled; review this before public release. SECURITY DEFINER RPCs are restricted to authenticated users, validate ownership, and keep answer keys outside the exposed schema.
 
 Supabase's current changelog was checked on 2026-12-22. The recent breaking changes surfaced relate to Storage signed URL token expiry, SDK-specific migrations, and Supabase CLI v3 defaults; none justifies changing the current React + supabase-js v2 architecture. Recheck the changelog and relevant docs before any Supabase implementation or CLI operation.
