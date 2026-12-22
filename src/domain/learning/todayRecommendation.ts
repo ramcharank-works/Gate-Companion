@@ -26,7 +26,7 @@ export type DueRevision = {
 };
 
 export type TodayRecommendation =
-  | { kind: "planned-task"; title: string; taskId: string; taskStatus: "pending" | "in_progress" | "paused"; durationMinutes: number | null; reason: string }
+  | { kind: "planned-task"; title: string; taskId: string; topicId: string | null; taskStatus: "pending" | "in_progress" | "paused"; durationMinutes: number | null; reason: string }
   | { kind: "revision"; topic: LearningTopic; revisionId: string; durationMinutes: number; reason: string }
   | { kind: "continue-topic" | "start-topic"; topic: LearningTopic; durationMinutes: number; reason: string }
   | { kind: "practice"; durationMinutes: number; reason: string };
@@ -38,6 +38,8 @@ export type TodayRecommendationInput = {
   tasks: PlannedStudyTask[];
   revisions: DueRevision[];
   timezone?: string;
+  excludedTopicIds?: string[];
+  excludedTaskIds?: string[];
 };
 
 const DEFAULT_TOPIC_MINUTES = 30;
@@ -61,7 +63,7 @@ export function recommendToday(input: TodayRecommendationInput): TodayRecommenda
   const timezone = input.timezone ?? "Asia/Kolkata";
   const minutes = Math.max(0, Math.floor(dailyAvailableMinutes));
   const todayCandidates = input.tasks.filter(
-    (task) => task.scheduledDate === today && task.status !== "completed" && task.status !== "cancelled",
+    (task) => task.scheduledDate === today && task.status !== "completed" && task.status !== "cancelled" && !input.excludedTaskIds?.includes(task.id),
   );
   const todayTask = todayCandidates.find((task) => task.status === "in_progress")
     ?? todayCandidates.find((task) => task.status === "paused")
@@ -73,6 +75,7 @@ export function recommendToday(input: TodayRecommendationInput): TodayRecommenda
       kind: "planned-task",
       title: todayTask.title,
       taskId: todayTask.id,
+      topicId: todayTask.topicId,
       taskStatus: todayTask.status as "pending" | "in_progress" | "paused",
       durationMinutes: Math.min(todayTask.estimatedMinutes ?? minutes, minutes),
       reason: todayTask.status === "in_progress"
@@ -85,7 +88,7 @@ export function recommendToday(input: TodayRecommendationInput): TodayRecommenda
 
   const topicById = new Map(input.topics.map((topic) => [topic.id, topic]));
   const dueRevision = input.revisions
-    .filter((revision) => isDue(revision.dueAt, today, timezone) && topicById.has(revision.topicId))
+    .filter((revision) => isDue(revision.dueAt, today, timezone) && topicById.has(revision.topicId) && !input.excludedTopicIds?.includes(revision.topicId))
     .sort((a, b) => a.dueAt.localeCompare(b.dueAt))[0];
 
   if (dueRevision) {
@@ -99,7 +102,7 @@ export function recommendToday(input: TodayRecommendationInput): TodayRecommenda
     };
   }
 
-  const activeTopic = input.topics.find((topic) => topic.status === "learning");
+  const activeTopic = input.topics.find((topic) => topic.status === "learning" && !input.excludedTopicIds?.includes(topic.id));
   if (activeTopic) {
     return {
       kind: "continue-topic",
@@ -109,7 +112,7 @@ export function recommendToday(input: TodayRecommendationInput): TodayRecommenda
     };
   }
 
-  const nextTopic = input.topics.find((topic) => topic.status === "not_started");
+  const nextTopic = input.topics.find((topic) => topic.status === "not_started" && !input.excludedTopicIds?.includes(topic.id));
   if (nextTopic) {
     return {
       kind: "start-topic",
