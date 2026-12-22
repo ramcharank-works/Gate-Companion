@@ -132,7 +132,7 @@ test("uncompleted source-backed foundations are recommended before a new topic",
     ...base,
     topics: [
       { id: "foundation", name: "Programming in C", subjectName: "Programming", status: "not_started" },
-      { id: "target", name: "Processes", subjectName: "Operating Systems", status: "not_started" },
+      { id: "target", name: "Processes", subjectName: "Operating Systems", status: "learning" },
     ],
     prerequisites: [{ topicId: "target", prerequisiteTopicId: "foundation", relationshipType: "strong" }],
   });
