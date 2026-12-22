@@ -213,12 +213,13 @@ export default function App() {
     let alive=true;
     async function loadTasks() {
       setLoadingTasks(true);
-      const [taskResult,planResult,revisionResult,sessionResult,eventResult]=await Promise.all([
+      const [taskResult,planResult,revisionResult,sessionResult,eventResult,questionResult]=await Promise.all([
         supabase!.from("study_tasks").select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at,started_at,actual_minutes,origin,generation_key,recommendation_reason,is_pinned,is_user_edited,updated_at").eq("user_id",session!.user.id).order("scheduled_date").order("created_at",{ascending:false}),
         supabase!.from("study_plans").select("id,title,start_date,target_date,status").eq("user_id",session!.user.id).eq("status","active").order("created_at",{ascending:false}).limit(1).maybeSingle(),
         supabase!.from("revision_items").select("id,topic_id,due_at,interval_days,last_reviewed_at,review_count,status").eq("user_id",session!.user.id).order("due_at"),
         supabase!.from("study_sessions").select("id,task_id,topic_id,activity_type,started_at,ended_at,duration_minutes,status,notes").eq("user_id",session!.user.id).order("started_at",{ascending:false}).limit(100),
         supabase!.from("revision_events").select("id,revision_item_id,topic_id,reviewed_at,quality,duration_minutes,notes").eq("user_id",session!.user.id).order("reviewed_at",{ascending:false}).limit(100),
+        supabase!.from("question_attempts").select("id,question_id,is_correct,answered_at").eq("user_id",session!.user.id).order("answered_at",{ascending:false}).limit(200),
       ]);
       if(!alive)return;
       if(taskResult.error)setError(taskResult.error.message); else setTasks((taskResult.data??[]) as StudyTask[]);
@@ -226,6 +227,7 @@ export default function App() {
       if(revisionResult.error)setError(revisionResult.error.message); else setRevisionItems((revisionResult.data??[]) as RevisionItem[]);
       if(sessionResult.error)setError(sessionResult.error.message); else setStudySessions((sessionResult.data??[]) as StudySession[]);
       if(eventResult.error)setError(eventResult.error.message); else setRevisionEvents((eventResult.data??[]) as RevisionEvent[]);
+      if(questionResult.error)setError(questionResult.error.message); else setQuestionAttempts((questionResult.data??[]) as QuestionAttempt[]);
       setLoadingTasks(false);
     }
     loadTasks();
