@@ -155,8 +155,10 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
   async function abandonAttempt() {
     if(!supabase||!attemptId)return;
     setBusy(true);
-    const {error:abandonError}=await supabase.from("assessment_attempts")
-      .update({status:"abandoned"}).eq("id",attemptId).eq("user_id",userId);
+    const {error:abandonError}=await supabase.rpc("close_assessment_attempt",{
+      p_attempt_id:attemptId,
+      p_status:"abandoned",
+    });
     if(abandonError)setError(abandonError.message);
     else{
       setAttemptId(null);
@@ -172,10 +174,10 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
     if (!supabase || !attemptId || !topic) return;
     setBusy(true);
     setError("");
-    const { error: finishError } = await supabase.from("assessment_attempts")
-      .update({ status: "submitted", submitted_at: new Date().toISOString() })
-      .eq("id", attemptId)
-      .eq("user_id", userId);
+    const { error: finishError } = await supabase.rpc("close_assessment_attempt", {
+      p_attempt_id: attemptId,
+      p_status: "submitted",
+    });
     if (finishError) {
       setError(finishError.message);
       setBusy(false);
