@@ -32,7 +32,7 @@ export default function TodayGuide({ subjects, revisions, tasks, today, dailyMin
     today,
     dailyAvailableMinutes: dailyMinutes,
     topics: allTopics,
-    tasks: tasks.filter((task) => task.status !== "cancelled").map((task) => ({
+    tasks: tasks.filter((task): task is StudyTask & { status: "pending" | "completed" } => task.status !== "cancelled").map((task) => ({
       id: task.id,
       title: task.title,
       topicId: task.topic_id,
