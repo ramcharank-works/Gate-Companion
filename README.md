@@ -94,7 +94,7 @@ Do not rerun hosted migrations manually if they are already present in Supabase 
 
 ## Academic content integrity
 
-See [`docs/CONTENT_PIPELINE.md`](docs/CONTENT_PIPELINE.md) for the human review, publication, provenance and answer-key security rules.
+See [`docs/CONTENT_PIPELINE.md`](docs/CONTENT_PIPELINE.md) for the human review, publication, provenance and answer-key security rules. The first student walkthrough is in [`docs/PILOT_TEST_PLAN.md`](docs/PILOT_TEST_PLAN.md).
 
 - The active syllabus version is shown separately from the student's target exam year.
 - Only published syllabus and reviewed/published learning content should be shown as official or verified.
