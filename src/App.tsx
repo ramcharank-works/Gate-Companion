@@ -3,6 +3,7 @@ import type { Session } from "@supabase/supabase-js";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import TodayGuide from "./features/today/TodayGuide";
 import PracticeCentre from "./features/practice/PracticeCentre";
+import TopicSupport from "./features/topics/TopicSupport";
 import { buildSevenDayPlan } from "./domain/planning/sevenDayPlan";
 import { transitionTask } from "./domain/planning/taskLifecycle";
 
@@ -794,6 +795,7 @@ export default function App() {
                   <article><span>02 · APPLY</span><strong>Work through examples</strong><p>Study one solved example, then attempt a similar problem yourself before checking the method.</p></article>
                   <article><span>03 · RECALL</span><strong>Check your understanding</strong><p>Close your notes. Explain the idea from memory, list the key steps, and mark what needs another review.</p></article>
                 </div>
+                <TopicSupport topicId={selectedTopic.id} topicName={selectedTopic.name} onOpenTopic={(topicId)=>{const topic=subjects.flatMap(subject=>subject.topics).find(item=>item.id===topicId);if(topic)openTopicStudy(topic);}} />
                 <div className="focus-panel">
                   <div><span className="eyebrow">25-MINUTE FOCUS SESSION</span><strong className={focusSeconds===0?"focus-finished":""}>{focusSeconds===0?"Session complete":formatFocusTime(focusSeconds)}</strong><small>{focusSeconds===0?"Nice work. Take a short break before the next session.":"One focused block. No pressure to finish the whole topic."}</small></div>
                   <div className="focus-actions"><button className="primary-button" type="button" disabled={focusSeconds===0} onClick={() => { if (!focusRunning && !focusStartedAt) setFocusStartedAt(new Date().toISOString()); setFocusRunning(!focusRunning); }}>{focusRunning?"Pause":focusSeconds===0?"Session complete":focusStartedAt?"Resume focus":"Start focus"}</button><button className="secondary-button" type="button" onClick={() => { setFocusRunning(false); setFocusSeconds(25*60); setFocusStartedAt(null); }}>Reset</button>{focusStartedAt&&focusSeconds<25*60&&<button className="secondary-button" type="button" onClick={()=>saveFocusSession()}>Log {Math.max(1,Math.ceil((25*60-focusSeconds)/60))} min</button>}</div>
