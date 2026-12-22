@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { recommendToday } from "../../domain/learning/todayRecommendation";
 
 type Topic = {
@@ -23,18 +23,25 @@ type Props = {
   onOpenTopic: (topic: Topic) => void;
   onGoToPlanner: () => void;
   onStartTask: (taskId: string) => void;
+  onAddRecommendation: (topic: Topic, minutes: number, reason: string, scheduledDate: string, title: string) => void;
+  onShortenTask: (taskId: string, minutes: number) => void;
+  onDeferTask: (taskId: string) => void;
 };
 
 function GuideAction({ label, children }: { label: string; children: ReactNode }) {
   return <div className="today-guide-detail"><span>{label}</span>{children}</div>;
 }
 
-export default function TodayGuide({ subjects, revisions, tasks, today, dailyMinutes, timezone, onOpenTopic, onGoToPlanner, onStartTask }: Props) {
+export default function TodayGuide({ subjects, revisions, tasks, today, dailyMinutes, timezone, onOpenTopic, onGoToPlanner, onStartTask, onAddRecommendation, onShortenTask, onDeferTask }: Props) {
+  const [excludedTopicIds,setExcludedTopicIds]=useState<string[]>([]);
+  const [excludedTaskIds,setExcludedTaskIds]=useState<string[]>([]);
   const allTopics = subjects.flatMap((subject) => subject.topics.map((topic) => ({ ...topic, subjectName: subject.name })));
   const recommendation = recommendToday({
     today,
     dailyAvailableMinutes: dailyMinutes,
     timezone,
+    excludedTopicIds,
+    excludedTaskIds,
     topics: allTopics,
     tasks: tasks.map((task) => ({
       id: task.id,
@@ -80,9 +87,21 @@ export default function TodayGuide({ subjects, revisions, tasks, today, dailyMin
           <p>{recommendation.reason}</p>
           <span className="today-guide-subject">{suggestedMinutes ? `${suggestedMinutes} min suggested` : "Suggested next step"}{plannedTask ? " · already in your planner" : recommendedTopic ? ` · ${recommendedTopic.subjectName}` : ""}</span>
         </div>
-        <button className="primary-button" type="button" disabled={!plannedTask && !sourceTopic} onClick={() => plannedTask ? onStartTask(recommendation.taskId) : sourceTopic && onOpenTopic(sourceTopic)}>
-          {plannedTask ? recommendation.taskStatus === "paused" ? "Resume task" : recommendation.taskStatus === "in_progress" ? "Continue task" : "Start planned task" : dueRevision ? "Review this topic" : recommendation.kind === "continue-topic" ? "Continue topic" : "Start this topic"} <span aria-hidden="true">↗</span>
-        </button>
+        <div className="today-guide-actions">
+          <button className="primary-button" type="button" disabled={!plannedTask && !sourceTopic} onClick={() => plannedTask ? onStartTask(recommendation.taskId) : sourceTopic && onAddRecommendation(sourceTopic,suggestedMinutes,recommendation.reason,today,dueRevision?"Review and recall: "+sourceTopic.name:"Study: "+sourceTopic.name)}>
+            {plannedTask ? recommendation.taskStatus === "paused" ? "Resume task" : recommendation.taskStatus === "in_progress" ? "Continue task" : "Start planned task" : dueRevision ? "Add review to today" : recommendation.kind === "continue-topic" ? "Continue topic" : "Add to today's plan"} <span aria-hidden="true">↗</span>
+          </button>
+          {plannedTask ? <>
+            <button type="button" onClick={()=>onShortenTask(recommendation.taskId,15)}>Shorten to 15 min</button>
+            <button type="button" onClick={()=>{onDeferTask(recommendation.taskId);setExcludedTaskIds(current=>[...current,recommendation.taskId]);}}>Tomorrow</button>
+            <button type="button" onClick={()=>setExcludedTaskIds(current=>[...current,recommendation.taskId])}>Skip today</button>
+          </> : sourceTopic ? <>
+            <button type="button" onClick={()=>onAddRecommendation(sourceTopic,15,recommendation.reason,today,"15-min focus: "+sourceTopic.name)}>15-min version</button>
+            <button type="button" onClick={()=>onAddRecommendation(sourceTopic,suggestedMinutes,recommendation.reason,new Date(new Date(today+"T12:00:00").getTime()+86400000).toISOString().slice(0,10),"Deferred: "+sourceTopic.name)}>Tomorrow</button>
+            <button type="button" onClick={()=>setExcludedTopicIds(current=>[...current,sourceTopic.id])}>Swap topic</button>
+            <button type="button" onClick={()=>setExcludedTopicIds(current=>[...current,sourceTopic.id])}>Skip</button>
+          </> : null}
+        </div>
       </div>
       <div className="today-guide-details">
         <GuideAction label="TODAY'S COMMITMENTS">
