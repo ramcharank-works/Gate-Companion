@@ -14,7 +14,7 @@ It is not a coaching marketplace, social feed, leaderboard, or generic AI chatbo
 
 Implemented foundation:
 - Student sign-up, sign-in, password-reset request, session persistence, and sign-out.
-- Progressive student setup with target exam year, paper, daily time budget, and timezone-aware planning.
+- Progressive student setup with target exam year, paper, daily time budget, and saved-timezone-aware task dates, recommendations and revision scheduling.
 - Published, version-labelled syllabus selection, separate from target exam year.
 - Student-reported topic coverage and confidence, clearly distinguished from assessed evidence.
 - Today recommendation with explainable next action and controls to accept, shorten, swap, defer, or skip.
