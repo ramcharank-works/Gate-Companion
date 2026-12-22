@@ -274,7 +274,8 @@ export default function App() {
   async function scheduleRevision(topic:Topic) {
     if(!supabase||!session?.user)return;
     setSavingRevision(topic.id);setError("");
-    const dueAt=new Date(Date.now()+24*60*60*1000).toISOString();
+    const nextDate=dateOffset(dateInTimezone(new Date().toISOString(),profile?.timezone??"Asia/Kolkata"),1);
+    const dueAt=new Date(nextDate+"T09:00:00").toISOString();
     const result=await supabase.from("revision_items").upsert({user_id:session.user.id,topic_id:topic.id,due_at:dueAt,interval_days:1,status:"scheduled"},{onConflict:"user_id,topic_id"}).select("id,topic_id,due_at,interval_days,last_reviewed_at,review_count,status").single();
     if(result.error)setError(result.error.message);else setRevisionItems(current=>[...current.filter(item=>item.topic_id!==topic.id),result.data as RevisionItem]);
     setSavingRevision(null);
@@ -633,6 +634,7 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
       branch_id: onboardingBranchId,
       exam_year: examYear,
       daily_available_minutes: availableMinutes,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata",
       updated_at: new Date().toISOString(),
     }, { onConflict: "id" });
     if (saveError) {
