@@ -578,6 +578,11 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
         dueAt: item.due_at,
         status: item.status,
       })),
+      prerequisites: topicPrerequisites.map((item) => ({
+        topicId: item.topic_id,
+        prerequisiteTopicId: item.prerequisite_topic_id,
+        relationshipType: item.relationship_type,
+      })),
       existingTasks: tasks.map((task) => ({
         topicId: task.topic_id,
         scheduledDate: task.scheduled_date,
