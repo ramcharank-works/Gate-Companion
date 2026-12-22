@@ -272,7 +272,7 @@ export default function App() {
   async function completeRevision(item:RevisionItem, quality:"again"|"hard"|"good"|"easy"="good") {
     if(!supabase)return;
     setSavingRevision(item.topic_id);setError("");
-    const {data,error:err}=await supabase.rpc("record_revision_review",{
+    const {error:err}=await supabase.rpc("record_revision_review",{
       p_revision_item_id:item.id,
       p_quality:quality,
       p_duration_minutes:null,
