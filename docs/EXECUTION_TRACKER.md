@@ -61,7 +61,7 @@
 - No college-course mappings are currently published because no official current curriculum source has been reviewed.
 - Browser-based end-to-end testing and cross-account isolation testing remain outstanding.
 
-- Latest security migration: `20261223090000_revoke_unneeded_public_table_privileges.sql` (applied successfully; existing public-table grants verified).
+- Latest security migrations: `20261223090000_revoke_unneeded_public_table_privileges.sql` and `20261223100000_v2_lock_question_answers_and_validate_rpc_inputs.sql` (both applied successfully; browser-role privilege checks return zero TRUNCATE/REFERENCES/TRIGGER grants). Published content inventory verified: 45 resources across 45 topics, 8 source-labelled prerequisite relationships, 0 unreviewed questions published and 0 unsupported college mappings published.
 - Browser-level interaction and cross-account tests are still not performed; policy inspection is not equivalent to two-account isolation testing.
 
 ## Decisions log
