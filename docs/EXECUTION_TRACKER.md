@@ -26,7 +26,7 @@
 - V1 baseline branch remains unchanged.
 - V2 schema work is additive; no destructive migrations or existing student-data rewrites were performed.
 - No production merge or production deployment has been made.
-- Latest V2 preview deployment is READY at `https://gate-companion-fiehshpnt-ramcharank-works.vercel.app`, built from commit `54c38f1325df31c259ca9ac390eb19a155616a56`. The previous deployment cap has cleared; this URL is the current development preview, not a production release.
+- Latest V2 preview deployment is READY at `https://gate-companion-git-v2-development-ramcharank-works.vercel.app`, latest READY deployment built from commit `ef6c28371495768ec19442c20807fc4b77a473b3`. The previous deployment cap has cleared; this URL is the current development preview, not a production release.
 
 ## Implemented V2 capabilities
 
@@ -79,7 +79,7 @@
 
 ## Remaining execution order
 
-1. Confirm CI and preview for the latest README-only commit; the latest application-code commit has a passing CI run and READY preview.
+1. Complete manual browser-level and cross-account checks on the latest READY preview. CI and the production build have passed; HTTP 200 only confirms the app shell is served.
 2. Confirm the latest preview deployment for that branch head; then perform browser-level and cross-account checks. HTTP 200 or policy inspection alone does not establish interactive or cross-account correctness.
 3. Inspect mobile usability and integrate owner-supplied design references without changing product scope.
 4. Complete the pilot walkthrough and fix blockers before the 2026-12-31 friend review.
