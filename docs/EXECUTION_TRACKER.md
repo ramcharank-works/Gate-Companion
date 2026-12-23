@@ -14,8 +14,8 @@
 | 3. Core learning system | Implemented; validation in progress | Study sessions, task lifecycle, coverage/confidence separation, revision events and quality-based review scheduling |
 | 4. Daily intelligence | Implemented; validation in progress | Today recommendation, time-aware weekly plan, pinned work, weak-topic and confidence review, source-backed prerequisite guidance |
 | 5. Academic preparation | Implemented; content publication intentionally gated | Assessment attempt/evaluation infrastructure, private answer keys, topic resources, prerequisite links and course-mapping UI; no unreviewed questions or unsupported college mappings published |
-| 6. Frontend experience | In progress | Today-first workflow, topic support, practice centre, responsive states and code-split secondary panels; owner will supply visual references |
-| 7. Testing and validation | Automated build verified; end-to-end validation in progress | Latest GitHub Actions run passed domain tests, TypeScript and Vite production build. Database permission checks and rollback-only RPC smoke tests passed; browser and cross-account tests remain outstanding |
+| 6. Frontend experience | Core workflows implemented; refinement in progress | Today-first workflow, topic support, practice centre, responsive states and code-split secondary panels. Revision snooze now uses the student's saved timezone; owner will supply visual references |
+| 7. Testing and validation | Automated build verified; end-to-end validation in progress | GitHub Actions run #34 passed domain tests, TypeScript and Vite production build. Latest V2 preview is READY and returns HTTP 200; database permission checks and rollback-only RPC smoke tests passed. Browser interaction and cross-account tests remain outstanding |
 | 8. Release | Pending | Fresh preview build, pilot validation and release checklist; production remains untouched |
 
 ## Current working branches and environments
@@ -26,7 +26,7 @@
 - V1 baseline branch remains unchanged.
 - V2 schema work is additive; no destructive migrations or existing student-data rewrites were performed.
 - No production merge or production deployment has been made.
-- The Vercel preview alias may lag the current development branch while the deployment API's daily build limit resets. Do not treat an older preview as the latest V2 candidate.
+- Latest V2 preview deployment is READY at `https://gate-companion-nybzxx8qr-ramcharank-works.vercel.app`, built from commit `22d72ba079f14ad3c3e543721291593937e966d6`. The previous deployment cap has cleared; this URL is the current development preview, not a production release.
 
 ## Implemented V2 capabilities
 
@@ -48,9 +48,10 @@
 
 ## Validation evidence and known limitations
 
-- GitHub Actions run #31 passed the latest application code changes, including domain tests, TypeScript project build and Vite production build. Run #32 also passed after the README update.
+- GitHub Actions run #31 passed the application code changes, run #32 passed after documentation updates, run #33 passed the timezone-aware revision snooze change, and run #34 passed after assessment close-state validation.
 - The `TopicSupport` fallback now points to the official GATE syllabus index rather than a stale PDF path.
-- Supabase migration history includes additive protections for study-session integrity and assessment-attempt state transitions.
+- Supabase migration history includes additive protections for study-session integrity and assessment-attempt state transitions, including explicit rejection of null or unsupported close states.
+- Revision snooze now schedules for 9:00 AM the next calendar day in the student's saved timezone rather than adding a fixed 24-hour duration.
 - Database smoke tests for assessment evaluation, revision scheduling and study-session recording ran inside a transaction and were rolled back.
 - RLS is enabled on the new public tables. Private answer-key schema access is denied to both anon and authenticated roles; evaluation and close-attempt RPCs are executable only by authenticated users.
 - Permission checks confirmed authenticated clients can select study sessions but cannot insert/update/delete them directly; assessment attempts can be selected/inserted but not directly updated or deleted. Their state transition is handled by the owner-checked RPC.
@@ -74,7 +75,7 @@
 
 ## Remaining execution order
 
-1. Perform browser-level and cross-account checks on a fresh V2 preview; the previous preview may be stale while the Vercel deployment cap resets.
+1. Perform browser-level and cross-account checks on the current READY V2 preview; HTTP 200 confirms the deployment shell is served, but interactive flows still need real browser validation.
 2. Inspect mobile usability and integrate owner-supplied design references without changing the product scope.
 3. Complete the pilot walkthrough and fix blockers before the 2026-12-31 friend review.
 4. Keep production release separate until the pilot is acceptable.
