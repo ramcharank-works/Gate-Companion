@@ -15,7 +15,7 @@
 | 4. Daily intelligence | Implemented; validation in progress | Today recommendation, time-aware weekly plan, pinned work, weak-topic and confidence review, source-backed prerequisite guidance |
 | 5. Academic preparation | Implemented; content publication intentionally gated | Assessment attempt/evaluation infrastructure, private answer keys, topic resources, prerequisite links and course-mapping UI; no unreviewed questions or unsupported college mappings published |
 | 6. Frontend experience | Core workflows implemented; refinement in progress | Today-first workflow, topic support, practice centre, responsive states and code-split secondary panels. Revision snooze now uses the student's saved timezone; owner will supply visual references |
-| 7. Testing and validation | Automated build verified; end-to-end validation in progress | GitHub Actions runs #34 and #35 passed domain tests, TypeScript and Vite production build. Latest V2 preview is READY and returns HTTP 200; database permission checks and rollback-only RPC smoke tests passed. Browser interaction and cross-account tests remain outstanding |
+| 7. Testing and validation | Automated build verified; end-to-end validation in progress | GitHub Actions run #35 passed domain tests, TypeScript and Vite production build for commit `54c38f1`. The V2 preview at the URL below was READY for that commit. Database policy and RPC checks passed; a later privilege-hardening migration was applied and verified after run #35, so CI must be rerun against the latest branch head. Browser interaction and cross-account tests remain outstanding |
 | 8. Release | Pending | Fresh preview build, pilot validation and release checklist; production remains untouched |
 
 ## Current working branches and environments
@@ -54,12 +54,15 @@
 - Revision snooze now schedules for 9:00 AM the next calendar day in the student's saved timezone rather than adding a fixed 24-hour duration.
 - Database smoke tests for assessment evaluation, revision scheduling and study-session recording ran inside a transaction and were rolled back.
 - RLS is enabled on the new public tables. Private answer-key schema access is denied to both anon and authenticated roles; evaluation and close-attempt RPCs are executable only by authenticated users.
-- Permission checks confirmed authenticated clients can select study sessions but cannot insert/update/delete them directly; assessment attempts can be selected/inserted but not directly updated or deleted. Their state transition is handled by the owner-checked RPC.
+- Permission checks confirmed authenticated clients can select study sessions but cannot insert/update/delete them directly; assessment attempts can be selected/inserted but not directly updated or deleted. Their state transition is handled by the owner-checked RPC. A further audit found default TRUNCATE/REFERENCES/TRIGGER grants on public tables; a new additive migration revoked these privileges from `anon` and `authenticated` on all existing public tables. Verification returned zero such grants for both browser roles.
 - A rollback-only authenticated-role smoke test successfully submitted a test assessment attempt; no test row was retained.
 - Supabase advisor still reports leaked-password protection disabled and intentional SECURITY DEFINER RPCs. Review these before a public release.
 - No assessment questions are currently published. This is deliberate until a human verifies question correctness, provenance and rights.
 - No college-course mappings are currently published because no official current curriculum source has been reviewed.
 - Browser-based end-to-end testing and cross-account isolation testing remain outstanding.
+
+- Latest security migration: `20261223090000_revoke_unneeded_public_table_privileges.sql` (applied successfully; existing public-table grants verified).
+- Browser-level interaction and cross-account tests are still not performed; policy inspection is not equivalent to two-account isolation testing.
 
 ## Decisions log
 
@@ -75,7 +78,8 @@
 
 ## Remaining execution order
 
-1. Perform browser-level and cross-account checks on the current READY V2 preview; HTTP 200 confirms the deployment shell is served, but interactive flows still need real browser validation.
-2. Inspect mobile usability and integrate owner-supplied design references without changing the product scope.
-3. Complete the pilot walkthrough and fix blockers before the 2026-12-31 friend review.
-4. Keep production release separate until the pilot is acceptable.
+1. Rerun CI against the latest development branch head after the privilege-hardening migration and README update.
+2. Confirm the latest preview deployment for that branch head; then perform browser-level and cross-account checks. HTTP 200 or policy inspection alone does not establish interactive or cross-account correctness.
+3. Inspect mobile usability and integrate owner-supplied design references without changing product scope.
+4. Complete the pilot walkthrough and fix blockers before the 2026-12-31 friend review.
+5. Keep production release separate until the pilot is acceptable.
