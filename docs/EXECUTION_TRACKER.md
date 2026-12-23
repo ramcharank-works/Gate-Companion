@@ -15,7 +15,7 @@
 | 4. Daily intelligence | Implemented; validation in progress | Today recommendation, time-aware weekly plan, pinned work, weak-topic and confidence review, source-backed prerequisite guidance |
 | 5. Academic preparation | Implemented; content publication intentionally gated | Assessment attempt/evaluation infrastructure, private answer keys, topic resources, prerequisite links and course-mapping UI; no unreviewed questions or unsupported college mappings published |
 | 6. Frontend experience | Core workflows implemented; refinement in progress | Today-first workflow, topic support, practice centre, responsive states and code-split secondary panels. Revision snooze now uses the student's saved timezone; owner will supply visual references |
-| 7. Testing and validation | Automated build verified; end-to-end validation in progress | GitHub Actions run #34 passed domain tests, TypeScript and Vite production build. Latest V2 preview is READY and returns HTTP 200; database permission checks and rollback-only RPC smoke tests passed. Browser interaction and cross-account tests remain outstanding |
+| 7. Testing and validation | Automated build verified; end-to-end validation in progress | GitHub Actions runs #34 and #35 passed domain tests, TypeScript and Vite production build. Latest V2 preview is READY and returns HTTP 200; database permission checks and rollback-only RPC smoke tests passed. Browser interaction and cross-account tests remain outstanding |
 | 8. Release | Pending | Fresh preview build, pilot validation and release checklist; production remains untouched |
 
 ## Current working branches and environments
@@ -26,7 +26,7 @@
 - V1 baseline branch remains unchanged.
 - V2 schema work is additive; no destructive migrations or existing student-data rewrites were performed.
 - No production merge or production deployment has been made.
-- Latest V2 preview deployment is READY at `https://gate-companion-nybzxx8qr-ramcharank-works.vercel.app`, built from commit `22d72ba079f14ad3c3e543721291593937e966d6`. The previous deployment cap has cleared; this URL is the current development preview, not a production release.
+- Latest V2 preview deployment is READY at `https://gate-companion-fiehshpnt-ramcharank-works.vercel.app`, built from commit `54c38f1325df31c259ca9ac390eb19a155616a56`. The previous deployment cap has cleared; this URL is the current development preview, not a production release.
 
 ## Implemented V2 capabilities
 
