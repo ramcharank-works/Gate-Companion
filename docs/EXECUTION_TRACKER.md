@@ -61,6 +61,7 @@
 - No college-course mappings are currently published because no official current curriculum source has been reviewed.
 - Browser-based end-to-end testing and cross-account isolation testing remain outstanding.
 
+- Fixed Today-guide continuation for already in-progress tasks: it now reopens the linked study space instead of attempting an invalid `start` transition.
 - Latest security migrations: `20261223090000_revoke_unneeded_public_table_privileges.sql` and `20261223100000_v2_lock_question_answers_and_validate_rpc_inputs.sql` (both applied successfully; browser-role privilege checks return zero TRUNCATE/REFERENCES/TRIGGER grants). Published content inventory verified: 45 resources across 45 topics, 8 source-labelled prerequisite relationships, 0 unreviewed questions published and 0 unsupported college mappings published.
 - Browser-level interaction and cross-account tests are still not performed; policy inspection is not equivalent to two-account isolation testing.
 
@@ -78,7 +79,7 @@
 
 ## Remaining execution order
 
-1. Rerun CI against the latest development branch head after the privilege-hardening migration and README update.
+1. Confirm CI and preview for the latest README-only commit; the latest application-code commit has a passing CI run and READY preview.
 2. Confirm the latest preview deployment for that branch head; then perform browser-level and cross-account checks. HTTP 200 or policy inspection alone does not establish interactive or cross-account correctness.
 3. Inspect mobile usability and integrate owner-supplied design references without changing product scope.
 4. Complete the pilot walkthrough and fix blockers before the 2026-12-31 friend review.
