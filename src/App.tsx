@@ -305,7 +305,9 @@ export default function App() {
   async function snoozeRevision(item:RevisionItem) {
     if(!supabase)return;
     setSavingRevision(item.topic_id);setError("");
-    const dueAt=new Date(Date.now()+24*60*60*1000).toISOString();
+    const timezone=profile?.timezone??"Asia/Kolkata";
+    const tomorrow=dateOffset(dateInTimezone(new Date().toISOString(),timezone),1);
+    const dueAt=zonedDateTimeToIso(tomorrow,"09:00",timezone);
     const {data,error:err}=await supabase.from("revision_items")
       .update({due_at:dueAt,status:"scheduled"}).eq("id",item.id)
       .select("id,topic_id,due_at,interval_days,last_reviewed_at,review_count,status").single();
