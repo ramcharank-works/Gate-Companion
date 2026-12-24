@@ -2,6 +2,10 @@
 
 A mobile-first, focused preparation companion for GATE CSE aspirants.
 
+## Product map
+
+See [`docs/PRODUCT_MAP.md`](docs/PRODUCT_MAP.md) for the integrated student journey, feature ownership, cross-feature connections, current content limitations, and first-student acceptance journey. The visual design remains intentionally unchanged pending owner feedback.
+
 ## V2 product direction
 
 **Know where you are. Know what to do next. Make meaningful progress.**
