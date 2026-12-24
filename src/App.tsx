@@ -333,6 +333,11 @@ export default function App() {
     setFocusSeconds(25 * 60);
   }
 
+  function openPractice(topic: Topic) {
+    setPracticeTopic(topic);
+    document.getElementById("practice")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   async function refreshQuestionAttempts() {
     if(!supabase||!session?.user)return;
     const {data,error:readError}=await supabase.from("question_attempts")
@@ -733,12 +738,14 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
       ) : session ? (
         <section className="dashboard-panel" id="overview">
           <nav className="workspace-nav" aria-label="Preparation workspace">
-            <a href="#overview" className="workspace-nav-home">Overview</a>
-            <a href="#roadmap">7-day roadmap</a>
-            <a href="#progress">Progress</a>
-            <a href="#syllabus">Syllabus</a>
-            <a href="#planner">Study planner</a>
-            <a href="#revision">Revision</a><a href="#practice">Practice</a><a href="#insights">Insights</a><a href="#settings">Settings</a>
+            <a href="#today" className="workspace-nav-home">Today</a>
+            <a href="#roadmap">7-day plan</a>
+            <a href="#syllabus">Learn</a>
+            <a href="#planner">Planner</a>
+            <a href="#practice">Practice</a>
+            <a href="#revision">Revise</a>
+            <a href="#insights">Progress</a>
+            <a href="#settings">Settings</a>
           </nav>
           <span className="eyebrow"><span className="status-dot" /> STUDENT SPACE · TARGET GATE {profile?.exam_year ?? 2027}{syllabusVersionLabel ? ` · SYLLABUS ${syllabusVersionLabel}` : ""}</span>
           <h1>{profile?.display_name ? `Welcome, ${profile.display_name.split(" ")[0]}.` : "Your preparation"}<br /><span>starts here.</span></h1>
@@ -793,7 +800,7 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
                     {isExpanded && <div className="topic-list">
                       {subject.topics.map((topic) => (
                         <div className="topic-row" key={topic.id}>
-                          <div className="topic-copy"><strong>{topic.name}</strong>{topic.description && <p>{topic.description}</p>}<div className="topic-inline-actions"><button className="topic-study-link" type="button" onClick={() => openTopicStudy(topic)}>Open study space ↗</button><button className="topic-study-link" type="button" disabled={savingRevision===topic.id} onClick={() => scheduleRevision(topic)}>{revisionItems.some(item=>item.topic_id===topic.id)?"Saved for revision":"Add to revision +"}</button><button className="topic-study-link" type="button" onClick={() => setPracticeTopic(topic)}>Practise ↗</button></div></div>
+                          <div className="topic-copy"><strong>{topic.name}</strong>{topic.description && <p>{topic.description}</p>}<div className="topic-inline-actions"><button className="topic-study-link" type="button" onClick={() => openTopicStudy(topic)}>Open study space ↗</button><button className="topic-study-link" type="button" disabled={savingRevision===topic.id} onClick={() => scheduleRevision(topic)}>{revisionItems.some(item=>item.topic_id===topic.id)?"Saved for revision":"Add to revision +"}</button><button className="topic-study-link" type="button" onClick={() => openPractice(topic)}>Practise ↗</button></div></div>
                           <select aria-label={`Progress for ${topic.name}`} value={topic.status} disabled={savingTopic === topic.id} onChange={(event) => updateTopicStatus(topic, event.target.value as TopicStatus)}>
                             <option value="not_started">Not started</option>
                             <option value="learning">Learning</option>
