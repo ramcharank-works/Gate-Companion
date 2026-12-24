@@ -251,3 +251,29 @@ The following require owner input if/when they become necessary:
 - Any release to production.
 
 Until those questions affect a required workflow, do not add them pre-emptively.
+
+
+## 12. Work completed after the audit
+
+**2026-12-24 — Phase A foundation correction**
+- Added `curriculum_versions`, separate from official GATE `syllabus_versions`.
+- Added the required `course_units.curriculum_version_id` relationship.
+- Removed the incorrectly coupled `course_units.syllabus_version_id` column after a migration guard confirmed there were no course-unit rows to migrate.
+- Updated course-unit and mapping read policies so published university mappings require a published curriculum version, and any linked GATE topic requires a published GATE syllabus version.
+- Updated `TopicSupport` to read `academic_topic_mappings` and resolve the linked course topic, course unit and curriculum version. The legacy `course_topic_mappings` table remains untouched and empty during the cutover.
+- No RGUKT rows were imported. Existing GATE topic IDs and all 4 topic-progress rows remain unchanged.
+
+**Verification**
+- Supabase migration `20261224103231` is present in migration history.
+- Database check: 0 course units, 0 curriculum versions, 0 course topics, 0 academic mappings; 4 topic-progress rows preserved.
+- Confirmed `course_units.curriculum_version_id` exists and the incorrect `syllabus_version_id` column no longer exists.
+- RLS is enabled on the new curriculum and mapping tables; published-only SELECT policies are present.
+- GitHub Actions run #49 passed domain tests, TypeScript and Vite production build for commit `a1a5cc0652a8c6e4add238ef8d367bb4db00b86e`.
+- Vercel preview for that exact commit reached READY and its app shell returned HTTP 200.
+- The compiled preview bundle contains the connected Supabase project reference. The earlier setup-placeholder screenshot should be checked against its exact deployment URL/branch; the current working-branch preview has its branch-specific Supabase variables configured.
+
+**Still pending**
+- Import the RGUKT curriculum from the uploaded official PDF, with all rows held in draft until verified.
+- Build and review the many-to-many topic mapping content.
+- Run authenticated browser workflows and two-account isolation tests; a successful build and HTTP 200 are not substitutes for those tests.
+- Do not merge PR #2 or deploy production yet.
