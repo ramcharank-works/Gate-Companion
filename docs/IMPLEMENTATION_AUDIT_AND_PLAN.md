@@ -1,0 +1,253 @@
+# Gate Companion V2 — Implementation Audit & Execution Plan
+
+**Audit date:** 2026-12-24  
+**Repository:** `ramcharank-works/Gate-Companion`  
+**Working branch:** `v2/product-integration`  
+**Baseline branch:** `v2/development`  
+**Production:** untouched  
+**Purpose:** Record the actual implementation state before extending the academic engine or changing student-facing workflows.
+
+## 1. Executive assessment
+
+V2 already contains a substantial working foundation: authentication and onboarding, a versioned GATE syllabus, topic progress, daily recommendations, weekly planning, task lifecycle, study-session recording, practice infrastructure, spaced revision, topic support, and performance insights.
+
+The next job is not to replace V2. It is to reconcile the academic data model, connect the existing features to one academic source of truth, and close the release-validation gaps.
+
+**Release status: not yet student-release ready.** The application builds and deploys, but browser-level end-to-end testing and two-account isolation testing have not been completed. The question bank and RGUKT mapping content are intentionally empty pending human review.
+
+## 2. Repository and branch state
+
+| Item | Verified state |
+|---|---|
+| Default branch | `main` |
+| V1 baseline | `feature/student-onboarding` |
+| V2 implementation baseline | `v2/development` at `ef6c28371495768ec19442c20807fc4b77a473b3` |
+| Current working branch | `v2/product-integration` at `22b7ad35fa9a853781f86162400a1bf771303157` |
+| Difference from V2 baseline | 6 commits ahead, 0 behind |
+| PR #2 | Open, draft, mergeable; not merged |
+| Latest GitHub Actions run | Run #45 succeeded: domain tests, TypeScript, Vite production build |
+| Latest Vercel preview | READY for the current working-branch head |
+| Production deployment | Not changed by this work |
+
+PR: https://github.com/ramcharank-works/Gate-Companion/pull/2
+
+The working branch is isolated. Do not merge PR #2 or deploy production as part of the academic-engine work without a separate release decision.
+
+## 3. Actual feature inventory
+
+The source tree was reviewed, including `src/App.tsx`, the Today, Practice and Topic Support components, domain modules, migrations, tests, and the product/technical documents.
+
+| Feature | Existing implementation | Current limitation / verification needed |
+|---|---|---|
+| Authentication | Supabase sign-up, sign-in, reset request, session restore, sign-out | Browser flows, verification email, recovery and cross-account tests remain |
+| Onboarding/settings | Name, GATE paper, target exam year, daily minutes, timezone | Confirm first-run and returning-user paths in browser |
+| GATE syllabus | Versioned paper → subject → topic; 11 subjects including GA, 45 topics | Keep topic IDs stable; do not label a future syllabus as official before release |
+| Topic progress | Student-reported coverage and confidence | Must remain separate from practice evidence and mastery |
+| Today | Deterministic recommendation, explanation, accept/shorten/swap/defer/skip controls | Validate all actions against real saved tasks and due revisions |
+| Seven-day plan | Time-budget-aware generation, existing commitments, due reviews, topic continuity | Test regeneration, pinned tasks, edited tasks, missed days and date boundaries |
+| Planner | Manual task create/edit/delete, pin, reschedule, lifecycle actions | Test save failures, repeated actions and actual-time reconciliation |
+| Study sessions | Owner-checked RPC; actual minutes separate from estimates | Timer/session recovery and full task-to-session reconciliation need browser tests |
+| Practice Centre | Published-question loading, guarded answer evaluation, attempt records, unscored reflection | Zero published questions currently; this is an intentional content gate |
+| Revision Centre | Quality-based interval updates, snooze, removal, append-only review history | Test concurrent/double submission, timezone boundaries and history preservation |
+| Topic Support | Reviewed resources, prerequisites, college mapping panel | It still reads the legacy unit-level mapping table; new topic-level mapping table is not yet consumed |
+| Insights | Coverage, tasks, recent study minutes, revision events and recent checkpoint accuracy | Metrics are intentionally separate; validate labels, limits and empty states |
+| Navigation | One authenticated workspace with section anchors | Not a multi-route app; preserve current architecture unless a demonstrated need appears |
+
+### Existing domain tests
+
+The repository has automated tests for:
+- Today recommendation ordering and time fit.
+- Seven-day plan ordering, capacity, prerequisites and idempotency metadata.
+- Task lifecycle transitions and time accounting.
+- Revision interval calculation.
+
+The latest V2 CI run passed all configured steps. These are domain/build checks, not proof that browser interactions or RLS isolation work end to end.
+
+## 4. Supabase inventory — live project
+
+Project: `cuvavpqjozblblfzqldt`
+
+| Data area | Current records |
+|---|---:|
+| GATE subjects | 11 |
+| GATE topics | 45 |
+| Published learning resources | 45 |
+| Published prerequisite relationships | 8 |
+| Student topic-progress rows | 4 |
+| Study plans | 1 |
+| Study tasks | 20 |
+| Study sessions | 0 |
+| Revision items | 0 |
+| Revision events | 0 |
+| Assessment questions | 0 |
+| Published assessment questions | 0 |
+| Assessment attempts | 0 |
+| Question attempts | 0 |
+| RGUKT course units | 0 |
+| RGUKT course topics | 0 |
+| Legacy course-topic mappings | 0 |
+| New academic-topic mappings | 0 |
+
+These counts are an audit snapshot, not expected permanent values. Student-owned records must not be reset or overwritten during implementation.
+
+RLS is enabled on the checked academic tables. New academic content tables have published-only read policies and no student write policy. Content seeding and publication remain an administrative/review operation, not a student action.
+
+## 5. Academic model issues to resolve before importing RGUKT content
+
+### 5.1 Two mapping tables currently describe overlapping concepts
+
+The database contains:
+- `course_topic_mappings`: legacy unit-to-GATE-topic mapping used by the current `TopicSupport` component.
+- `academic_topic_mappings`: new course-topic-to-GATE-topic mapping introduced by Academic Foundation V1.
+
+The new table supports direct, partial, GATE-only supplement, and university-only relationships. However, the current UI does not read it. If we populate both, the product will have competing mapping sources.
+
+**Execution decision:** use `academic_topic_mappings` as the canonical detailed mapping source. Keep the legacy table untouched during the transition. Update Topic Support to read the canonical topic-level mapping. Only after the new UI is verified and the legacy table is confirmed empty should a later cleanup migration retire the old table. Do not duplicate mapping content across both tables.
+
+### 5.2 RGUKT curriculum version is incorrectly coupled to GATE syllabus version
+
+The first Academic Foundation migration added `course_units.syllabus_version_id`, which points to `syllabus_versions`. That table represents a GATE paper/version, not an institution's academic-year curriculum.
+
+RGUKT 2026–27 and GATE 2027 are separate academic sources and must remain separately versioned.
+
+**Required correction before import:**
+- Add a dedicated `curriculum_versions` entity for institution, programme, academic year, source and review status.
+- Link RGUKT `course_units` to that curriculum version.
+- Keep `syllabus_versions` exclusively for official exam-paper syllabi.
+- Retire the incorrectly added `syllabus_version_id` column through a corrective migration after verifying it contains no data.
+
+This is an additive correction. No existing student progress or GATE topic IDs need to change.
+
+### 5.3 Keep one shared GATE topic identity
+
+The existing 45 `topics` rows remain the canonical GATE topic identities. University course topics are separate curriculum concepts that map to those GATE topic IDs. Never clone GATE topics to make a university view.
+
+A mapping may be many-to-many:
+- One RGUKT topic can support multiple GATE topics.
+- One GATE topic can be covered by multiple RGUKT topics.
+- A GATE-only supplement has no RGUKT course-topic link.
+- A university-only topic has no GATE topic link.
+
+Mapping labels should explain the actual relationship, not imply that a completed college unit proves GATE mastery.
+
+## 6. Data model target
+
+The following is the target logical model. Existing tables should be reused where they already represent the concept.
+
+### Academic catalogue
+- `syllabus_versions`: official GATE paper versions only.
+- `subjects`, `topics`: canonical GATE subject/topic structure.
+- `curriculum_versions`: institution/programme/academic-year versions such as RGUKT B.Tech CSE 2026–27.
+- `course_units`: semester, course code/name, unit and source, linked to one curriculum version.
+- `course_topics`: granular university concepts within a course unit.
+- `academic_topic_mappings`: one canonical, reviewed mapping layer between university topics and GATE topics.
+
+### Student-owned evidence
+Keep the current source-of-truth model:
+- `topic_progress`: student-reported coverage and confidence.
+- `study_plans`, `study_tasks`: intended work and schedule.
+- `study_sessions`: actual study activity and time.
+- `assessment_attempts`, `question_attempts`: checked practice evidence.
+- `revision_items`: current next-due state.
+- `revision_events`: append-only revision history.
+
+Academic catalogue content is shared. Student progress remains private and owned by the authenticated student.
+
+## 7. Student-facing simplicity rules
+
+- Do not add a new top-level navigation item for RGUKT.
+- Keep the current destinations: Today, Plan, Learn, Practice, Revise, Progress, Settings.
+- Keep the default syllabus path simple: GATE subject → GATE topic.
+- Show RGUKT course/unit context inside the relevant topic support area only when a verified mapping exists.
+- Explain direct/partial/supplement/university-only status in plain language; do not expose database terminology.
+- Do not show empty mapping panels as if they were broken. Explain that the curriculum connection is not published yet.
+- Keep GATE and university progress separate. Do not create one combined preparation percentage.
+- No new student preference such as university-first/GATE-first/balanced is to be added until the owner confirms how it should affect the existing planner.
+
+## 8. Release and security findings
+
+### Confirmed
+- The latest working-branch preview is READY and returns the app shell successfully.
+- Vercel has branch-specific `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` entries for both `v2/product-integration` and `v2/development`.
+- The screenshot showing the Supabase setup placeholder is therefore not evidence that the current working-branch environment is missing those variables. It may be an older deployment or a different branch/alias. Verify the exact deployment URL before changing environment configuration.
+- No service-role key is required in the browser; do not add one.
+- Four SECURITY DEFINER RPCs are reported by Supabase security advisors. Their use is intentional for protected writes/answer-key evaluation, but each must retain explicit `auth.uid()` ownership checks and narrow execution grants.
+- Supabase Auth leaked-password protection is currently disabled and should be reviewed before a public release.
+- The private answer-key schema intentionally has RLS enabled with no client policies.
+
+### Still required
+- Two-account RLS isolation tests for every student-owned table and RPC.
+- Browser-level signup, login, logout, recovery, onboarding and returning-student checks.
+- Browser-level task, session, revision and practice checks.
+- Test mobile layout, keyboard access, loading/error/empty states and refresh persistence.
+- Review SECURITY DEFINER RPC ownership and grant surface; do not blindly convert them or remove protections.
+- Confirm the correct Vercel URL/branch when investigating any setup placeholder.
+
+## 9. Implementation sequence
+
+### Phase A — Reconcile the academic foundation
+1. Add `curriculum_versions` separate from GATE `syllabus_versions`.
+2. Link course units to the RGUKT curriculum version; retire the incorrect GATE-version FK.
+3. Keep `course_topics` as granular university topics.
+4. Keep `academic_topic_mappings` as the canonical detailed mapping layer.
+5. Update Topic Support to read the canonical mapping model; keep legacy mapping data untouched until cutover is verified.
+6. Add database checks and published-only read policies for the new curriculum version relationship.
+7. Verify migration history, RLS, constraints and existing student row counts.
+
+### Phase B — Import and review RGUKT curriculum
+1. Import only the verified RGUKT B.Tech CSE 2026–27 course/semester/unit/topic content from the uploaded official curriculum PDF.
+2. Preserve exact course codes, names, semester/unit labels and source references.
+3. Keep imported records in draft/review state.
+4. Compare every course and unit against the PDF before publication.
+5. Do not fill missing course codes or unit details by guessing.
+
+### Phase C — Build the topic-level mapping
+1. Map each verified RGUKT topic to existing GATE topic IDs.
+2. Record direct, partial, supplement-required and university-only relationships with concise explanations.
+3. Check the complete mapping for duplicate concepts and false title-only matches.
+4. Keep GATE-only supplements separate from university course topics.
+5. Publish only after source and mapping review.
+
+### Phase D — Connect the existing student journey
+1. Update Topic Support to show verified course/unit connections.
+2. Ensure Learn, Practice, Revise, Planner and Progress continue using the same canonical GATE topic IDs.
+3. Do not mark GATE topics complete when a university course unit is completed.
+4. Keep student-reported coverage, confidence, study sessions and practice evidence separate.
+5. Keep Today recommendations explainable and ensure any academic context is optional rather than cluttering the primary action.
+
+### Phase E — Functional reliability and release validation
+1. Add tests for curriculum version selection and mapping relationships.
+2. Add tests for data reconciliation across Today, tasks, sessions, practice, revision and insights.
+3. Perform browser-level mobile and desktop walkthroughs.
+4. Perform cross-account RLS and RPC isolation tests.
+5. Verify empty content states; no fake practice questions or unsupported mapping.
+6. Run GitHub CI and confirm the exact Vercel preview commit.
+7. Keep production release separate.
+
+### Phase F — Incremental code maintainability
+The current `src/App.tsx` is a large 881-line component containing authentication, queries, state, workflows and page composition. Extract data access and feature workflows incrementally only where it reduces real coupling. Do not rewrite the app or introduce a new state library/router as a cleanup exercise.
+
+## 10. Acceptance criteria
+
+The academic engine is ready for student use when:
+- RGUKT 2026–27 is a distinct, source-backed curriculum version.
+- GATE syllabus versions remain independent and official.
+- All imported courses, units and topics are checked against the PDF.
+- Each published mapping points to existing GATE topic IDs and has a human-reviewed relationship type and explanation.
+- Topic Support shows the correct course connection without a second mapping source.
+- GATE topics are not duplicated.
+- Student progress is unchanged by catalogue import or mapping publication.
+- Existing Today, Plan, Learn, Practice, Revise and Progress flows still work.
+- Empty practice content is honestly explained.
+- Browser and cross-account tests pass.
+- No production deployment occurs as part of this implementation phase.
+
+## 11. Explicitly not decided
+
+The following require owner input if/when they become necessary:
+- How a future university-first / GATE-first / balanced preference should alter planning.
+- Whether the student should select a current RGUKT semester during onboarding or later in Settings.
+- Any visual redesign, navigation change or new top-level feature.
+- Any release to production.
+
+Until those questions affect a required workflow, do not add them pre-emptively.
