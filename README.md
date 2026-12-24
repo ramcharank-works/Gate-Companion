@@ -4,7 +4,7 @@ A mobile-first, focused preparation companion for GATE CSE aspirants.
 
 ## Product map
 
-See [`docs/PRODUCT_MAP.md`](docs/PRODUCT_MAP.md) for the integrated student journey, feature ownership, cross-feature connections, current content limitations, and first-student acceptance journey. The visual design remains intentionally unchanged pending owner feedback.
+See [`docs/PRODUCT_MAP.md`](docs/PRODUCT_MAP.md) for the integrated student journey and [`docs/IMPLEMENTATION_AUDIT_AND_PLAN.md`](docs/IMPLEMENTATION_AUDIT_AND_PLAN.md) for the verified repository/database audit, academic-model corrections, implementation sequence, and release acceptance criteria. The visual design remains intentionally unchanged pending owner feedback.
 
 ## V2 product direction
 
