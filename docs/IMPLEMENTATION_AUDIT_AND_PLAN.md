@@ -227,6 +227,17 @@ Academic catalogue content is shared. Student progress remains private and owned
 ### Phase F — Incremental code maintainability
 The current `src/App.tsx` is a large 881-line component containing authentication, queries, state, workflows and page composition. Extract data access and feature workflows incrementally only where it reduces real coupling. Do not rewrite the app or introduce a new state library/router as a cleanup exercise.
 
+
+
+### RGUKT source-document discrepancies found during import preparation
+
+The uploaded 2026–27 PDF contains conflicting course codes between the semester-wise structure and the detailed course descriptions:
+- Skill Development Course I: semester table lists `26MA3203`; detailed course section lists `26MA2111`.
+- Skill Development Course II: semester table lists `26MA2203`; detailed course section lists `26CS2203`, which the semester table already assigns to Web Technologies.
+- Computer Networks: semester table lists `26CS3101`; detailed course section lists `26BM3101`.
+
+These are quarantined as source discrepancies. Do not silently select one code, duplicate the course, or publish a guessed correction. The import should retain the page/section evidence and mark these course records for verification until RGUKT's authoritative correction is available.
+
 ## 10. Acceptance criteria
 
 The academic engine is ready for student use when:
