@@ -553,10 +553,6 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
     }
     setGeneratingPlan(true);
     setError("");
-    if (activePlan) {
-      const { error: closeError } = await supabase.from("study_plans").update({ status: "completed" }).eq("id", activePlan.id).eq("user_id", session.user.id);
-      if (closeError) { setError(closeError.message); setGeneratingPlan(false); return; }
-    }
     const startDate = dateInTimezone(new Date().toISOString(),profile.timezone??"Asia/Kolkata");
     const endDate = dateOffset(startDate,6);
     const { data: planData, error: planError } = await supabase.from("study_plans").insert({
@@ -608,7 +604,7 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
       scheduled_date: task.scheduledDate,
       estimated_minutes: task.estimatedMinutes,
       origin: "weekly_plan",
-      generation_key: task.generationKey,
+      generation_key: `${planData.id}:${task.generationKey}`,
       recommendation_reason: task.recommendationReason,
     }));
     if (generatedTasks.length === 0) {
@@ -625,6 +621,18 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
       setError(taskError.message);
       setGeneratingPlan(false);
       return;
+    }
+    if (activePlan) {
+      const { error: closeError } = await supabase.from("study_plans")
+        .update({ status: "completed" })
+        .eq("id", activePlan.id)
+        .eq("user_id", session.user.id);
+      if (closeError) {
+        await supabase.from("study_plans").delete().eq("id", planData.id).eq("user_id", session.user.id);
+        setError(closeError.message);
+        setGeneratingPlan(false);
+        return;
+      }
     }
     setActivePlan(planData as StudyPlan);
     setTasks((current) => [...current, ...((insertedTasks ?? []) as StudyTask[])]);
