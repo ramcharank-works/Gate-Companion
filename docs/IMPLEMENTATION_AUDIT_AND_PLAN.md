@@ -22,11 +22,11 @@ The next job is not to replace V2. It is to reconcile the academic data model, c
 | Default branch | `main` |
 | V1 baseline | `feature/student-onboarding` |
 | V2 implementation baseline | `v2/development` at `ef6c28371495768ec19442c20807fc4b77a473b3` |
-| Current working branch | `v2/product-integration` at `22b7ad35fa9a853781f86162400a1bf771303157` |
-| Difference from V2 baseline | 6 commits ahead, 0 behind |
+| Current working branch | `v2/product-integration`; latest verified commit is recorded in Section 15 below |
+| Difference from V2 baseline | See the current pull request comparison; do not rely on this historical audit count |
 | PR #2 | Open, draft, mergeable; not merged |
-| Latest GitHub Actions run | Run #45 succeeded: domain tests, TypeScript, Vite production build |
-| Latest Vercel preview | READY for the current working-branch head |
+| Latest GitHub Actions run at audit time | Run #45 succeeded; see Section 15 for the latest verification |
+| Latest Vercel preview at audit time | See Section 15 for the exact current preview |
 | Production deployment | Not changed by this work |
 
 PR: https://github.com/ramcharank-works/Gate-Companion/pull/2
@@ -49,7 +49,7 @@ The source tree was reviewed, including `src/App.tsx`, the Today, Practice and T
 | Study sessions | Owner-checked RPC; actual minutes separate from estimates | Timer/session recovery and full task-to-session reconciliation need browser tests |
 | Practice Centre | Published-question loading, guarded answer evaluation, attempt records, unscored reflection | Zero published questions currently; this is an intentional content gate |
 | Revision Centre | Quality-based interval updates, snooze, removal, append-only review history | Test concurrent/double submission, timezone boundaries and history preservation |
-| Topic Support | Reviewed resources, prerequisites, college mapping panel | It still reads the legacy unit-level mapping table; new topic-level mapping table is not yet consumed |
+| Topic Support | Reviewed resources, prerequisites, college mapping panel | Updated to read the canonical `academic_topic_mappings` table; RGUKT catalogue remains empty pending owner details |
 | Insights | Coverage, tasks, recent study minutes, revision events and recent checkpoint accuracy | Metrics are intentionally separate; validate labels, limits and empty states |
 | Navigation | One authenticated workspace with section anchors | Not a multi-route app; preserve current architecture unless a demonstrated need appears |
 
@@ -320,3 +320,48 @@ A read-only review of the live Supabase project was performed after the security
 - No schema or permission changes were made during this review.
 
 **Review outcome:** no immediate ownership-check failure was identified in the inspected function bodies. The security review is partial, not a release sign-off.
+
+
+## 15. Delivery follow-up and verification (2026-12-25)
+
+This section supersedes earlier branch-head and latest-run snapshots in this document.
+
+### Current source and preview
+
+- Working branch: `v2/product-integration`.
+- Latest verified source commit: `76466346ebc1de25828cdf48ced01668b6e345a3`.
+- Pull request #2 remains open/draft and unmerged: https://github.com/ramcharank-works/Gate-Companion/pull/2
+- GitHub Actions run #55 completed successfully for this exact commit. The job passed dependency installation, domain tests, TypeScript checks and the Vite production build: https://github.com/ramcharank-works/Gate-Companion/actions/runs/51810247519
+- Vercel deployment for this exact commit is READY: https://gate-companion-oxojjxjh6-ramcharank-works.vercel.app/
+- The preview app shell returned HTTP 200. This confirms the deployment shell is reachable, not that authenticated browser workflows have passed.
+- Production remains untouched.
+
+### Practice evaluation correction
+
+A review of `evaluate_assessment_question` found that multi-select answers were compared as raw JSON arrays. The Practice Centre sorts the student's selected values, but a reviewed answer key could have a different order. That could mark a correct selection wrong.
+
+- Added migration `20261225213000_normalize_multi_select_answer_order.sql` and applied it to the live Supabase project.
+- For `multi_select`, both response and answer-key arrays are now canonicalized before comparison. Option order does not affect correctness; duplicate selections are not silently collapsed.
+- Other question types retain exact JSONB comparison.
+- The RPC still checks the authenticated caller, locks and verifies their in-progress attempt, reads the answer key from `gc_private`, and only evaluates published questions.
+- Verified the updated function retains `SECURITY DEFINER`, an empty search path, EXECUTE for `authenticated`, and no EXECUTE for `anon`.
+- A SQL check confirmed reordered equivalent arrays compare equal and arrays with a duplicate value do not compare equal.
+- There are still zero published questions, so this correction is in place for reviewed content when it is added; it does not create or publish any questions.
+
+### Current security-advisor position
+
+- The advisor still reports the four authenticated-callable SECURITY DEFINER RPCs. Their grants are intentional for the protected student workflows and were not widened by this change.
+- The private `gc_private.assessment_question_keys` table has RLS enabled with no client policies; this is intentional because browser clients must not read answer keys.
+- Leaked-password protection remains disabled and must be reviewed/enabled in Supabase Auth settings before public release, subject to plan availability.
+- The advisor output is not a substitute for the outstanding negative tests.
+
+### Remaining release gates
+
+1. Run authenticated browser tests for signup, login, password recovery, onboarding, settings, and sign-out/return.
+2. Walk through Today → plan → topic study → session logging → practice → revision → insights on mobile and desktop.
+3. Test unauthenticated RPC calls, cross-account task/revision/attempt IDs, duplicate submissions, and two-account RLS isolation.
+4. Check loading, error, empty, and refresh-persistence states with a real student account.
+5. Review Auth leaked-password protection before public release.
+6. Keep the question bank and RGUKT curriculum unpublished until their human-review/owner-input gates are met.
+
+**Release decision:** CI and preview deployment checks pass, but the product is not yet signed off for public release. Do not merge PR #2 or deploy production until authenticated and cross-account tests are completed and the owner approves.
