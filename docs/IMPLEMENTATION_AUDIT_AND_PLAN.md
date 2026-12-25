@@ -288,3 +288,13 @@ Until those questions affect a required workflow, do not add them pre-emptively.
 - Build and review the many-to-many topic mapping content.
 - Run authenticated browser workflows and two-account isolation tests; a successful build and HTTP 200 are not substitutes for those tests.
 - Do not merge PR #2 or deploy production yet.
+
+## 13. Owner-confirmed RGUKT import scope (2026-12-25)
+
+- Import scope is **academic subjects only**.
+- **Exclude laboratory courses** from the RGUKT curriculum import.
+- The owner will provide further curriculum details later. Until those details arrive, do not infer additional inclusion rules, classify ambiguous entries, import rows, or publish curriculum content.
+- The curriculum schema and separate versioning foundation may remain in place, but the RGUKT catalogue stays empty and unpublished.
+- When the owner provides the remaining details, reconcile them against the uploaded official PDF, preserve source references and conflicting-code evidence, and keep all imported rows in draft/review state until checked.
+
+This scope clarification supersedes any broader wording in the earlier Phase B checklist. Phase B is on hold pending the owner's additional details.
