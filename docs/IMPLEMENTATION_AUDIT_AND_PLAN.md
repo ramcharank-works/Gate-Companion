@@ -298,3 +298,25 @@ Until those questions affect a required workflow, do not add them pre-emptively.
 - When the owner provides the remaining details, reconcile them against the uploaded official PDF, preserve source references and conflicting-code evidence, and keep all imported rows in draft/review state until checked.
 
 This scope clarification supersedes any broader wording in the earlier Phase B checklist. Phase B is on hold pending the owner's additional details.
+## 14. Security review follow-up (2026-12-25)
+
+A read-only review of the live Supabase project was performed after the security advisor reported four authenticated-callable SECURITY DEFINER functions.
+
+### Findings verified
+
+- close_assessment_attempt, evaluate_assessment_question, record_revision_review and record_study_session are owned by postgres, use an empty search_path, and grant EXECUTE to authenticated (not anon or PUBLIC).
+- Each of those four functions obtains the caller with auth.uid() and rejects a null identity.
+- The close-attempt function updates only an in-progress attempt owned by the caller.
+- The answer-evaluation function locks and verifies an in-progress attempt owned by the caller, reads answer keys from the private gc_private schema, and only evaluates published questions. It records the result against that caller's attempt.
+- The revision function selects and locks only a revision item owned by the caller before appending a revision event and updating its schedule.
+- The study-session function selects and locks only a task owned by the caller before updating its actual minutes and recording the session.
+- handle_new_student is a trigger function with no authenticated execute grant.
+
+### Remaining security work
+
+- Supabase Auth leaked-password protection is disabled. Enable it in the Auth password/security settings before public release, subject to the project's plan availability.
+- The advisor warnings remain visible because authenticated clients are intentionally allowed to invoke these protected workflows. Do not remove the grants or convert these functions blindly; that would break the student flows or change the security model.
+- Function inspection is not a substitute for live negative tests. Still required: test unauthenticated calls, cross-account attempt/task/revision IDs, duplicate answer submissions, and two-account row isolation in a controlled test environment.
+- No schema or permission changes were made during this review.
+
+**Review outcome:** no immediate ownership-check failure was identified in the inspected function bodies. The security review is partial, not a release sign-off.
