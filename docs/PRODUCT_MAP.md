@@ -79,6 +79,7 @@ Implemented in V2:
 
 Important content limitations:
 - The assessment workflow exists, but questions must not be shown as available practice until a human reviewer verifies the question, answer, explanation, source, and topic mapping and publishes it.
+- Multi-select answer evaluation treats selected options as an unordered set while preserving duplicate-value detection; answer keys remain in the private database schema.
 - Resource links are source-labelled; continue checking their availability and relevance.
 - College-course mappings must remain unpublished until supported by a current official curriculum source.
 - A syllabus topic marked studied is not proof of mastery.
