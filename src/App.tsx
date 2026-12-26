@@ -16,6 +16,7 @@ type ExamBranch = { id: string; code: string; name: string };
 type StudyTask = { id:string; title:string; topic_id:string|null; plan_id:string|null; scheduled_date:string; estimated_minutes:number|null; status:"pending"|"in_progress"|"paused"|"completed"|"cancelled"; completed_at:string|null; started_at:string|null; actual_minutes:number|null; origin:"manual"|"recommendation"|"weekly_plan"; generation_key:string|null; recommendation_reason:string|null; is_pinned:boolean; is_user_edited:boolean; updated_at:string };
 type StudyPlan = { id:string; title:string; start_date:string|null; target_date:string|null; status:"active"|"paused"|"completed"|"archived" };
 type PlannerTab = "today"|"overdue"|"upcoming"|"completed";
+type WorkspacePage = "today" | "plan" | "learn" | "practice" | "revise" | "progress" | "settings";
 type RevisionItem = { id:string; topic_id:string; due_at:string; interval_days:number; last_reviewed_at:string|null; review_count:number; status:"scheduled"|"completed" };
 type RevisionEvent = { id:string; revision_item_id:string|null; topic_id:string; reviewed_at:string; quality:"again"|"hard"|"good"|"easy"; duration_minutes:number|null; notes:string|null };
 type StudySession = { id:string; task_id:string|null; topic_id:string|null; activity_type:"learning"|"practice"|"revision"|"lecture"|"other"; started_at:string; ended_at:string|null; duration_minutes:number; status:"completed"|"interrupted"; notes:string|null };
@@ -71,6 +72,7 @@ export default function App() {
   const [focusStartedAt, setFocusStartedAt] = useState<string | null>(null);
   const [savingRevision, setSavingRevision] = useState<string|null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [activePage, setActivePage] = useState<WorkspacePage>("today");
   const [practiceTopic, setPracticeTopic] = useState<Topic|null>(null);
 
   useEffect(() => {
@@ -326,6 +328,7 @@ export default function App() {
   }
 
   function openTopicStudy(topic: Topic, taskId: string | null = null) {
+    setActivePage("learn");
     setSelectedTopic(topic);
     setActiveTaskId(taskId);
     setFocusStartedAt(null);
@@ -744,21 +747,21 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
           </form>
         </section>
       ) : session ? (
-        <section className="dashboard-panel" id="overview">
-          <nav className="workspace-nav" aria-label="Preparation workspace">
-            <a href="#today" className="workspace-nav-home">Today</a>
-            <a href="#roadmap">7-day plan</a>
-            <a href="#syllabus">Learn</a>
-            <a href="#planner">Planner</a>
-            <a href="#practice">Practice</a>
-            <a href="#revision">Revise</a>
-            <a href="#insights">Progress</a>
-            <a href="#settings">Settings</a>
+        <section className="dashboard-panel" id="overview" data-active-page={activePage}>
+          <nav className="workspace-nav" aria-label="Preparation pages">
+            {([
+              ["today","Today"],["plan","Plan"],["learn","Learn"],["practice","Practice"],["revise","Revise"],["progress","Progress"],["settings","Settings"],
+            ] as [WorkspacePage,string][]).map(([page,label]) => (
+              <button key={page} type="button" className={activePage===page?"active":""} aria-current={activePage===page?"page":undefined} onClick={()=>setActivePage(page)}>{label}</button>
+            ))}
           </nav>
+          <div className="page-view" data-page="today">
           <span className="eyebrow"><span className="status-dot" /> STUDENT SPACE · TARGET GATE {profile?.exam_year ?? 2027}{syllabusVersionLabel ? ` · SYLLABUS ${syllabusVersionLabel}` : ""}</span>
           <h1>{profile?.display_name ? `Welcome, ${profile.display_name.split(" ")[0]}.` : "Your preparation"}<br /><span>starts here.</span></h1>
           <p className="setup-copy">Signed in as <strong>{session.user.email}</strong>. Daily target: <strong>{profile?.daily_available_minutes ?? 120} minutes</strong>. Your progress is saved to your account.</p>
-          <TodayGuide subjects={subjects} revisions={revisionItems} tasks={tasks} prerequisites={topicPrerequisites.map(item=>({topicId:item.topic_id,prerequisiteTopicId:item.prerequisite_topic_id,relationshipType:item.relationship_type}))} weakTopicIds={Array.from(questionAttempts.slice(0,20).reduce((map,attempt)=>{const questionRelation=attempt.assessment_questions;const topicId=Array.isArray(questionRelation)?questionRelation[0]?.topic_id:questionRelation?.topic_id;if(!topicId)return map;const current=map.get(topicId)??{total:0,correct:0};current.total+=1;if(attempt.is_correct)current.correct+=1;map.set(topicId,current);return map;},new Map<string,{total:number;correct:number}>())).filter(([,stats])=>stats.total>=2&&stats.correct/stats.total<0.5).map(([topicId])=>topicId)} today={today} dailyMinutes={profile?.daily_available_minutes ?? 120} timezone={profile?.timezone ?? "Asia/Kolkata"} onOpenTopic={openTopicStudy} onStartTask={(taskId)=>{const task=tasks.find(item=>item.id===taskId);if(!task)return;if(task.status==="in_progress"){const topic=subjects.flatMap(subject=>subject.topics).find(item=>item.id===task.topic_id);if(topic)openTopicStudy(topic,task.id);else{setActiveTaskId(task.id);document.getElementById("planner")?.scrollIntoView({behavior:"smooth",block:"start"});}}else void setTaskLifecycle(task,task.status==="paused"?"resume":"start");}} onAddRecommendation={addRecommendationTask} onShortenTask={shortenTask} onDeferTask={(taskId)=>{const task=tasks.find(item=>item.id===taskId);if(task)moveTaskToTomorrow(task);}} onGoToPractice={()=>document.getElementById("practice")?.scrollIntoView({behavior:"smooth",block:"start"})} />
+          <TodayGuide subjects={subjects} revisions={revisionItems} tasks={tasks} prerequisites={topicPrerequisites.map(item=>({topicId:item.topic_id,prerequisiteTopicId:item.prerequisite_topic_id,relationshipType:item.relationship_type}))} weakTopicIds={Array.from(questionAttempts.slice(0,20).reduce((map,attempt)=>{const questionRelation=attempt.assessment_questions;const topicId=Array.isArray(questionRelation)?questionRelation[0]?.topic_id:questionRelation?.topic_id;if(!topicId)return map;const current=map.get(topicId)??{total:0,correct:0};current.total+=1;if(attempt.is_correct)current.correct+=1;map.set(topicId,current);return map;},new Map<string,{total:number;correct:number}>())).filter(([,stats])=>stats.total>=2&&stats.correct/stats.total<0.5).map(([topicId])=>topicId)} today={today} dailyMinutes={profile?.daily_available_minutes ?? 120} timezone={profile?.timezone ?? "Asia/Kolkata"} onOpenTopic={openTopicStudy} onStartTask={(taskId)=>{const task=tasks.find(item=>item.id===taskId);if(!task)return;if(task.status==="in_progress"){const topic=subjects.flatMap(subject=>subject.topics).find(item=>item.id===task.topic_id);if(topic)openTopicStudy(topic,task.id);else{setActiveTaskId(task.id);document.getElementById("planner")?.scrollIntoView({behavior:"smooth",block:"start"});}}else void setTaskLifecycle(task,task.status==="paused"?"resume":"start");}} onAddRecommendation={addRecommendationTask} onShortenTask={shortenTask} onDeferTask={(taskId)=>{const task=tasks.find(item=>item.id===taskId);if(task)moveTaskToTomorrow(task);}} onGoToPractice={()=>setActivePage("practice")} />
+          </div>
+          <div className="page-view" data-page="plan">
           <section className="weekly-plan" id="roadmap">
             <div className="section-heading"><div><span className="eyebrow">YOUR PERSONAL ROADMAP</span><h2>Next 7 days</h2></div><span className="section-count">{activePlan ? `${completedPlanTasks}/${weeklyPlanTasks.length} tasks done` : "Ready to build"}</span></div>
             {!activePlan ? (
@@ -768,6 +771,8 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
             )}
           </section>
 
+          </div>
+          <div className="page-view" data-page="progress">
           <div className="progress-overview" id="progress">
             <div className="progress-heading"><div><span className="eyebrow">YOUR SYLLABUS</span><h2>Syllabus coverage</h2></div><strong>{percentComplete}%</strong></div>
             <p className="section-help">Based on topics you have marked as studied. This is coverage tracking, not a measure of mastery.</p>
@@ -775,14 +780,22 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
             <div className="progress-stats"><span>{completedTopics} studied</span><span>{learningTopics} learning</span><span>{totalTopics} topics</span></div>
           </div>
 
+          </div>
+          <div className="page-view" data-page="revise">
           <section className="planner-section" id="revision"><div className="section-heading"><div><span className="eyebrow">SPACED REVIEW</span><h2>Revision Centre</h2></div><span className="section-count">{revisionItems.length} saved topics</span></div><p className="section-help">Save topics to revisit. Each review schedules the next one further out.</p><div className="revision-list">{revisionItems.length===0?<div className="empty-state"><h3>Your revision list is empty</h3><p>Use “Add to revision” on any syllabus topic to build your review queue.</p></div>:revisionItems.map(item=>{const topic=subjects.flatMap(subject=>subject.topics).find(row=>row.id===item.topic_id);const due=dateInTimezone(item.due_at,profile?.timezone??"Asia/Kolkata")<=today;return <article className="revision-card" key={item.id}><div className="revision-main"><strong>{topic?.name??"Syllabus topic"}</strong><small>{due?"Due now":"Next review"} · {new Date(item.due_at).toLocaleDateString("en-IN")} · Reviewed {item.review_count} times · {item.interval_days}-day interval</small></div><div className="revision-actions"><div className="revision-quality-actions"><button type="button" disabled={savingRevision===item.topic_id} onClick={()=>completeRevision(item,"again")}>Again</button><button type="button" disabled={savingRevision===item.topic_id} onClick={()=>completeRevision(item,"hard")}>Hard</button><button type="button" disabled={savingRevision===item.topic_id} onClick={()=>completeRevision(item,"good")}>Good</button><button type="button" disabled={savingRevision===item.topic_id} onClick={()=>completeRevision(item,"easy")}>Easy</button></div><button className="secondary-button" type="button" disabled={savingRevision===item.topic_id} onClick={()=>snoozeRevision(item)}>Tomorrow</button><button className="secondary-button" type="button" onClick={()=>removeRevision(item)}>Remove</button></div></article>})}</div>{revisionEvents.length>0&&<div className="revision-history"><h3>Recent review history</h3>{revisionEvents.slice(0,6).map(event=>{const topic=subjects.flatMap(subject=>subject.topics).find(row=>row.id===event.topic_id);return <div className="revision-history-row" key={event.id}><strong>{topic?.name??"Syllabus topic"}</strong><span>{event.quality} · {new Date(event.reviewed_at).toLocaleDateString("en-IN")}</span></div>;})}</div>}</section>
+          </div>
+          <div className="page-view" data-page="practice">
           <section className="planner-section" id="practice">
             <div className="section-heading"><div><span className="eyebrow">ACTIVE RECALL</span><h2>Practice Centre</h2></div><span className="section-count">Topic-linked checks</span></div>
             <p className="section-help">Short checkpoints are kept separate from syllabus coverage. Only reviewed, source-labelled questions are shown as scored practice.</p>
             <div className="practice-picker"><label>Choose a topic<select value={practiceTopic?.id??""} onChange={event=>setPracticeTopic(subjects.flatMap(subject=>subject.topics).find(topic=>topic.id===event.target.value)??null)}><option value="">Select a syllabus topic</option>{subjects.map(subject=><optgroup key={subject.id} label={subject.name}>{subject.topics.map(topic=><option key={topic.id} value={topic.id}>{topic.name}</option>)}</optgroup>)}</select></label></div>
             <Suspense fallback={<p className="muted">Loading practice centre…</p>}><PracticeCentre topic={practiceTopic} userId={session.user.id} onStudySession={(logged)=>setStudySessions(current=>[logged as StudySession,...current.filter(item=>item.id!==logged.id)].slice(0,100))} onAttemptSaved={refreshQuestionAttempts} onConfidenceSaved={(topicId,confidence)=>{setPracticeTopic(current=>current?.id===topicId?{...current,confidence}:current);setSubjects(current=>current.map(subject=>({...subject,topics:subject.topics.map(topic=>topic.id===topicId?{...topic,confidence}:topic)})));}}/></Suspense>
           </section>
+          </div>
+          <div className="page-view" data-page="progress">
           <section className="planner-section" id="insights"><div className="section-heading"><div><span className="eyebrow">YOUR PREPARATION DATA</span><h2>Performance Insights</h2></div><span className="section-count">Based on saved activity</span></div><div className="insights-grid"><article><span>SYLLABUS COVERAGE</span><strong>{percentComplete}%</strong><small>{completedTopics} of {totalTopics} topics completed</small></article><article><span>STUDY TASKS</span><strong>{tasks.filter(task=>task.status==="completed").length}</strong><small>of {tasks.filter(task=>task.status!=="cancelled").length} active tasks</small></article><article><span>STUDY MINUTES</span><strong>{studySessions.reduce((sum,session)=>sum+session.duration_minutes,0)}</strong><small>minutes in your recent 100 sessions</small></article><article><span>REVISION REVIEWS</span><strong>{revisionEvents.length}</strong><small>recent review events</small></article><article><span>CHECKPOINT ACCURACY</span><strong>{questionAttempts.length?Math.round(questionAttempts.filter(attempt=>attempt.is_correct).length/questionAttempts.length*100)+"%":"—"}</strong><small>{questionAttempts.length?questionAttempts.filter(attempt=>attempt.is_correct).length+" correct of "+questionAttempts.length+" recent checked answers":"No checked answers yet"}</small></article></div><div className="insight-subjects">{subjects.map(subject=>{const done=subject.topics.filter(topic=>topic.status==="completed").length;const count=subject.topics.length;return <div key={subject.id}><div><strong>{subject.name}</strong><small>{done}/{count} complete</small></div><div className="progress-track"><span style={{width:`${count?done/count*100:0}%`}}/></div></div>})}</div></section>
+          </div>
+          <div className="page-view" data-page="settings">
           <section className="planner-section" id="settings"><div className="section-heading"><div><span className="eyebrow">YOUR ACCOUNT</span><h2>Student Settings</h2></div><button className="secondary-button" type="button" onClick={()=>setSettingsOpen(!settingsOpen)}>{settingsOpen?"Close":"Edit preferences"}</button></div><div className="settings-summary"><div><span>Name</span><strong>{profile?.display_name??"Student"}</strong></div><div><span>Exam</span><strong>GATE {profile?.exam_year??2027} · {branches.find(branch=>branch.id===profile?.branch_id)?.code??"CS"}</strong></div><div><span>Daily target</span><strong>{profile?.daily_available_minutes??120} minutes</strong></div><div><span>Account</span><strong>{session.user.email}</strong></div></div>{settingsOpen&&<form className="onboarding-form settings-form" onSubmit={saveProfileSettings}><label>Your name<input value={onboardingName} onChange={event=>setOnboardingName(event.target.value)} maxLength={80} required/></label><label>GATE paper<select value={onboardingBranchId} onChange={event=>setOnboardingBranchId(event.target.value)}>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name} ({branch.code})</option>)}</select></label><label>Exam year<select value={onboardingExamYear} onChange={event=>setOnboardingExamYear(event.target.value)}><option value="2027">GATE 2027</option>
                 <option value="2028">GATE 2028</option>
                 <option value="2029">GATE 2029</option>
@@ -790,6 +803,8 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
                 <option value="2031">GATE 2031</option>
                 <option value="2032">GATE 2032</option></select></label><label>Daily study target<div className="onboarding-minutes"><input type="number" min="30" max="600" step="15" value={dailyAvailableMinutes} onChange={event=>setDailyAvailableMinutes(event.target.value)}/><span>minutes / day</span></div></label><button className="primary-button" type="submit" disabled={savingProfile}>{savingProfile?"Saving…":"Save preferences"}</button></form>}</section>
 
+          </div>
+          <div className="page-view" data-page="learn">
           <div className="section-heading" id="syllabus"><div><span className="eyebrow">OFFICIAL SYLLABUS</span><h2>GATE {branches.find((branch) => branch.id === profile?.branch_id)?.code ?? "CS"} · Target {profile?.exam_year ?? 2027}</h2><p className="section-help">Using the latest published syllabus: {syllabusVersionLabel ?? "not available"}.</p></div><span className="section-count">{subjects.length} subjects</span></div>
           {loadingSyllabus ? <p className="muted">Loading your syllabus…</p> : subjects.length === 0 ? (
             <div className="empty-state"><h3>Syllabus is not available yet</h3><p>A published syllabus for GATE {profile?.exam_year ?? 2027} is not available for this paper yet. Your profile and study preferences are saved.</p></div>
@@ -822,6 +837,8 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
               })}
             </div>
           )}
+          </div>
+          <div className="page-view" data-page="plan">
           <section className="planner-section" id="planner">
             <div className="section-heading"><div><span className="eyebrow">TURN PLANS INTO ACTION</span><h2>Study Planner</h2></div><span className="section-count">{tasks.filter(task=>task.status!=="cancelled").length} active tasks</span></div>
             <div className="planner-summary"><div className="planner-summary-top"><div><span className="eyebrow">TODAY'S STUDY TIME</span><strong>{completedMinutes} <small>/ {plannedMinutes} min</small></strong></div><span className="planner-percent">{dailyPercent}%</span></div><div className="progress-track"><span style={{width:`${dailyPercent}%`}}/></div><p>{plannedMinutes?Math.max(0,plannedMinutes-completedMinutes)+" minutes remaining from today's plan":"Add your first task to build today's plan."}</p></div>
@@ -838,6 +855,7 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
             <div className="planner-tabs" role="tablist" aria-label="Study task filters">{(["today","overdue","upcoming","completed"] as PlannerTab[]).map(tab=><button key={tab} type="button" role="tab" aria-selected={plannerTab===tab} className={plannerTab===tab?"active":""} onClick={()=>setPlannerTab(tab)}>{tab[0].toUpperCase()+tab.slice(1)} <span>{tasks.filter(t=>t.status!=="cancelled"&&(tab==="completed"?t.status==="completed":t.status!=="completed"&&(tab==="today"?t.scheduled_date===today:tab==="overdue"?t.scheduled_date<today:t.scheduled_date>today))).length}</span></button>)}</div>
             <div className="task-list">{loadingTasks?<p className="muted">Loading your study tasks…</p>:visibleTasks.length===0?<div className="empty-state"><h3>Nothing here yet</h3><p>{plannerTab==="today"?"Add a task above to give your study session direction.":`No ${plannerTab} tasks right now.`}</p></div>:visibleTasks.map(task=>{const linked=subjects.flatMap(s=>s.topics).find(t=>t.id===task.topic_id);return <article className={`task-card ${task.scheduled_date<today&&task.status!=="completed"?"task-overdue":""}`} key={task.id}><button className={`task-check ${task.status==="completed"?"checked":""}`} type="button" aria-label={task.status==="completed"?"Mark task pending":"Mark task completed"} onClick={()=>toggleTask(task)}>{task.status==="completed"?"✓":""}</button><div className="task-card-main"><strong className={task.status==="completed"?"task-done":""}>{task.title}</strong><small>{linked?.name??"Independent study"} · {task.estimated_minutes??"—"} min planned{task.actual_minutes!=null?" · "+task.actual_minutes+" min logged":""} · {task.scheduled_date}</small><span className={"task-status task-status-"+task.status}>{task.status.replace("_"," ")}</span>{task.recommendation_reason&&<small className="task-reason">Why: {task.recommendation_reason}</small>}{task.is_user_edited&&<small className="task-edited-note">Edited by you</small>}</div><div className="task-card-actions"><button type="button" onClick={()=>toggleTaskPin(task)}>{task.is_pinned?"Unpin":"Pin"}</button>{task.status==="pending"&&<button type="button" onClick={()=>setTaskLifecycle(task,"start")}>Start</button>}{task.status==="in_progress"&&<button type="button" onClick={()=>setTaskLifecycle(task,"pause")}>Pause</button>}{task.status==="paused"&&<button type="button" onClick={()=>setTaskLifecycle(task,"resume")}>Resume</button>}{(task.status==="in_progress"||task.status==="paused")&&<button type="button" onClick={()=>recordTaskSession(task,25)}>Log 25 min</button>}<button type="button" onClick={()=>beginEditTask(task)}>Edit</button>{task.scheduled_date<=today&&task.status==="pending"&&<button type="button" onClick={()=>moveTaskToTomorrow(task)}>Tomorrow</button>}{task.status!=="completed"&&task.status!=="cancelled"&&<button type="button" onClick={()=>cancelTask(task)}>Cancel</button>}<button type="button" className="task-delete" onClick={()=>deleteTask(task)}>Delete</button></div></article>;})}</div>
           </section>
+          </div>
           {selectedTopic && (
             <div className="study-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) { setFocusRunning(false); setSelectedTopic(null); } }}>
               <section className="study-modal" role="dialog" aria-modal="true" aria-labelledby="study-modal-title">
@@ -857,7 +875,9 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
               </section>
             </div>
           )}
+          <div className="page-view" data-page="settings">
           <div className="dashboard-actions"><a className="source-link" href="https://gate2027.iitm.ac.in/exam_papers_and_syllabus" target="_blank" rel="noreferrer">Official IIT Madras syllabus ↗</a><button className="secondary-button signout-button" onClick={handleSignOut}>Sign out</button></div>
+          </div>
         </section>
       ) : (
         <section className="auth-layout">
