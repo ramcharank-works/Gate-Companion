@@ -646,3 +646,16 @@ input::placeholder, textarea::placeholder { color: #78838f; opacity: 1; }
   .dashboard-panel { padding-left: 174px; }
   .workspace-nav { width: 150px; }
 }
+
+
+/* Replace legacy mono labels with readable interface numerals and type. */
+.header-caption, .eyebrow, .app-footer, .auth-points, .setup-code,
+.dashboard-card > span, .section-count, .subject-index, .planner-percent,
+.task-form-heading span, .planner-tabs button span, .onboarding-minutes span,
+.weekly-plan-progress, .weekly-plan-day-heading span, .topic-study-link,
+.study-steps article > span, .focus-panel > div:first-child strong,
+.insights-grid article > span, .settings-summary span,
+.today-guide-date, .today-guide-kicker, .today-guide-detail > span {
+  font-family: 'Manrope', sans-serif !important;
+  font-variant-numeric: tabular-nums;
+}
