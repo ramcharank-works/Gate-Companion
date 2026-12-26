@@ -486,3 +486,11 @@ A review of `evaluate_assessment_question` found that multi-select answers were 
   https://gate-companion-opcc83986-ramcharank-works.vercel.app/
 - The subsequent commit `5530c644c059e4ab8865e73993238551c1ca86f6` updates only the four-day plan document; no application code changed after the tested app commit.
 - Manual mobile viewport and authenticated browser journey remain pending. The HTTP 200 check verifies deployment availability, not the signed-in experience.
+
+
+### 24. Extended RLS write-isolation check
+
+- Extended `supabase/tests/student_data_isolation.sql` beyond row visibility.
+- Under Account A's authenticated claim, attempted updates to Account B's profile, topic progress, and revision items, plus deletion of Account B's revision item. Every operation affected zero rows.
+- Repeated the same cross-account update/delete attempts in the opposite direction. Every operation affected zero rows.
+- The two-account script passed again and rolled back all synthetic accounts and records.
