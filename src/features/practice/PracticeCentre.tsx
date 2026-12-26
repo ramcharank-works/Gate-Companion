@@ -224,10 +224,10 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
         <div><span className="eyebrow">TOPIC PRACTICE</span><h3>{topic.name}</h3></div>
         <span className="practice-source-label">{questions.length} reviewed check{questions.length === 1 ? "" : "s"}</span>
       </div>
-      <section className="pyq-library" aria-label="Previous-year question references">
+      <section className="pyq-library" aria-label="Official GATE paper source references">
         <div className="pyq-library-heading">
-          <strong>Previous-year questions</strong>
-          <span>{topicPyqs.length} topic-mapped reference{topicPyqs.length===1?"":"s"}</span>
+          <strong>Official GATE paper references</strong>
+          <span>{topicPyqs.length} source reference{topicPyqs.length===1?"":"s"} · not scored in app</span>
         </div>
                   {topicPyqs.length > 0 ? (
                     <div className="pyq-reference-list">
@@ -247,7 +247,7 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
                   ) : (
                     <p>No subtopic-specific official question reference has been verified here. We will not guess a question number or attach an unrelated question.</p>
                   )}
-                  <p className="pyq-source-note">References point to official GATE question papers and answer keys. Topic mapping is an editorial guide, not a claim that every subtopic is covered.</p>
+                  <p className="pyq-source-note">These links open the original official papers and answer keys. They are source references only—not in-app questions, options or scored attempts. Topic mapping is an editorial guide, not a claim that every subtopic is covered.</p>
       </section>
       {loading ? <p className="muted">Loading reviewed checks…</p> : error && <p className="form-message error-message" role="alert">{error}</p>}
       {finished ? (
@@ -255,7 +255,7 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
       ) : questions.length === 0 && !loading ? (
         <div className="practice-empty">
           <h3>No in-app question set is published yet</h3>
-          <p>No scored in-app questions are published for this topic yet. Use the official question references above to solve and check previous-year questions.</p>
+          <p>No reviewed in-app questions are published for this topic yet. Official paper links above are source references only; they do not create an in-app question attempt.</p>
           <a className="source-link" href="https://gate2027.iitm.ac.in/download" target="_blank" rel="noreferrer">Open official GATE question-paper archive ↗</a>
         </div>
       ) : !attemptId ? (
