@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import { getPyqReferences } from "./pyqReferences";
 
-type Topic = { id: string; name: string; description: string | null; status:"not_started"|"learning"|"completed"; confidence:number|null; subtopic_id?: string | null };
+type Topic = { id: string; name: string; description: string | null; sort_order: number; status:"not_started"|"learning"|"completed"; confidence:number|null; subtopic_id?: string | null };
 type QuestionOption = string | { label?: string; value: string };
 type AssessmentQuestion = {
   id: string;
