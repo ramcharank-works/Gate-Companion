@@ -18,6 +18,10 @@ const paper2024 = "https://gate2027.iitm.ac.in/static/doc/download/2024/CS124S5.
 const key2024 = "https://gate2027.iitm.ac.in/static/doc/download/2024/CS1FinalAnswerKey.pdf";
 const paper2023 = "https://gate2027.iitm.ac.in/static/doc/download/2023/cs_2023.pdf";
 const key2023 = "https://gate2027.iitm.ac.in/static/doc/download/Answer_keys2023/CS_ANS_GATE2023.pdf";
+const paper2026CS1 = "https://gate2026.iitg.ac.in/doc/download/2026/QPs/CS1.pdf";
+const key2026CS1 = "https://gate2026.iitg.ac.in/doc/download/2026/Keys/CS1_Keys.pdf";
+const paper2026CS2 = "https://gate2026.iitg.ac.in/doc/download/2026/QPs/CS2.pdf";
+const key2026CS2 = "https://gate2026.iitg.ac.in/doc/download/2026/Keys/CS2_Keys.pdf";
 
 function ref(
   id: string, topicName: string, year: number, questionNumber: number, pdfPage: number,
@@ -172,6 +176,66 @@ export const pyqReferences: PyqReference[] = [
     paperUrl: "https://gate2026.iitg.ac.in/doc/download/2021/cs_2021.pdf",
     answerKeyUrl: "https://gate2026.iitg.ac.in/doc/download/Answer_keys2021/cs_merged_2021.pdf",
   },
+
+
+  // GATE 2026 official master papers and final keys (IIT Guwahati).
+  // PDF page numbers refer to the original downloadable master question papers.
+  ref("2026-cs1-dm-q12", "Discrete Mathematics", 2026, 12, 10, "MCQ", 1, "Counting binary matrices with parity constraints", "CS-1"),
+  ref("2026-cs1-la-q13", "Linear Algebra", 2026, 13, 10, "MCQ", 1, "Eigenvalue multiplicity", "CS-1"),
+  ref("2026-cs1-isa-q14", "Instruction Set and Addressing Modes", 2026, 14, 11, "MCQ", 1, "Addressing modes and data elements", "CS-1"),
+  ref("2026-cs1-pipeline-q16", "Instruction Pipelining", 2026, 12, 1, "MCQ", 1, "Register data hazards", "CS-1"),
+  ref("2026-cs1-complexity-q17", "Complexity Analysis", 2026, 13, 1, "MCQ", 1, "Coupled recurrence relations", "CS-1"),
+  ref("2026-cs1-transport-q18", "Transport Layer", 2026, 14, 1, "MCQ", 1, "TCP connection closure", "CS-1"),
+  ref("2026-cs1-app-q19", "Application Layer", 2026, 14, 1, "MSQ", 1, "HTTP/1.1 persistent connections and pipelining", "CS-1"),
+  ref("2026-cs1-la-q20", "Linear Algebra", 2026, 15, 1, "MSQ", 1, "Null space and determinant", "CS-1"),
+  ref("2026-cs1-bool-q21", "Boolean Algebra and Minimization", 2026, 15, 1, "MSQ", 1, "Boolean expression equivalence", "CS-1"),
+  ref("2026-cs1-number-q22", "Number Representation and Arithmetic", 2026, 16, 1, "MSQ", 1, "Sign-magnitude arithmetic overflow", "CS-1"),
+  ref("2026-cs1-tree-q23", "Trees and Graphs", 2026, 17, 1, "MSQ", 1, "Binary min-heap leaf indices", "CS-1"),
+  ref("2026-cs1-hash-q24", "Searching, Sorting and Hashing", 2026, 18, 1, "MSQ", 1, "Open addressing with linear probing", "CS-1"),
+  ref("2026-cs1-cfl-q25", "Context-Free Languages", 2026, 19, 1, "MSQ", 1, "Grammar ambiguity and derivations", "CS-1"),
+  ref("2026-cs1-automata-q26", "Automata and Regular Languages", 2026, 20, 1, "MSQ", 1, "NFA-to-DFA state bounds", "CS-1"),
+  ref("2026-cs1-compiler-q27", "Lexical Analysis and Parsing", 2026, 20, 1, "MSQ", 1, "C lexical and semantic errors", "CS-1"),
+  ref("2026-cs1-compiler-q28", "Lexical Analysis and Parsing", 2026, 21, 1, "MSQ", 1, "LL(1) grammar properties", "CS-1"),
+  ref("2026-cs1-os-q29", "Concurrency and Deadlocks", 2026, 21, 1, "MSQ", 1, "Deadlock conditions and resource allocation", "CS-1"),
+  ref("2026-cs1-db-q30", "Data Models and SQL", 2026, 22, 1, "MSQ", 1, "Functional dependency inference", "CS-1"),
+  ref("2026-cs1-db-q31", "Integrity Constraints and Normal Forms", 2026, 22, 1, "MSQ", 1, "Dependency-preserving normal forms", "CS-1"),
+  ref("2026-cs1-calculus-q32", "Calculus", 2026, 23, 1, "NAT", 1, "Continuity of a piecewise function", "CS-1"),
+  ref("2026-cs1-tree-q33", "Trees and Graphs", 2026, 23, 1, "NAT", 1, "Maximum height of a full binary tree", "CS-1"),
+  ref("2026-cs1-c-q34", "Programming in C", 2026, 23, 1, "NAT", 1, "Block scope and variable shadowing", "CS-1"),
+  ref("2026-cs1-os-q35", "Concurrency and Deadlocks", 2026, 24, 1, "NAT", 1, "Minimum resource instances to avoid deadlock", "CS-1"),
+  ref("2026-cs1-number-q36", "Number Representation and Arithmetic", 2026, 25, 2, "MCQ", 2, "IEEE 754 single-precision addition", "CS-1"),
+  ref("2026-cs1-circuit-q37", "Combinational and Sequential Circuits", 2026, 26, 2, "MCQ", 2, "Synchronous sequential counter design", "CS-1"),
+  ref("2026-cs1-memory-q38", "Memory Hierarchy and Interfacing", 2026, 27, 2, "MCQ", 2, "Cache tag size and associativity", "CS-1"),
+  ref("2026-cs1-list-q39", "Linear Data Structures", 2026, 28, 2, "MCQ", 2, "Recursive linked-list traversal", "CS-1"),
+  ref("2026-cs1-tree-q40", "Trees and Graphs", 2026, 29, 2, "MCQ", 2, "Binary search tree insertion constraints", "CS-1"),
+  ref("2026-cs1-graph-q41", "Graph Algorithms", 2026, 30, 2, "MCQ", 2, "Shortest-path properties", "CS-1"),
+
+  ref("2026-cs2-toc-q13", "Turing Machines and Decidability", 2026, 11, 11, "MCQ", 1, "Definition of a Turing-machine decider", "CS-2"),
+  ref("2026-cs2-prob-q14", "Probability and Statistics", 2026, 12, 11, "MCQ", 1, "Normal probability distribution", "CS-2"),
+  ref("2026-cs2-db-q15", "Data Models and SQL", 2026, 13, 1, "MCQ", 1, "Logical, physical and external database schemas", "CS-2"),
+  ref("2026-cs2-bool-q16", "Boolean Algebra and Minimization", 2026, 14, 1, "MCQ", 1, "Boolean algebra identities", "CS-2"),
+  ref("2026-cs2-c-q17", "Programming in C", 2026, 14, 1, "MCQ", 1, "C runtime memory regions", "CS-2"),
+  ref("2026-cs2-arch-q18", "ALU and Control Unit", 2026, 15, 1, "MCQ", 1, "Vectored and daisy-chain interrupts", "CS-2"),
+  ref("2026-cs2-c-q19", "Programming in C", 2026, 16, 1, "MCQ", 1, "C scope and redeclaration rules", "CS-2"),
+  ref("2026-cs2-db-q20", "Transactions and Concurrency Control", 2026, 16, 1, "MCQ", 1, "Conflicting operations in transactions", "CS-2"),
+  ref("2026-cs2-cn-q21", "Layering and Switching", 2026, 17, 1, "MCQ", 1, "Bottleneck bandwidth and file transfer time", "CS-2"),
+  ref("2026-cs2-cn-q22", "Application Layer", 2026, 17, 1, "MCQ", 1, "DHCP broadcast messages", "CS-2"),
+  ref("2026-cs2-os-q23", "CPU and I/O Scheduling", 2026, 18, 1, "MCQ", 1, "Preemptive and non-preemptive CPU scheduling", "CS-2"),
+  ref("2026-cs2-algo-q24", "Complexity Analysis", 2026, 19, 1, "MCQ", 1, "Asymptotic growth ordering", "CS-2"),
+  ref("2026-cs2-algo-q25", "Algorithm Design Techniques", 2026, 20, 1, "MSQ", 1, "Recurrences for linear-time algorithms", "CS-2"),
+  ref("2026-cs2-dm-q26", "Discrete Mathematics", 2026, 20, 1, "MSQ", 1, "Properties of a binary relation", "CS-2"),
+  ref("2026-cs2-calculus-q27", "Calculus", 2026, 21, 1, "MSQ", 1, "Definite integral and parameter dependence", "CS-2"),
+  ref("2026-cs2-number-q28", "Number Representation and Arithmetic", 2026, 21, 1, "MSQ", 1, "Two's-complement overflow", "CS-2"),
+  ref("2026-cs2-cfl-q29", "Context-Free Languages", 2026, 22, 1, "MSQ", 1, "Ambiguous context-free grammars", "CS-2"),
+  ref("2026-cs2-hash-q30", "Searching, Sorting and Hashing", 2026, 22, 1, "MSQ", 1, "Hashing with chaining", "CS-2"),
+  ref("2026-cs2-graph-q37", "Graph Algorithms", 2026, 25, 2, "MCQ", 2, "Shortest paths in directed acyclic graphs", "CS-2"),
+  ref("2026-cs2-complexity-q38", "Complexity Analysis", 2026, 25, 2, "MCQ", 2, "Linear-time verification of adjacent differences", "CS-2"),
+  ref("2026-cs2-algo-q39", "Algorithm Design Techniques", 2026, 26, 2, "MCQ", 2, "Dynamic programming table evaluation order", "CS-2"),
+  ref("2026-cs2-bool-q40", "Boolean Algebra and Minimization", 2026, 27, 2, "MCQ", 2, "Four-variable Boolean minimization", "CS-2"),
+  ref("2026-cs2-compiler-q41", "Lexical Analysis and Parsing", 2026, 28, 2, "MCQ", 2, "LR(0) shift-reduce conflicts", "CS-2"),
+  ref("2026-cs2-db-q42", "Integrity Constraints and Normal Forms", 2026, 29, 2, "MCQ", 2, "Armstrong axioms and functional dependencies", "CS-2"),
+  ref("2026-cs2-cn-q43", "Data Link Layer", 2026, 30, 2, "MCQ", 2, "CRC error detection", "CS-2"),
+  ref("2026-cs2-isa-q44", "Instruction Set and Addressing Modes", 2026, 30, 2, "MCQ", 2, "Instruction encoding and opcode capacity", "CS-2"),
 ];
 
 export function getPyqReferences(topicName: string): PyqReference[] {
