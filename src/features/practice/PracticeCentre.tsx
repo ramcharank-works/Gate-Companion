@@ -91,14 +91,16 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
       if (!alive) return;
       if (queryError) setError(queryError.message);
       else setQuestions((data ?? []) as AssessmentQuestion[]);
+      let historyQuery = supabase.from("question_attempts")
+        .select("id,response,is_correct,marks_awarded,max_marks,answered_at,assessment_questions!inner(prompt,topic_id,subtopic_id)")
+        .eq("user_id", userId)
+        .eq("assessment_questions.topic_id", topic.id)
+        .order("answered_at", { ascending: false })
+        .limit(10);
+      if (topic.subtopic_id) historyQuery = historyQuery.eq("assessment_questions.subtopic_id", topic.subtopic_id);
       const [bookmarkResult, historyResult] = await Promise.all([
         supabase.from("question_bookmarks").select("question_id").eq("user_id", userId),
-        supabase.from("question_attempts")
-          .select("id,response,is_correct,marks_awarded,max_marks,answered_at,assessment_questions!inner(prompt,topic_id,subtopic_id)")
-          .eq("user_id", userId)
-          .eq("assessment_questions.topic_id", topic.id)
-          .order("answered_at", { ascending: false })
-          .limit(10),
+        historyQuery,
       ]);
       if (!alive) return;
       if (bookmarkResult.error) setError(bookmarkResult.error.message);
@@ -253,6 +255,7 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
     setResponse("");
     setMultiResponse([]);
     setEvaluation(null);
+    setMistakeAdded(false);
     setError("");
   }
 
