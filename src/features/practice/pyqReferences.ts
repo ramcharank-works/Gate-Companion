@@ -162,8 +162,8 @@ export const pyqReferences: PyqReference[] = [
     id: "2021-datalink-q8", topicName: "Data Link Layer", year: 2021,
     paper: "CS Set-1", questionNumber: 8, pdfPage: 14, questionType: "MCQ", marks: 1,
     concept: "ARP request and reply destination MAC addresses",
-    paperUrl: "https://gate2026.iitg.ac.in/doc/download/2021/cs_2021.pdf",
-    answerKeyUrl: "https://gate2026.iitg.ac.in/doc/download/Answer_keys2021/cs_merged_2021.pdf",
+    paperUrl: "https://gate2027.iitm.ac.in/static/doc/download/2021/cs_2021.pdf",
+    answerKeyUrl: "https://gate2027.iitm.ac.in/static/doc/download/Answer_keys2021/cs_merged_2021.pdf",
   },
   {
     id: "2021-datalink-q34", topicName: "Data Link Layer", year: 2021,
