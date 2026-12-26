@@ -111,11 +111,11 @@ Official GATE 2026 CS-1 and CS-2 question-paper PDFs and final answer-key PDFs w
 
 ### Scored in-app questions
 
-- **27 published scored questions**, all from GATE 2026 CS-1: 9 MCQ, 5 MSQ, 13 NAT.
+- **27 published source-linked scored answer-entry records**, all from GATE 2026 CS-1: 9 MCQ, 5 MSQ, 13 NAT.
 - All 27 private answer keys, types and marks were compared with the official CS-1 final key; no mismatch or missing key was found.
 - The 27 database topic mappings match the corresponding 2026 source-index topic mappings.
 - One-mark MCQ negative mark is 1/3; two-mark MCQ negative mark is 2/3. MSQ has no negative or partial credit. NAT uses the published official accepted range.
-- No worked explanations are included. The UI identifies the official answer-key source after submission; it does not claim to provide a worked solution.
+- The 27 records do not contain the original question wording or options in-app. Students open the official PDF, enter the answer in Gate Companion, and receive scored evaluation. They are answer-evaluation records, not a self-contained interactive question bank. No worked explanations are included; the UI identifies the official answer-key source after submission.
 - CS-2 currently has source references only; no CS-2 questions are in the scored in-app bank.
 
 ### Syllabus truth
