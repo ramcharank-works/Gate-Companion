@@ -3,7 +3,7 @@ begin;
 create temporary table gc_scoring_test_ids on commit drop as
 select gen_random_uuid() user_id, gen_random_uuid() attempt_1, gen_random_uuid() attempt_2,
        gen_random_uuid() attempt_3, gen_random_uuid() attempt_4, gen_random_uuid() attempt_5,
-       gen_random_uuid() attempt_6;
+       gen_random_uuid() attempt_6, gen_random_uuid() attempt_7;
 create temporary table gc_scoring_results(
  case_name text, is_correct boolean, marks_awarded numeric, max_marks numeric
 ) on commit drop;
@@ -25,13 +25,15 @@ declare
   v_q_mcq uuid;
   v_q_msq uuid;
   v_q_nat uuid;
+  v_q_mcq_2 uuid;
   v_ids record;
 begin
   select * into v_ids from gc_scoring_test_ids;
   v_user:=v_ids.user_id;
   select id into v_q_mcq from public.assessment_questions where source_reference='GATE 2026 CS-1 · Q14';
   select id into v_q_msq from public.assessment_questions where source_reference='GATE 2026 CS-1 · Q19';
-  select id into v_q_nat from public.assessment_questions where source_reference='GATE 2026 CS-1 · Q32';
+  select id into v_q_nat from public.assessment_questions where source_reference='GATE 2026 CS-1 · Q58';
+  select id into v_q_mcq_2 from public.assessment_questions where source_reference='GATE 2026 CS-1 · Q36';
 
   v_attempt:=v_ids.attempt_1;
   insert into public.assessment_attempts(id,user_id) values(v_attempt,v_user);
@@ -59,16 +61,22 @@ begin
 
   v_attempt:=v_ids.attempt_5;
   insert into public.assessment_attempts(id,user_id) values(v_attempt,v_user);
-  select * into v_result from public.evaluate_assessment_question_v2(v_attempt,v_q_nat,'3'::jsonb);
+  select * into v_result from public.evaluate_assessment_question_v2(v_attempt,v_q_nat,'4.25'::jsonb);
   if not v_result.is_correct or v_result.marks_awarded <> 1 then raise exception 'NAT in-range value failed'; end if;
   insert into gc_scoring_results values('NAT exact value',v_result.is_correct,v_result.marks_awarded,v_result.max_marks);
 
   v_attempt:=v_ids.attempt_6;
   insert into public.assessment_attempts(id,user_id) values(v_attempt,v_user);
-  select * into v_result from public.evaluate_assessment_question_v2(v_attempt,v_q_nat,'3.1'::jsonb);
+  select * into v_result from public.evaluate_assessment_question_v2(v_attempt,v_q_nat,'4.27'::jsonb);
   if v_result.is_correct or v_result.marks_awarded <> 0 then raise exception 'NAT out-of-range value failed'; end if;
   insert into gc_scoring_results values('NAT outside range',v_result.is_correct,v_result.marks_awarded,v_result.max_marks);
-end $$;
+
+  v_attempt:=v_ids.attempt_7;
+  insert into public.assessment_attempts(id,user_id) values(v_attempt,v_user);
+  select * into v_result from public.evaluate_assessment_question_v2(v_attempt,v_q_mcq_2,'"A"'::jsonb);
+  if v_result.is_correct or abs(v_result.marks_awarded + 0.666666667) > 0.000001 then raise exception 'Two-mark MCQ negative mark failed'; end if;
+  insert into gc_scoring_results values('Two-mark MCQ incorrect',v_result.is_correct,v_result.marks_awarded,v_result.max_marks);
+end $;
 
 select * from gc_scoring_results order by case_name;
 rollback;
