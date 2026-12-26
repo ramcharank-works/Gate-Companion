@@ -19,9 +19,9 @@ The product should reduce the effort spent deciding what to study and increase t
 2. **Understand the syllabus:** Browse the published, version-labelled paper syllabus and mark topic coverage separately from confidence.
 3. **Choose the next action:** Today recommends one explainable next step using existing commitments, due revisions, checked practice evidence, confidence, active topics, and prerequisites.
 4. **Plan realistically:** The seven-day roadmap and manual planner organise work around available time. Student-edited and pinned commitments remain under the student's control.
-5. **Study a topic:** The study space provides a simple understand → apply → recall routine, reviewed resources, prerequisite guidance, and verified college-course connections when available.
+5. **Study a topic:** The study space provides a simple understand → apply → recall routine, reviewed resources and prerequisite guidance. University-subject mapping is hidden until the official curriculum data is verified and useful.
 6. **Record activity:** Focus sessions and task sessions record actual study activity separately from estimated task duration.
-7. **Practise:** The Practice Centre serves only reviewed and published questions. Answer evaluation is performed through the protected database function; answer keys are not exposed to browser clients.
+7. **Practise:** The Practice Centre leads with topic-mapped references to official previous-year question papers and answer keys. In-app scored questions remain limited to reviewed and published content. Answer evaluation is performed through the protected database function; answer keys are not exposed to browser clients.
 8. **Revise:** The Revision Centre records review quality and schedules the next review. Review history remains available.
 9. **Learn from evidence:** Performance Insights keeps coverage, study activity, practice evidence, and revision history distinct. Evidence can inform future recommendations.
 10. **Repeat:** The student returns to Today for the next useful action.
@@ -33,9 +33,9 @@ The product should reduce the effort spent deciding what to study and increase t
 | Today | One primary next action and its explanation | Planner, study space, Practice Centre, Revision Centre |
 | 7-day roadmap | A realistic weekly sequence | Study tasks, topic progress, due revisions, available time |
 | Syllabus | Published paper → subject → topic structure | Study space, coverage, confidence, planner, practice, revision |
-| Study space | Focused topic learning and session capture | Reviewed resources, prerequisites, course mapping, planner, progress |
+| Study space | Focused topic learning and session capture | Reviewed resources, prerequisites, planner, progress |
 | Study planner | Manual and generated tasks and task lifecycle | Today, roadmap, topic links, actual study sessions |
-| Practice Centre | Reviewed topic-linked questions and checked attempts | Topic evidence, weak-topic signals, Today recommendations, insights |
+| Practice Centre | Official topic-mapped PYQ references plus reviewed in-app questions and checked attempts | Topic evidence, weak-topic signals, Today recommendations, insights |
 | Revision Centre | Due reviews, review quality, review history | Today recommendations, topic selection, insights |
 | Performance Insights | Honest summaries of saved activity and evidence | Topics, tasks, sessions, practice attempts, revision events |
 | Student Settings | Profile, paper, exam year, daily time, timezone | All personalised recommendations and scheduling |
@@ -72,20 +72,23 @@ Implemented in V2:
 - Explainable daily recommendation.
 - Seven-day plan and manual task planner.
 - Task lifecycle and actual study-session recording.
-- Topic study space and reviewed-resource/prerequisite/course-mapping display.
+- Topic study space and reviewed-resource/prerequisite display. Empty university-subject mapping UI is removed until official data exists.
+- Separate page destinations for Today, Plan, Learn, Practice, Revise, Progress, and Settings, with a fixed seven-item mobile navigation and no sideways dragging.
+- A first-pass, source-linked PYQ index in `src/features/practice/pyqReferences.ts`, with official question-paper and answer-key links for mapped topics.
 - Quality-based spaced revision and review history.
 - Protected assessment-answer evaluation and topic-linked Practice Centre workflow.
 - Performance Insights based on saved student activity.
 
 Important content limitations:
-- The assessment workflow exists, but questions must not be shown as available practice until a human reviewer verifies the question, answer, explanation, source, and topic mapping and publishes it.
+- The live database currently contains zero assessment questions and zero question attempts. The PYQ index is a source-reference layer, not an in-app question bank or a claim of complete topic coverage.
+- Do not call a reference a scored question. In-app questions must not be published until a human reviewer verifies the question, answer, explanation, source, and topic mapping.
 - Multi-select answer evaluation treats selected options as an unordered set while preserving duplicate-value detection; answer keys remain in the private database schema.
-- Resource links are source-labelled; continue checking their availability and relevance.
+- There are 45 published resource rows for 45 topics, but only 11 unique course/syllabus URLs. Several topic rows reuse broad courses. Verify topic-level fit and link availability; `published` is not proof of a quality review.
 - College-course mappings must remain unpublished until supported by a current official curriculum source.
 - A syllabus topic marked studied is not proof of mastery.
 - The product does not claim predicted GATE rank or exam readiness.
 
-## 6. Navigation model (structure only; visual design remains open)
+## 6. Navigation model (implemented as separate pages)
 
 Use these product destinations as the stable information architecture:
 - **Today** — the default starting point and primary next action.
@@ -96,15 +99,16 @@ Use these product destinations as the stable information architecture:
 - **Progress** — coverage, activity, practice evidence, and revision insights.
 - **Settings** — student profile and preparation preferences.
 
-The current implementation may keep these as sections in one authenticated workspace. Do not introduce a routing framework or redesign visual styling merely to rename these destinations. Preserve the current visual direction until the product owner supplies UI feedback.
+Each destination is now shown as a separate page view inside the authenticated workspace. The mobile bottom navigation shows all seven destinations at once and does not require horizontal dragging. Keep this simple page-state model unless a real routing need appears.
 
 ## 7. Delivery priorities
 
-1. Make every existing destination discoverable and every cross-feature action land in the correct place.
-2. Verify that the same topic/task/session/attempt is reflected consistently wherever it appears.
-3. Close data reliability, error-state, authentication, and cross-account isolation gaps.
-4. Test the complete student journey on a phone and desktop.
-5. Refine visual design only after the owner reviews the product structure and supplies preferences.
+1. Complete the topic-mapped official PYQ index and make its coverage gaps explicit.
+2. Verify every study-resource URL and topic-to-resource fit; replace weak generic links.
+3. Confirm the official GATE 2027 CSE syllabus remains the active published syllabus until a later official version exists; do not label it a GATE 2029 syllabus.
+4. Verify that the same topic/task/session/attempt is reflected consistently wherever it appears.
+5. Close authenticated end-to-end, error-state, and cross-account isolation gaps.
+6. Test the complete student journey on a phone and desktop.
 
 ## 8. Acceptance journey for the first serious student tester
 
@@ -115,7 +119,7 @@ A new student should be able to:
 4. Add a topic to the planner and revision queue.
 5. Start a task and record an actual study session.
 6. Find the task and session reflected in the right places.
-7. Open practice and understand whether reviewed questions are available.
+7. Open Practice, find official PYQ references for the selected topic, and open the matching paper and answer key. Understand that these links are not yet in-app scored questions.
 8. Complete a revision and see its next due date.
 9. Understand what each progress metric means and what it does not mean.
 10. Sign out and return without losing saved progress.
@@ -129,5 +133,5 @@ A journey step that depends on unpublished content must show an honest empty sta
 - Unsupported mastery/readiness scores or predicted ranks.
 - A generic chatbot as the centre of the product.
 - Full mock-test platform, video hosting, or resource marketplace.
-- New visual redesign before the product owner provides UI direction.
+- Another broad visual redesign during the four-day content and reliability push; typography and palette stay stable while mobile defects are fixed.
 - Rewriting the technology stack without a demonstrated need.
