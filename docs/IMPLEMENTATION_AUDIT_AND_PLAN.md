@@ -418,3 +418,20 @@ A review of `evaluate_assessment_question` found that multi-select answers were 
 4. Verify the official 2027 syllabus mapping.
 5. Run authenticated end-to-end and two-account isolation tests.
 6. Review security settings and only then prepare a release candidate.
+
+
+### 17. Official syllabus comparison and content readiness
+
+- Compared all 45 live topic names and descriptions with the official GATE 2027 CS syllabus PDF: https://gate2027.iitm.ac.in/static/doc/GATE2027_Syllabus/CS_GATE2027_Syllabus.pdf
+- The catalogue represents all ten CS sections and the four General Aptitude groups. The stored descriptions cover the official subtopic language, including generating functions, LU decomposition, K-map/tabular minimisation, I/O interrupts and DMA, pipeline hazards, greedy/DP/divide-and-conquer, pumping lemma, undecidability, compiler data-flow analyses, deadlock, B/B+ tree indexing, data-link error detection/MAC/Ethernet, CIDR, TCP, DNS and HTTP.
+- GATE 2027 syllabus is explicitly revised by the organizing institute. The current app must continue to show "Target GATE 2029" separately from "Current official syllabus: GATE 2027" until a GATE 2029 syllabus is published.
+- The PYQ index now contains 80 source references across all 45 topic groups, sourced from official 2021–2025 papers and official answer keys. This provides a first-pass topic entry point; it does not mean every subtopic has a PYQ reference or that question practice is scored inside the app.
+- The live database still contains zero published in-app assessment questions. If the product promise includes an in-app scored question bank, that remains a release blocker. If the first pilot explicitly accepts official PDF-based practice, label it clearly as source-linked practice rather than in-app question evaluation.
+
+### 18. Additional product logic fixes found during the UI and repository review
+
+- Topic-to-planner handoff now switches to the Plan page instead of trying to scroll to a hidden section.
+- Profile settings preserve the student's saved timezone instead of silently replacing it with the device timezone.
+- Daily study-time totals now count only recorded session minutes. Completing a task without recording a session no longer counts its estimated duration as actual study time.
+- Adding an already-scheduled topic to revision is disabled to avoid resetting its due date accidentally.
+- The practice confidence reflection was removed because it duplicated the topic confidence control and was not a scored practice action.
