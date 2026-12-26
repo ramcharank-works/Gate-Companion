@@ -41,7 +41,7 @@ export default function App() {
   const [branches, setBranches] = useState<ExamBranch[]>([]);
   const [onboardingName, setOnboardingName] = useState("");
   const [onboardingBranchId, setOnboardingBranchId] = useState("");
-  const [onboardingExamYear, setOnboardingExamYear] = useState("2027");
+  const [onboardingExamYear, setOnboardingExamYear] = useState("2029");
   const [dailyAvailableMinutes, setDailyAvailableMinutes] = useState("120");
   const [savingProfile, setSavingProfile] = useState(false);
   const [subjects, setSubjects] = useState<Subject[]>([]);
@@ -125,7 +125,7 @@ export default function App() {
           setBranches(branchRows);
           setOnboardingName(profileData?.display_name ?? String(session!.user.user_metadata?.display_name ?? session!.user.email?.split("@")[0] ?? ""));
           setOnboardingBranchId(profileData?.branch_id ?? activeBranch.id);
-          setOnboardingExamYear(String(profileData?.exam_year ?? 2027));
+          setOnboardingExamYear(String(profileData?.exam_year ?? 2029));
           setDailyAvailableMinutes(String(profileData?.daily_available_minutes ?? 120));
           setTaskDate(dateInTimezone(new Date().toISOString(),profileData?.timezone??Intl.DateTimeFormat().resolvedOptions().timeZone??"Asia/Kolkata"));
         }
@@ -135,7 +135,7 @@ export default function App() {
           .select("id, version_label, effective_year")
           .eq("branch_id", activeBranch.id)
           .eq("review_status", "published")
-          .lte("effective_year", profileData?.exam_year ?? 2027)
+          .lte("effective_year", profileData?.exam_year ?? 2029)
           .order("effective_year", { ascending: false })
           .limit(1)
           .maybeSingle();
@@ -568,7 +568,7 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
     const endDate = dateOffset(startDate,6);
     const { data: planData, error: planError } = await supabase.from("study_plans").insert({
       user_id: session.user.id,
-      title: `7-day GATE ${profile.exam_year ?? 2027} focus plan`,
+      title: `7-day GATE ${profile.exam_year ?? 2029} focus plan`,
       start_date: startDate,
       target_date: endDate,
       status: "active",
@@ -766,7 +766,7 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
             ))}
           </nav>
           <div className="page-view" data-page="today">
-          <span className="eyebrow"><span className="status-dot" /> YOUR TARGET: GATE {profile?.exam_year ?? 2027}{syllabusVersionLabel ? ` · CURRENT OFFICIAL SYLLABUS: ${syllabusVersionLabel}` : ""}</span>
+          <span className="eyebrow"><span className="status-dot" /> YOUR TARGET: GATE {profile?.exam_year ?? 2029}{syllabusVersionLabel ? ` · CURRENT OFFICIAL SYLLABUS: ${syllabusVersionLabel}` : ""}</span>
           <h1>{profile?.display_name ? `Welcome, ${profile.display_name.split(" ")[0]}.` : "Your preparation"}<br /><span>starts here.</span></h1>
           <p className="setup-copy">Signed in as <strong>{session.user.email}</strong>. Daily target: <strong>{profile?.daily_available_minutes ?? 120} minutes</strong>. Your progress is saved to your account.</p>
           <TodayGuide subjects={subjects} revisions={revisionItems} tasks={tasks} prerequisites={topicPrerequisites.map(item=>({topicId:item.topic_id,prerequisiteTopicId:item.prerequisite_topic_id,relationshipType:item.relationship_type}))} weakTopicIds={Array.from(questionAttempts.slice(0,20).reduce((map,attempt)=>{const questionRelation=attempt.assessment_questions;const topicId=Array.isArray(questionRelation)?questionRelation[0]?.topic_id:questionRelation?.topic_id;if(!topicId)return map;const current=map.get(topicId)??{total:0,correct:0};current.total+=1;if(attempt.is_correct)current.correct+=1;map.set(topicId,current);return map;},new Map<string,{total:number;correct:number}>())).filter(([,stats])=>stats.total>=2&&stats.correct/stats.total<0.5).map(([topicId])=>topicId)} today={today} dailyMinutes={profile?.daily_available_minutes ?? 120} timezone={profile?.timezone ?? "Asia/Kolkata"} onOpenTopic={openTopicStudy} onStartTask={(taskId)=>{const task=tasks.find(item=>item.id===taskId);if(!task)return;if(task.status==="in_progress"){const topic=subjects.flatMap(subject=>subject.topics).find(item=>item.id===task.topic_id);if(topic)openTopicStudy(topic,task.id);else{setActiveTaskId(task.id);setActivePage("plan");}}else void setTaskLifecycle(task,task.status==="paused"?"resume":"start");}} onAddRecommendation={addRecommendationTask} onShortenTask={shortenTask} onDeferTask={(taskId)=>{const task=tasks.find(item=>item.id===taskId);if(task)moveTaskToTomorrow(task);}} onGoToPractice={()=>setActivePage("practice")} />
@@ -815,9 +815,9 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
 
           </div>
           <div className="page-view" data-page="learn">
-          <div className="section-heading" id="syllabus"><div><span className="eyebrow">OFFICIAL SYLLABUS</span><h2>GATE {branches.find((branch) => branch.id === profile?.branch_id)?.code ?? "CS"} · Target {profile?.exam_year ?? 2027}</h2><p className="section-help">Using the latest published syllabus: {syllabusVersionLabel ?? "not available"}. {completedSubtopics}/{totalSubtopics} official subtopics completed.</p></div><span className="section-count">{subjects.length} subjects</span></div>
+          <div className="section-heading" id="syllabus"><div><span className="eyebrow">OFFICIAL SYLLABUS</span><h2>GATE {branches.find((branch) => branch.id === profile?.branch_id)?.code ?? "CS"} · Target {profile?.exam_year ?? 2029}</h2><p className="section-help">Using the latest published syllabus: {syllabusVersionLabel ?? "not available"}. {completedSubtopics}/{totalSubtopics} official subtopics completed.</p></div><span className="section-count">{subjects.length} subjects</span></div>
           {loadingSyllabus ? <p className="muted">Loading your syllabus…</p> : subjects.length === 0 ? (
-            <div className="empty-state"><h3>Syllabus is not available yet</h3><p>A published syllabus for GATE {profile?.exam_year ?? 2027} is not available for this paper yet. Your profile and study preferences are saved.</p></div>
+            <div className="empty-state"><h3>Syllabus is not available yet</h3><p>A published syllabus for GATE {profile?.exam_year ?? 2029} is not available for this paper yet. Your profile and study preferences are saved.</p></div>
           ) : (
             <div className="subject-list">
               {subjects.map((subject, index) => {
