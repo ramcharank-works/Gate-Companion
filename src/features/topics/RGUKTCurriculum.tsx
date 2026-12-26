@@ -48,8 +48,7 @@ export default function RGUKTCurriculum({ userId }: Props) {
           .order("sort_order"),
         supabase.from("academic_topic_mappings")
           .select("course_topic_id,gate_topic_id,relationship_type,mapping_note")
-          .eq("review_status", "published")
-          .in("relationship_type", ["direct", "partial", "university_only"]),
+          .eq("review_status", "published"),
         supabase.from("academic_topic_mappings")
           .select("gate_topic_id")
           .eq("review_status", "published")
