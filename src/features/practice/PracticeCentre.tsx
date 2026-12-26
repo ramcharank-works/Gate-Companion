@@ -243,10 +243,10 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
       ) : questions.length === 0 && !loading ? (
         <div className="practice-empty">
           <h3>No in-app question set is published yet</h3>
-          <p>Start with these topic-mapped previous-year question references. The original question stays in the official paper; open it, solve it, then check the official answer key.</p>
+          <p>No scored in-app questions are published for this topic yet. Use the official question references above to solve and check previous-year questions.</p>
           <a className="source-link" href="https://gate2027.iitm.ac.in/download" target="_blank" rel="noreferrer">Open official GATE question-paper archive ↗</a>
         </div>
-      
+      ) : !attemptId ? (
         <div className="practice-start"><p>Questions shown here are reviewed and source-labelled. Each attempt is saved separately from topic coverage.</p><button className="primary-button" type="button" disabled={busy || questions.length===0} onClick={startAttempt}>{busy ? "Starting…" : "Start quick check"}</button></div>
       ) : currentQuestion ? (
         <div className="practice-question">
