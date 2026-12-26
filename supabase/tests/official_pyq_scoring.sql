@@ -76,7 +76,7 @@ begin
   select * into v_result from public.evaluate_assessment_question_v2(v_attempt,v_q_mcq_2,'"A"'::jsonb);
   if v_result.is_correct or abs(v_result.marks_awarded + 0.666666667) > 0.000001 then raise exception 'Two-mark MCQ negative mark failed'; end if;
   insert into gc_scoring_results values('Two-mark MCQ incorrect',v_result.is_correct,v_result.marks_awarded,v_result.max_marks);
-end $;
+end $$;
 
 select * from gc_scoring_results order by case_name;
 rollback;
