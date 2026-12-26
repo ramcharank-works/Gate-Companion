@@ -94,7 +94,7 @@ select 'B',
 from claim;
 
 
-do $$
+do $test$
 declare
   v_a uuid;
   v_b uuid;
@@ -135,7 +135,7 @@ begin
   delete from public.question_bookmarks where user_id=v_a;
   get diagnostics v_rows = row_count;
   if v_rows <> 0 then raise exception 'Account B deleted Account A question bookmark'; end if;
-end $;
+end $test$;
 
 select * from gc_rls_results order by account;
 rollback;
