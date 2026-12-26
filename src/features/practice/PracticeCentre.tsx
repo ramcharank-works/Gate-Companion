@@ -18,6 +18,7 @@ type AssessmentQuestion = {
   marks: number;
   negative_marks: number;
   answer_key_url: string | null;
+  topics?: { name: string; description: string | null; sort_order: number } | { name: string; description: string | null; sort_order: number }[];
 };
 type AttemptHistory = { id: string; response: unknown; is_correct: boolean; marks_awarded: number; max_marks: number; answered_at: string; assessment_questions: { prompt: string } | { prompt: string }[] };
 type Evaluation = {
@@ -33,6 +34,7 @@ type Props = {
   onStudySession: (session: { id: string; task_id: string | null; topic_id: string | null; activity_type: "practice"; started_at: string; ended_at: string | null; duration_minutes: number; status: "completed"; notes: string | null }) => void;
   onAttemptSaved: () => void;
   onAddMistakeToRevision: (topic: Topic) => Promise<void> | void;
+  mixedMode?: boolean;
 };
 
 function optionParts(option: QuestionOption, index: number) {
@@ -46,7 +48,7 @@ function formatAnswer(value: unknown): string {
   return String(value ?? "No answer");
 }
 
-export default function PracticeCentre({ topic, userId, onStudySession, onAttemptSaved, onAddMistakeToRevision }: Props) {
+export default function PracticeCentre({ topic, userId, onStudySession, onAttemptSaved, onAddMistakeToRevision, mixedMode = false }: Props) {
   const [questions, setQuestions] = useState<AssessmentQuestion[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -81,15 +83,17 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
     setAttemptHistory([]);
     setBookmarkedIds([]);
     setError("");
-    if (!topic || !supabase) return () => { alive = false; };
+    if ((!topic && !mixedMode) || !supabase) return () => { alive = false; };
     setLoading(true);
     void (async () => {
       let questionQuery = supabase.from("assessment_questions")
-        .select("id,topic_id,subtopic_id,question_type,prompt,options,source_type,source_reference,source_url,answer_key_url,version,marks,negative_marks")
-        .eq("topic_id", topic.id)
+        .select("id,topic_id,subtopic_id,question_type,prompt,options,source_type,source_reference,source_url,answer_key_url,version,marks,negative_marks,topics!inner(name,description,sort_order)")
         .eq("review_status", "published")
         .order("created_at");
-      if (topic.subtopic_id) questionQuery = questionQuery.eq("subtopic_id", topic.subtopic_id);
+      if (topic) {
+        questionQuery = questionQuery.eq("topic_id", topic.id);
+        if (topic.subtopic_id) questionQuery = questionQuery.eq("subtopic_id", topic.subtopic_id);
+      }
       const { data, error: queryError } = await questionQuery;
       if (!alive) return;
       if (queryError) setError(queryError.message);
@@ -97,10 +101,12 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
       let historyQuery = supabase.from("question_attempts")
         .select("id,response,is_correct,marks_awarded,max_marks,answered_at,assessment_questions!inner(prompt,topic_id,subtopic_id)")
         .eq("user_id", userId)
-        .eq("assessment_questions.topic_id", topic.id)
         .order("answered_at", { ascending: false })
         .limit(10);
-      if (topic.subtopic_id) historyQuery = historyQuery.eq("assessment_questions.subtopic_id", topic.subtopic_id);
+      if (topic) {
+        historyQuery = historyQuery.eq("assessment_questions.topic_id", topic.id);
+        if (topic.subtopic_id) historyQuery = historyQuery.eq("assessment_questions.subtopic_id", topic.subtopic_id);
+      }
       const [bookmarkResult, historyResult] = await Promise.all([
         supabase.from("question_bookmarks").select("question_id").eq("user_id", userId),
         historyQuery,
@@ -133,13 +139,15 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
   }
 
   async function addMistakeToRevision() {
-    if (!topic || mistakeAdded) return;
-    await onAddMistakeToRevision(topic);
+    if (mistakeAdded || !currentQuestion) return;
+    const relation = Array.isArray(currentQuestion.topics) ? currentQuestion.topics[0] : currentQuestion.topics;
+    const targetTopic = topic ?? { id: currentQuestion.topic_id, name: relation?.name ?? "GATE topic", description: relation?.description ?? null, sort_order: relation?.sort_order ?? 0, status: "not_started" as const, confidence: null };
+    await onAddMistakeToRevision(targetTopic);
     setMistakeAdded(true);
   }
 
   async function startAttempt() {
-    if (!supabase || !topic || !userId || questions.length === 0) return;
+    if (!supabase || (!topic && !mixedMode) || !userId || questions.length === 0) return;
     setBusy(true);
     setError("");
     const { data, error: createError } = await supabase.from("assessment_attempts")
@@ -243,7 +251,7 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
   }
 
   async function finishAttempt() {
-    if (!supabase || !attemptId || !topic) return;
+    if (!supabase || !attemptId) return;
     setBusy(true);
     setError("");
     const { error: finishError } = await supabase.rpc("close_assessment_attempt", {
@@ -258,10 +266,10 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
     const duration = Math.max(1, Math.min(480, Math.ceil(((Date.now() - (startedAt ?? Date.now())) / 60000))));
     const { data: sessionData, error: sessionError } = await supabase.rpc("record_study_session", {
       p_task_id: null,
-      p_topic_id: topic.id,
+      p_topic_id: topic?.id ?? null,
       p_activity_type: "practice",
       p_duration_minutes: duration,
-      p_notes: "Completed a reviewed quick-check assessment.",
+      p_notes: topic ? "Completed a topic practice assessment." : "Completed a mixed-topic practice assessment.",
     });
     if (sessionError) setError(sessionError.message);
     else {
@@ -287,17 +295,17 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
     selectQuestion(questionIndex + 1);
   }
 
-  if (!topic) {
-    return <div className="practice-empty"><h3>Choose a syllabus topic</h3><p>Practice checks are attached to individual topics so the feedback stays relevant.</p></div>;
+  if (!topic && !mixedMode) {
+    return <div className="practice-empty"><h3>Choose a syllabus topic</h3><p>Choose a topic from Learn or open Mixed Practice to work across published questions.</p></div>;
   }
 
   return (
     <div className="practice-workspace">
       <div className="practice-workspace-heading">
-        <div><span className="eyebrow">TOPIC PRACTICE</span><h3>{topic.name}</h3></div>
+        <div><span className="eyebrow">{topic ? "TOPIC PRACTICE" : "MIXED PRACTICE"}</span><h3>{topic?.name ?? "Mixed practice"}</h3></div>
         <span className="practice-source-label">{questions.length} reviewed check{questions.length === 1 ? "" : "s"}</span>
       </div>
-      <section className="pyq-library" aria-label="Official GATE paper source references">
+      {topic && <section className="pyq-library" aria-label="Official GATE paper source references">
         <div className="pyq-library-heading">
           <strong>Official GATE paper references</strong>
           <span>{topicPyqs.length} source reference{topicPyqs.length===1?"":"s"} · not scored in app</span>
@@ -321,7 +329,7 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
                     <p>No subtopic-specific official question reference has been verified here. We will not guess a question number or attach an unrelated question.</p>
                   )}
                   <p className="pyq-source-note">These links open the original official papers and answer keys. They are source references only—not in-app questions, options or scored attempts. Topic mapping is an editorial guide, not a claim that every subtopic is covered.</p>
-      </section>
+      </section>}
       {loading ? <p className="muted">Loading reviewed checks…</p> : error && <p className="form-message error-message" role="alert">{error}</p>}
       {finished ? (
         <div className="practice-result"><strong>{score.toFixed(2)} / {questions.reduce((total, question) => total + Number(question.marks ?? 1), 0).toFixed(2)} marks</strong><p>Official GATE marking is applied to each checked answer, including MCQ negative marks. This is practice evidence, not a definitive mastery score.</p><button className="secondary-button" type="button" onClick={()=>{setFinished(false);setAttemptId(null);setQuestionIndex(0);setEvaluation(null);setScore(0);setResponsesByQuestion({});setEvaluationsByQuestion({});setAnsweredQuestionIds([]);setResponse("");setMultiResponse([]);}}>Try again</button></div>
