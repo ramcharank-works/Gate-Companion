@@ -220,7 +220,7 @@ export default function TopicSupport({ topicId, topicName, onOpenTopic }: Props)
           )}
         </div>
         <div className="topic-support-column">
-          <strong>College-course connection</strong>
+          <strong>Related university subjects</strong>
           {courseMappings.length > 0 ? courseMappings.map(item => {
             const courseTopic = item.courseTopic;
             const course = courseTopic?.courseUnit;
@@ -242,7 +242,7 @@ export default function TopicSupport({ topicId, topicName, onOpenTopic }: Props)
             );
           }) : (
             <div className="topic-support-empty">
-              <p>No verified RGUKT curriculum connection has been published for this topic yet. We only show connections checked against the relevant academic-year source.</p>
+              <p>No verified match to a university subject is available for this topic yet. This does not affect your GATE syllabus or preparation.</p>
             </div>
           )}
         </div>
