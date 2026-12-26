@@ -435,3 +435,35 @@ A review of `evaluate_assessment_question` found that multi-select answers were 
 - Daily study-time totals now count only recorded session minutes. Completing a task without recording a session no longer counts its estimated duration as actual study time.
 - Adding an already-scheduled topic to revision is disabled to avoid resetting its due date accidentally.
 - The practice confidence reflection was removed because it duplicated the topic confidence control and was not a scored practice action.
+
+
+### 19. GATE 2026 source map and interactive bank status
+
+- Added 55 selected official 2026 references in `src/features/practice/pyqReferences.ts`: CS-1 and CS-2 papers, mapped to 31 current topic groups. Each entry carries the official paper URL, official final answer-key URL, paper session, question number, PDF page, type, marks and a short concept label.
+- The 2026 source index is a selected first pass, not an exhaustive index of every question in both papers.
+- Seeded 18 official GATE 2026 CS-1 questions into `public.assessment_questions`: 9 MCQ, 5 MSQ, 4 NAT. All 18 have private answer keys and official answer-key links. Original question wording and options are not copied into the app; students open the official PDF and submit their option label or numerical answer.
+- Official answer key rows remain in `gc_private.assessment_question_keys`. The table has RLS enabled and no client policies; authenticated users have no schema usage or direct SELECT privilege.
+- New fields `marks`, `negative_marks`, and `answer_key_url` support official exam marking. Negative marks retain 9 decimal places for the one-third/two-thirds penalty representation.
+- Added `evaluate_assessment_question_v2`, which checks the caller's active attempt ownership, published question, private key, response shape and duplicate submission. It awards full marks for correct MCQ/MSQ/NAT answers, applies MCQ negative marking, requires exact MSQ option sets (no partial credit), and accepts NAT values only inside the official answer range.
+- The answer-key URL is returned only after evaluation in the UI; the private key itself is never selected by the client.
+- Added repeatable rollback-only SQL scripts under `supabase/tests/`: `official_pyq_scoring.sql`, `connected_student_workflow.sql`, and `student_data_isolation.sql`.
+
+### 20. Verified test results
+
+- `official_pyq_scoring.sql`: passed six cases — MCQ correct, MCQ incorrect with one-third penalty, MSQ exact set with order independence, MSQ partial set scored zero, NAT in-range, NAT out-of-range.
+- `connected_student_workflow.sql`: passed one synthetic authenticated flow — profile, topic progress, submitted assessment, evaluated question, 25-minute study session, revision review, next interval and revision event. The `good` review advanced the interval from one day to two days. The transaction rolled back.
+- `student_data_isolation.sql`: passed two synthetic authenticated accounts across profile, topic progress, assessment attempts, question attempts, study sessions, revision items and revision history. Each account saw only its own row in every table. The transaction rolled back; no temporary test users remain.
+- CI run 102 passed on commit `edf4dd22c1be10d2bc7b5fa32b32b62ec451d4d1`: domain tests, TypeScript and production build. A subsequent documentation-only commit updated the release plan.
+- These database tests do not replace real browser E2E testing with two separate real test accounts. The project currently has one real Auth user, so no real second account was available.
+
+### 21. Resource and security status after the latest audit
+
+- Resource catalogue: 45 rows, 44 published, one retired, 16 unique URLs.
+- Exact guidance now points to NPTEL Computer Networks Weeks 1–12, Operating System Fundamentals lecture numbers, compiler Weeks 2–12, DBMS Weeks 1–8, C Weeks 1–6, architecture Weeks 1–11, Automata Weeks 1–12, and MIT OCW lecture/unit references where verified.
+- The Operating System Fundamentals page's course-week labels and lesson titles are not perfectly aligned for some topics; descriptions use lecture numbers where that avoids a misleading week pointer.
+- General Aptitude still needs stronger actual teaching resources; the official syllabus is identified as a scope reference only.
+- Data Flow Analysis has no published resource until a precise course/lesson source is verified.
+- Supabase security advisor currently reports five authenticated-callable SECURITY DEFINER functions, including the new evaluator. The new function is owned by postgres, has an empty search_path, checks auth.uid() and caller-owned active attempts, reads the answer key only from the private schema, rejects duplicate answers, and is executable by authenticated only (not anon or PUBLIC). This warning is intentional for an RPC that must evaluate a private key, but it remains part of the release review.
+- The private answer-key table has RLS enabled with no client policy and is not directly readable by authenticated or anon.
+- Leaked-password protection remains disabled. The current connected Supabase tools do not expose the Auth setting to enable it; public release remains blocked until an administrator enables it.
+- Production remains untouched; PR #2 remains draft/open.
