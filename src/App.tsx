@@ -338,7 +338,7 @@ export default function App() {
 
   function openPractice(topic: Topic) {
     setPracticeTopic(topic);
-    document.getElementById("practice")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setActivePage("practice");
   }
 
   async function refreshQuestionAttempts() {
@@ -534,7 +534,7 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
       if(existing)setTasks(current=>current.some(task=>task.id===existing.id)?current:[existing as StudyTask,...current]);
     }
     setSavingTask(false);
-    document.getElementById("planner")?.scrollIntoView({behavior:"smooth",block:"start"});
+    setActivePage("plan");
   }
 
   async function shortenTask(taskId:string,minutes:number) {
@@ -756,10 +756,10 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
             ))}
           </nav>
           <div className="page-view" data-page="today">
-          <span className="eyebrow"><span className="status-dot" /> STUDENT SPACE · TARGET GATE {profile?.exam_year ?? 2027}{syllabusVersionLabel ? ` · SYLLABUS ${syllabusVersionLabel}` : ""}</span>
+          <span className="eyebrow"><span className="status-dot" /> YOUR TARGET: GATE {profile?.exam_year ?? 2027}{syllabusVersionLabel ? ` · CURRENT OFFICIAL SYLLABUS: ${syllabusVersionLabel}` : ""}</span>
           <h1>{profile?.display_name ? `Welcome, ${profile.display_name.split(" ")[0]}.` : "Your preparation"}<br /><span>starts here.</span></h1>
           <p className="setup-copy">Signed in as <strong>{session.user.email}</strong>. Daily target: <strong>{profile?.daily_available_minutes ?? 120} minutes</strong>. Your progress is saved to your account.</p>
-          <TodayGuide subjects={subjects} revisions={revisionItems} tasks={tasks} prerequisites={topicPrerequisites.map(item=>({topicId:item.topic_id,prerequisiteTopicId:item.prerequisite_topic_id,relationshipType:item.relationship_type}))} weakTopicIds={Array.from(questionAttempts.slice(0,20).reduce((map,attempt)=>{const questionRelation=attempt.assessment_questions;const topicId=Array.isArray(questionRelation)?questionRelation[0]?.topic_id:questionRelation?.topic_id;if(!topicId)return map;const current=map.get(topicId)??{total:0,correct:0};current.total+=1;if(attempt.is_correct)current.correct+=1;map.set(topicId,current);return map;},new Map<string,{total:number;correct:number}>())).filter(([,stats])=>stats.total>=2&&stats.correct/stats.total<0.5).map(([topicId])=>topicId)} today={today} dailyMinutes={profile?.daily_available_minutes ?? 120} timezone={profile?.timezone ?? "Asia/Kolkata"} onOpenTopic={openTopicStudy} onStartTask={(taskId)=>{const task=tasks.find(item=>item.id===taskId);if(!task)return;if(task.status==="in_progress"){const topic=subjects.flatMap(subject=>subject.topics).find(item=>item.id===task.topic_id);if(topic)openTopicStudy(topic,task.id);else{setActiveTaskId(task.id);document.getElementById("planner")?.scrollIntoView({behavior:"smooth",block:"start"});}}else void setTaskLifecycle(task,task.status==="paused"?"resume":"start");}} onAddRecommendation={addRecommendationTask} onShortenTask={shortenTask} onDeferTask={(taskId)=>{const task=tasks.find(item=>item.id===taskId);if(task)moveTaskToTomorrow(task);}} onGoToPractice={()=>setActivePage("practice")} />
+          <TodayGuide subjects={subjects} revisions={revisionItems} tasks={tasks} prerequisites={topicPrerequisites.map(item=>({topicId:item.topic_id,prerequisiteTopicId:item.prerequisite_topic_id,relationshipType:item.relationship_type}))} weakTopicIds={Array.from(questionAttempts.slice(0,20).reduce((map,attempt)=>{const questionRelation=attempt.assessment_questions;const topicId=Array.isArray(questionRelation)?questionRelation[0]?.topic_id:questionRelation?.topic_id;if(!topicId)return map;const current=map.get(topicId)??{total:0,correct:0};current.total+=1;if(attempt.is_correct)current.correct+=1;map.set(topicId,current);return map;},new Map<string,{total:number;correct:number}>())).filter(([,stats])=>stats.total>=2&&stats.correct/stats.total<0.5).map(([topicId])=>topicId)} today={today} dailyMinutes={profile?.daily_available_minutes ?? 120} timezone={profile?.timezone ?? "Asia/Kolkata"} onOpenTopic={openTopicStudy} onStartTask={(taskId)=>{const task=tasks.find(item=>item.id===taskId);if(!task)return;if(task.status==="in_progress"){const topic=subjects.flatMap(subject=>subject.topics).find(item=>item.id===task.topic_id);if(topic)openTopicStudy(topic,task.id);else{setActiveTaskId(task.id);setActivePage("plan");}}else void setTaskLifecycle(task,task.status==="paused"?"resume":"start");}} onAddRecommendation={addRecommendationTask} onShortenTask={shortenTask} onDeferTask={(taskId)=>{const task=tasks.find(item=>item.id===taskId);if(task)moveTaskToTomorrow(task);}} onGoToPractice={()=>setActivePage("practice")} />
           </div>
           <div className="page-view" data-page="plan">
           <section className="weekly-plan" id="roadmap">
