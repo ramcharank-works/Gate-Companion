@@ -67,9 +67,8 @@ select
   'Official GATE answer key reference. A worked solution is not included in this source-linked practice entry.',
   'https://gate2026.iitg.ac.in/doc/download/2026/Keys/CS1_Keys.pdf'
 from seed s
-join public.assessment_questions q
+join inserted q
   on q.source_reference = 'GATE 2026 CS-1 · Q' || s.question_number
-where q.source_type = 'official_pyq'
 on conflict (question_id) do update set
   answer_key = excluded.answer_key,
   explanation = excluded.explanation,
