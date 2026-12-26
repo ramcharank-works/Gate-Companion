@@ -804,3 +804,32 @@ input::placeholder, textarea::placeholder { color: #78838f; opacity: 1; }
     width: 100%;
   }
 }
+
+
+.practice-question-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin: 8px 0 12px;
+}
+.practice-history {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+.practice-history-list { display: grid; gap: 8px; }
+.practice-history-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0,1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.practice-history-row > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+.practice-history-row small { color: var(--text-muted); white-space: nowrap; }
+.history-correct { color: var(--success); font-size: 12px; font-weight: 650; }
+.history-incorrect { color: var(--danger); font-size: 12px; font-weight: 650; }
+@media (max-width: 600px) {
+  .practice-history-row { grid-template-columns: 76px minmax(0,1fr); }
+  .practice-history-row small { grid-column: 2; white-space: normal; }
+}
