@@ -9,7 +9,7 @@ import { transitionTask } from "./domain/planning/taskLifecycle";
 
 type AuthMode = "login" | "signup" | "reset";
 type TopicStatus = "not_started" | "learning" | "completed";
-type Topic = { id: string; code: string | null; parent_id: string | null; node_type: "topic" | "subtopic"; name: string; description: string | null; sort_order: number; status: TopicStatus; confidence: number | null; subtopics: Topic[] };
+type Topic = { id: string; code: string | null; parent_id: string | null; node_type: "topic" | "subtopic"; name: string; description: string | null; sort_order: number; status: TopicStatus; confidence: number | null; subtopics: Topic[]; subtopic_id?: string | null };
 type Subject = { id: string; name: string; sort_order: number; topics: Topic[] };
 type Profile = { display_name: string | null; exam_year: number | null; branch_id: string | null; daily_available_minutes: number | null; timezone?: string };
 type ExamBranch = { id: string; code: string; name: string };
@@ -171,7 +171,6 @@ export default function App() {
           (progressResult.data ?? []).map((row: { topic_id: string; status: TopicStatus; confidence: number | null }) => [row.topic_id, { status: row.status, confidence: row.confidence }] as [string, { status: TopicStatus; confidence: number | null }]),
         );
         const rawTopics = topicResult.data ?? [];
-        const topicRowsById = new Map(rawTopics.map((row: { id: string; subject_id: string; parent_id: string | null; code: string | null; node_type: "topic" | "subtopic"; name: string; description: string | null; sort_order: number }) => [row.id, row]));
         const childrenByParent = new Map<string, Topic[]>();
         for (const row of rawTopics) {
           if (!row.parent_id) continue;
@@ -342,6 +341,11 @@ export default function App() {
 
   function openPractice(topic: Topic) {
     setPracticeTopic(topic);
+    setActivePage("practice");
+  }
+
+  function openSubtopicPractice(parent: Topic, subtopic: Topic) {
+    setPracticeTopic({ ...subtopic, id: parent.id, parent_id: parent.id, node_type: "subtopic", subtopic_id: subtopic.id, subtopics: [] });
     setActivePage("practice");
   }
 
@@ -811,7 +815,7 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
 
           </div>
           <div className="page-view" data-page="learn">
-          <div className="section-heading" id="syllabus"><div><span className="eyebrow">OFFICIAL SYLLABUS</span><h2>GATE {branches.find((branch) => branch.id === profile?.branch_id)?.code ?? "CS"} · Target {profile?.exam_year ?? 2027}</h2><p className="section-help">Using the latest published syllabus: {syllabusVersionLabel ?? "not available"}.</p></div><span className="section-count">{subjects.length} subjects</span></div>
+          <div className="section-heading" id="syllabus"><div><span className="eyebrow">OFFICIAL SYLLABUS</span><h2>GATE {branches.find((branch) => branch.id === profile?.branch_id)?.code ?? "CS"} · Target {profile?.exam_year ?? 2027}</h2><p className="section-help">Using the latest published syllabus: {syllabusVersionLabel ?? "not available"}. {completedSubtopics}/{totalSubtopics} official subtopics completed.</p></div><span className="section-count">{subjects.length} subjects</span></div>
           {loadingSyllabus ? <p className="muted">Loading your syllabus…</p> : subjects.length === 0 ? (
             <div className="empty-state"><h3>Syllabus is not available yet</h3><p>A published syllabus for GATE {profile?.exam_year ?? 2027} is not available for this paper yet. Your profile and study preferences are saved.</p></div>
           ) : (
@@ -840,6 +844,7 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
                           <div className="topic-subtopic-heading">Official syllabus subtopics</div>
                           {topic.subtopics.map((subtopic) => <div className="topic-subtopic-row" key={subtopic.id}>
                             <span>{subtopic.name}</span>
+                            <button className="topic-study-link" type="button" onClick={() => openSubtopicPractice(topic, subtopic)}>Practise</button>
                             <select aria-label={`Progress for ${subtopic.name}`} value={subtopic.status} disabled={savingTopic === subtopic.id} onChange={(event) => updateTopicStatus(subtopic, event.target.value as TopicStatus)}>
                               <option value="not_started">Not started</option>
                               <option value="learning">Learning</option>
