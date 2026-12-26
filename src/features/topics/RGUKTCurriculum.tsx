@@ -126,7 +126,7 @@ export default function RGUKTCurriculum({ userId }: Props) {
       <p className="section-help">This is your university-course progress. It is stored separately from GATE syllabus completion and never changes your GATE progress.</p>
       <div className="rgukt-summary-stats">
         <span><strong>{grouped.length}</strong> mapped courses</span>
-        <span><strong>{topics.length}</strong> course units</span>
+        <span><strong>{topics.length}</strong> course topics</span>
         <span><strong>{learning}</strong> in progress</span>
         <span><strong>{universityOnly.length}</strong> university-only units</span>
         <span><strong>{supplementRows.length}</strong> GATE topics need separate preparation</span>
@@ -174,7 +174,7 @@ export default function RGUKTCurriculum({ userId }: Props) {
           </div>
         </>
       )}
-      <p className="rgukt-source-note">Source: RGUKT B.Tech CSE AY 2026–27 curriculum PDF supplied for this project. Laboratory courses are excluded. The Computer Networks course-code discrepancy is not silently mapped.</p>
+      <p className="rgukt-source-note">Source: RGUKT B.Tech CSE AY 2026–27 curriculum PDF supplied for this project. Laboratory courses are excluded. This is the verified GATE-relevant core-course subset, not yet the complete non-lab university course catalogue. The Computer Networks course-code discrepancy is not silently mapped.</p>
     </section>
   );
 }
