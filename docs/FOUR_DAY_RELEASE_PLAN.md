@@ -29,7 +29,7 @@
 ## Day 2 — 27 December: syllabus, PYQ and resource integrity
 
 - Verify all 45 topic records against the official GATE 2027 CSE syllabus PDF, including subject grouping and topic wording.
-- Extend PYQ mapping across older official papers where a topic has no verified reference in the first-pass index.
+- Verify all 80 current mappings against the official PDFs and answer keys; add more year/session references where they improve coverage and correct any mapping mismatch.
 - Record exact year, paper/session, question number, PDF page, question type, marks, official paper URL, and official answer-key URL.
 - Mark a topic as having no verified PYQ only after checking the selected official archive; never invent a question number or map an unrelated question.
 - Review every resource URL and its topic fit. A published row is not automatically a good topic-specific resource.
@@ -75,7 +75,7 @@ Test empty, loading, error, slow-network, expired-session, and retry states. Pre
 
 - 45 GATE CSE topics are present.
 - 45 published resource rows exist, but they point to 14 unique URLs. They are not 45 independent courses or 45 fully topic-specific lesson links.
-- There are currently zero published in-app assessment questions and zero saved question attempts.
+- There are currently zero published in-app assessment questions and zero saved question attempts. The 80-item source index is not an in-app scored question bank.
 - There are currently zero saved study sessions and zero imported university curriculum/course mappings.
 - The assessment and study workflows exist in code, but empty tables mean those workflows have not yet been proven through a real student journey.
 
