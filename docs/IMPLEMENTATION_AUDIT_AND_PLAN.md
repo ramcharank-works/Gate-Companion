@@ -365,3 +365,56 @@ A review of `evaluate_assessment_question` found that multi-select answers were 
 6. Keep the question bank and RGUKT curriculum unpublished until their human-review/owner-input gates are met.
 
 **Release decision:** CI and preview deployment checks pass, but the product is not yet signed off for public release. Do not merge PR #2 or deploy production until authenticated and cross-account tests are completed and the owner approves.
+
+
+## 16. Four-day release audit (2026-12-26)
+
+### Product changes made during this pass
+- Replaced the long in-page anchor workspace with seven separate page views: Today, Plan, Learn, Practice, Revise, Progress, Settings.
+- Mobile bottom navigation shows all seven destinations without sideways dragging. Planner filters wrap instead of requiring horizontal scroll.
+- Cross-feature actions now switch to the relevant page.
+- Removed the empty university-course mapping panel from the student study space. The database model remains intact; no academic or student records were deleted.
+- Removed the duplicate confidence reflection from Practice. Confidence remains a separate topic-progress signal.
+- Replaced the empty Practice fallback with a topic-mapped index of official GATE previous-year paper and answer-key references.
+- Changed the resource section label from "Reviewed resources" to "Study resources" so the interface does not overstate the depth of review.
+
+### PYQ index status
+- Added `src/features/practice/pyqReferences.ts` with first-pass topic mappings to official GATE 2025 CS-1, 2024 CS-1, and 2023 CS question papers and official answer keys.
+- The index stores provenance and mapping metadata only. It does not copy full question text or options from the official papers.
+- The source PDF remains the authoritative question; the linked official answer key remains the authoritative key.
+- This is not yet a scored in-app PYQ bank. The live database still has zero published assessment questions and zero question attempts.
+- Topic mapping is not exhaustive. Topics without a verified match must show an honest empty state; do not attach an unrelated question just to fill every row.
+- Official archive: https://gate2027.iitm.ac.in/download
+- Official syllabus and paper archive: https://gate2027.iitm.ac.in/exam_papers_and_syllabus
+
+### Resource audit findings
+- The database has 45 published topic-resource rows but only 14 unique URLs. This is a useful starting library, not 45 independently authored or topic-specific courses.
+- MIT OCW 6.006, 6.042J, 18.06, 18.01SC, and 18.600 are live official course pages with relevant undergraduate materials.
+- NPTEL Introduction to Programming in C (IIT Kanpur) and Introduction to Automata, Languages and Computation (IIT Kharagpur) are live course pages.
+- NPTEL Digital Circuits (IIT Kharagpur) explicitly says it is primarily designed around GATE ECE. It overlaps with CSE digital-logic topics but should be labelled supplementary, not presented as a CSE-specific primary course.
+- The current OS resource description itself says to use a dedicated file-systems reference for the File Systems topic.
+- General Aptitude currently points to the official syllabus PDF. That is a scope reference, not a complete teaching resource.
+- Network topics share one broad Computer Networks course page; exact lesson/week pointers still need verification.
+- Resource descriptions should point students to the relevant week, lecture, chapter, or course-outline section wherever the source supports it.
+
+### Syllabus truth
+- The app's target year and syllabus version are separate values. A student targeting GATE 2029 currently uses the latest officially published GATE 2027 syllabus as the working syllabus.
+- Do not label the current catalogue as an official GATE 2029 syllabus until that version is officially released.
+- Verify the 45 stored topic names and descriptions against the official GATE 2027 CSE syllabus PDF before final release.
+
+### Reliability and security truth
+- Existing domain CI has 43 passing tests covering recommendation, planning, task lifecycle, and revision scheduling.
+- A first build after the PYQ/UI edits exposed two JSX errors; both were corrected. CI run 75 subsequently passed on commit `e3627129ecfc13b3904d5ae049d9c3ad583f8c57`.
+- A later resource-label-only change triggered CI run 76; confirm its final status before treating the latest branch head as green.
+- No production merge or production deployment was performed.
+- The PR remains a draft and must not be merged until authenticated two-account isolation and full student-journey tests pass.
+- Four SECURITY DEFINER functions still appear in the Supabase advisor. Their owner, empty search_path, authenticated-only execute grants, and caller ownership checks were inspected earlier; do not weaken or remove those controls as a shortcut.
+- Leaked-password protection and the authenticated E2E/two-account checks remain release gates.
+
+### Current execution order
+1. Finish the seven-page mobile layout and confirm no horizontal dragging or clipping.
+2. Finish the PYQ reference map, explicitly documenting coverage gaps.
+3. Audit every study resource for reachability and topic-level fit; add direct lesson/week pointers.
+4. Verify the official 2027 syllabus mapping.
+5. Run authenticated end-to-end and two-account isolation tests.
+6. Review security settings and only then prepare a release candidate.
