@@ -323,7 +323,7 @@ export default function App() {
   async function saveProfileSettings(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();if(!supabase||!session?.user)return;const minutes=Number(dailyAvailableMinutes);
     if(!onboardingName.trim()||!Number.isInteger(minutes)||minutes<30||minutes>600){setError("Enter a name and a daily target between 30 and 600 minutes.");return;}
-    setSavingProfile(true);setError("");const {data,error:err}=await supabase.from("student_profiles").upsert({id:session.user.id,display_name:onboardingName.trim(),branch_id:onboardingBranchId,exam_year:Number(onboardingExamYear),daily_available_minutes:minutes,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"Asia/Kolkata",updated_at:new Date().toISOString()}).select("display_name,exam_year,branch_id,daily_available_minutes,timezone").single();
+    setSavingProfile(true);setError("");const {data,error:err}=await supabase.from("student_profiles").upsert({id:session.user.id,display_name:onboardingName.trim(),branch_id:onboardingBranchId,exam_year:Number(onboardingExamYear),daily_available_minutes:minutes,timezone:profile?.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||"Asia/Kolkata",updated_at:new Date().toISOString()}).select("display_name,exam_year,branch_id,daily_available_minutes,timezone").single();
     if(err)setError(err.message);else{setProfile(data as Profile);setTaskDate(dateInTimezone(new Date().toISOString(),data.timezone??"Asia/Kolkata"));setSettingsOpen(false);}setSavingProfile(false);
   }
 
@@ -391,7 +391,7 @@ export default function App() {
     setTaskMinutes("25");
     setEditingTaskId(null);
     setSelectedTopic(null);
-    document.getElementById("planner")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setActivePage("plan");
   }
 
   const formatFocusTime = (seconds: number) => {
@@ -689,7 +689,7 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
   const visibleTasks=tasks.filter(t=>t.status!=="cancelled"&&(plannerTab==="completed"?t.status==="completed":t.status!=="completed"&&(plannerTab==="overdue"?t.scheduled_date<today:plannerTab==="upcoming"?t.scheduled_date>today:t.scheduled_date===today)));
   const todayTasks=tasks.filter(t=>t.scheduled_date===today&&t.status!=="cancelled");
   const plannedMinutes=todayTasks.reduce((n,t)=>n+(t.estimated_minutes??0),0);
-  const completedMinutes=todayTasks.filter(t=>t.status==="completed").reduce((n,t)=>n+(t.actual_minutes??t.estimated_minutes??0),0);
+  const completedMinutes=todayTasks.reduce((n,t)=>n+(t.actual_minutes??0),0);
   const dailyPercent=plannedMinutes?Math.min(100,Math.round(completedMinutes/plannedMinutes*100)):0;
   const title = mode === "signup" ? "Create your account" : mode === "reset" ? "Reset your password" : "Welcome back";
   const submitLabel = mode === "signup" ? "Create account" : mode === "reset" ? "Send reset link" : "Sign in";
@@ -841,7 +841,7 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
           <div className="page-view" data-page="plan">
           <section className="planner-section" id="planner">
             <div className="section-heading"><div><span className="eyebrow">TURN PLANS INTO ACTION</span><h2>Study Planner</h2></div><span className="section-count">{tasks.filter(task=>task.status!=="cancelled").length} active tasks</span></div>
-            <div className="planner-summary"><div className="planner-summary-top"><div><span className="eyebrow">TODAY'S STUDY TIME</span><strong>{completedMinutes} <small>/ {plannedMinutes} min</small></strong></div><span className="planner-percent">{dailyPercent}%</span></div><div className="progress-track"><span style={{width:`${dailyPercent}%`}}/></div><p>{plannedMinutes?Math.max(0,plannedMinutes-completedMinutes)+" minutes remaining from today's plan":"Add your first task to build today's plan."}</p></div>
+            <div className="planner-summary"><div className="planner-summary-top"><div><span className="eyebrow">STUDY TIME LOGGED TODAY</span><strong>{completedMinutes} <small>/ {plannedMinutes} min</small></strong></div><span className="planner-percent">{dailyPercent}%</span></div><div className="progress-track"><span style={{width:`${dailyPercent}%`}}/></div><p>{plannedMinutes?Math.max(0,plannedMinutes-completedMinutes)+" minutes remaining from today's plan":"Add your first task to build today's plan."}</p></div>
             <form id="planner-form" className="task-form" onSubmit={saveTask}>
               <div className="task-form-heading"><strong>{editingTaskId?"Edit study task":"Quick add a task"}</strong><span>5–480 minutes</span></div>
               <label>Task title<input value={taskTitle} onChange={e=>setTaskTitle(e.target.value)} placeholder="e.g. Practise linked list problems" maxLength={120} required/></label>
