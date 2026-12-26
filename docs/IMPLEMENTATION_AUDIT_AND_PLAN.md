@@ -477,3 +477,12 @@ A review of `evaluate_assessment_question` found that multi-select answers were 
 - Expanded the rollback-only marking test to seven cases, including the two-mark MCQ two-thirds penalty and an actual two-mark NAT accepted-range test (4.25 accepted; 4.27 rejected).
 - Current test script `supabase/tests/official_pyq_scoring.sql` passed all seven cases against the live project; all fixture records were rolled back.
 - The 64 references remain a selected index, not a complete question-by-question catalogue of both 2026 sessions. The scored bank remains the 27 verified CS-1 questions; CS-2 is source-linked only at this stage.
+
+
+### 23. Latest build and preview
+
+- CI run 111 passed on app commit `48cac527c1ff5b3d46700faa54e741de977e5f08`: domain tests, TypeScript and production build.
+- Vercel preview for that app commit is READY and the root route returned HTTP 200:
+  https://gate-companion-opcc83986-ramcharank-works.vercel.app/
+- The subsequent commit `5530c644c059e4ab8865e73993238551c1ca86f6` updates only the four-day plan document; no application code changed after the tested app commit.
+- Manual mobile viewport and authenticated browser journey remain pending. The HTTP 200 check verifies deployment availability, not the signed-in experience.
