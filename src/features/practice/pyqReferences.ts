@@ -26,12 +26,17 @@ const key2026CS2 = "https://gate2026.iitg.ac.in/doc/download/2026/Keys/CS2_Keys.
 function ref(
   id: string, topicName: string, year: number, questionNumber: number, pdfPage: number,
   questionType: PyqReference["questionType"], marks: 1 | 2, concept: string,
+  paperVariant?: "CS-1" | "CS-2",
 ): PyqReference {
-  const source = year === 2025
-    ? { paper: "CS-1", paperUrl: paper2025, answerKeyUrl: key2025 }
-    : year === 2024
-      ? { paper: "CS-1", paperUrl: paper2024, answerKeyUrl: key2024 }
-      : { paper: "CS", paperUrl: paper2023, answerKeyUrl: key2023 };
+  const source = year === 2026
+    ? paperVariant === "CS-2"
+      ? { paper: "CS-2", paperUrl: paper2026CS2, answerKeyUrl: key2026CS2 }
+      : { paper: "CS-1", paperUrl: paper2026CS1, answerKeyUrl: key2026CS1 }
+    : year === 2025
+      ? { paper: "CS-1", paperUrl: paper2025, answerKeyUrl: key2025 }
+      : year === 2024
+        ? { paper: "CS-1", paperUrl: paper2024, answerKeyUrl: key2024 }
+        : { paper: "CS", paperUrl: paper2023, answerKeyUrl: key2023 };
   return { id, topicName, year, questionNumber, pdfPage, questionType, marks, concept, ...source };
 }
 
