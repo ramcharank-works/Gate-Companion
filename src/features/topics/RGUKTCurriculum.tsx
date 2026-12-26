@@ -149,7 +149,9 @@ export default function RGUKTCurriculum({ userId }: Props) {
                     return <article className="rgukt-course-topic" key={topic.id}>
                       <div className="rgukt-course-topic-copy">
                         <strong>{topic.name}</strong>
+                        {topic.description && <p className="rgukt-course-topic-description">{topic.description}</p>}
                         <small>{linked.length ? linked.map((mapping) => `${mapping.relationship_type === "direct" ? "Direct" : "Partial"} · ${gateName.get(mapping.gate_topic_id ?? "") ?? "GATE topic"}`).join(" · ") : universityOnlyItem ? "University-only content · no direct GATE CSE match" : "No verified GATE mapping"}</small>
+                        {links.some((mapping) => mapping.mapping_note) && <p className="rgukt-course-topic-mapping-note">{links.map((mapping) => mapping.mapping_note).filter(Boolean).join(" ")}</p>}
                       </div>
                       <select aria-label={`RGUKT progress for ${topic.name}`} value={progress[topic.id] ?? "not_started"} disabled={savingId === topic.id} onChange={(event) => void updateProgress(topic.id, event.target.value as Progress["status"])}>
                         <option value="not_started">Not started</option>
@@ -174,7 +176,7 @@ export default function RGUKTCurriculum({ userId }: Props) {
           </div>
         </>
       )}
-      <p className="rgukt-source-note">Source: RGUKT B.Tech CSE AY 2026–27 curriculum PDF supplied for this project. Laboratory courses are excluded. This is the verified GATE-relevant core-course subset, not yet the complete non-lab university course catalogue. The Computer Networks course-code discrepancy is not silently mapped.</p>
+      <p className="rgukt-source-note">Source: RGUKT B.Tech CSE AY 2026–27 curriculum PDF supplied for this project. Laboratory-only courses are excluded. The catalogue is being expanded from verified theory units; topics without a confirmed GATE match remain clearly marked as university-only instead of being forced into the GATE syllabus.</p>
     </section>
   );
 }
