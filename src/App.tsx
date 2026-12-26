@@ -832,7 +832,7 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
                     </button>
                     {isExpanded && <div className="topic-list">
                       {subject.topics.map((topic) => (
-                        <div className="topic-row" key={topic.id}>
+                        <div className="topic-topic-group" key={topic.id}><div className="topic-row">
                           <div className="topic-copy"><strong>{topic.name}</strong>{topic.description && <p>{topic.description}</p>}<div className="topic-inline-actions"><button className="topic-study-link" type="button" onClick={() => openTopicStudy(topic)}>Open study space ↗</button><button className="topic-study-link" type="button" disabled={savingRevision===topic.id || revisionItems.some(item=>item.topic_id===topic.id)} onClick={() => scheduleRevision(topic)}>{revisionItems.some(item=>item.topic_id===topic.id)?"Saved for revision":"Add to revision +"}</button><button className="topic-study-link" type="button" onClick={() => openPractice(topic)}>Practise ↗</button></div></div>
                           <select aria-label={`Progress for ${topic.name}`} value={topic.status} disabled={savingTopic === topic.id} onChange={(event) => updateTopicStatus(topic, event.target.value as TopicStatus)}>
                             <option value="not_started">Not started</option>
@@ -851,7 +851,7 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
                               <option value="completed">Studied</option>
                             </select>
                           </div>)}
-                        </div>}
+                        </div>}</div>
                       ))}
                     </div>}
                   </article>
