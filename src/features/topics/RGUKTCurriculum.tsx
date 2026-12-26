@@ -138,7 +138,7 @@ export default function RGUKTCurriculum({ userId }: Props) {
               const done = group.topics.filter((topic) => progress[topic.id] === "completed").length;
               return <details className="rgukt-course" key={group.id}>
                 <summary>
-                  <span><strong>{group.unit.course_name}</strong><small>{group.unit.course_code ?? "Course code unavailable"} · Semester {group.unit.semester ?? "—"}</small></span>
+                  <span><strong>{group.unit.course_name}</strong><small>Semester {group.unit.semester ?? "—"}</small></span>
                   <span className="rgukt-course-count">{done}/{group.topics.length}</span>
                 </summary>
                 <div className="rgukt-course-topics">
