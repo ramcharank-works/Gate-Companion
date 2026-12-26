@@ -799,7 +799,7 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
             <div className="section-heading"><div><span className="eyebrow">PREVIOUS-YEAR PRACTICE</span><h2>Practice Centre</h2></div><span className="section-count">Topic-linked checks</span></div>
             <p className="section-help">Open topic-mapped GATE previous-year questions from official papers. In-app scored checks appear only after their questions and answers are reviewed.</p>
             <div className="practice-picker"><label>Choose a topic<select value={practiceTopic?.id??""} onChange={event=>setPracticeTopic(subjects.flatMap(subject=>subject.topics).find(topic=>topic.id===event.target.value)??null)}><option value="">Select a syllabus topic</option>{subjects.map(subject=><optgroup key={subject.id} label={subject.name}>{subject.topics.map(topic=><option key={topic.id} value={topic.id}>{topic.name}</option>)}</optgroup>)}</select></label></div>
-            <Suspense fallback={<p className="muted">Loading practice centre…</p>}><PracticeCentre topic={practiceTopic} userId={session.user.id} onStudySession={(logged)=>setStudySessions(current=>[logged as StudySession,...current.filter(item=>item.id!==logged.id)].slice(0,100))} onAttemptSaved={refreshQuestionAttempts}/></Suspense>
+            <Suspense fallback={<p className="muted">Loading practice centre…</p>}><PracticeCentre topic={practiceTopic} userId={session.user.id} onStudySession={(logged)=>setStudySessions(current=>[logged as StudySession,...current.filter(item=>item.id!==logged.id)].slice(0,100))} onAttemptSaved={refreshQuestionAttempts} onAddMistakeToRevision={scheduleRevision}/></Suspense>
           </section>
           </div>
           <div className="page-view" data-page="progress">
