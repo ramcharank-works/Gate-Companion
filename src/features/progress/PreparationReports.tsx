@@ -64,7 +64,7 @@ export default function PreparationReports({ userId, timezone, subjects, variant
   });
   const weeklyTopics = [...new Set(weekly.topicIds)].map(id=>topicLabel(id,subjects));\n  const monthlyTopics = [...new Set(monthly.topicIds)].map(id=>topicLabel(id,subjects));
   const focusTopics = [...new Set(data.attempts.filter(a=>new Date(a.answered_at)>=new Date(periodStartIso(periods.month.start,timezone))).filter(a=>!a.is_correct).map(topicIdFromAttempt).filter((v):v is string=>!!v))];
-  const weakTopics = focusTopics.filter(id=>data.attempts.filter(a=>topicIdFromAttempt(a)===id).length>=3).slice(0,4);\n  const weeklyWeakTopics = [...new Set(data.attempts.filter(a=>new Date(a.answered_at)>=new Date(periodStartIso(periods.week.start,timezone))&&!a.is_correct).map(topicIdFromAttempt).filter((v):v is string=>!!v))].filter(id=>data.attempts.filter(a=>topicIdFromAttempt(a)===id&&new Date(a.answered_at)>=new Date(periodStartIso(periods.week.start,timezone))).length>=3).slice(0,4);
+  const weakTopics = focusTopics.filter(id=>{const rows=data.attempts.filter(a=>topicIdFromAttempt(a)===id);return rows.length>=3&&rows.filter(a=>a.is_correct).length/rows.length<0.5;}).slice(0,4);\n  const weeklyWeakTopics = [...new Set(data.attempts.filter(a=>new Date(a.answered_at)>=new Date(periodStartIso(periods.week.start,timezone))&&!a.is_correct).map(topicIdFromAttempt).filter((v):v is string=>!!v))].filter(id=>{const rows=data.attempts.filter(a=>topicIdFromAttempt(a)===id&&new Date(a.answered_at)>=new Date(periodStartIso(periods.week.start,timezone)));return rows.length>=3&&rows.filter(a=>a.is_correct).length/rows.length<0.5;}).slice(0,4);
 
   return <div className="preparation-reports">
     <section className="report-card" aria-labelledby="weekly-report-title">
