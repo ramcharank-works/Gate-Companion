@@ -4,6 +4,7 @@ import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import TodayGuide from "./features/today/TodayGuide";
 const PracticeCentre = lazy(() => import("./features/practice/PracticeCentre"));
 const TopicSupport = lazy(() => import("./features/topics/TopicSupport"));
+const RGUKTCurriculum = lazy(() => import("./features/topics/RGUKTCurriculum"));
 import { buildSevenDayPlan } from "./domain/planning/sevenDayPlan";
 import { transitionTask } from "./domain/planning/taskLifecycle";
 
@@ -859,6 +860,7 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
               })}
             </div>
           )}
+          <Suspense fallback={<p className="muted">Loading RGUKT curriculum…</p>}><RGUKTCurriculum userId={session.user.id}/></Suspense>
           </div>
           <div className="page-view" data-page="plan">
           <section className="planner-section" id="planner">
