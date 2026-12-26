@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../lib/supabase";
+import { getPyqReferences } from "./pyqReferences";
 
-type Topic = { id: string; name: string; description: string | null; status:"not_started"|"learning"|"completed"; confidence:number|null };
+type Topic = { id: string; name: string; description: string | null; sort_order: number; status:"not_started"|"learning"|"completed"; confidence:number|null; subtopic_id?: string | null };
 type QuestionOption = string | { label?: string; value: string };
 type AssessmentQuestion = {
   id: string;
   topic_id: string;
+  subtopic_id?: string | null;
   question_type: "single_choice" | "multi_select" | "numeric" | "short_text";
   prompt: string;
   options: QuestionOption[];
@@ -13,14 +15,27 @@ type AssessmentQuestion = {
   source_reference: string | null;
   source_url: string | null;
   version: number;
+  marks: number;
+  negative_marks: number;
+  difficulty: "easy" | "medium" | "hard";
+  answer_key_url: string | null;
+  topics?: { name: string; description: string | null; sort_order: number } | { name: string; description: string | null; sort_order: number }[];
 };
-type Evaluation = { is_correct: boolean; correct_answer: unknown; explanation: string };
+type AttemptHistory = { id: string; response: unknown; is_correct: boolean; marks_awarded: number; max_marks: number; answered_at: string; assessment_questions: { prompt: string } | { prompt: string }[] };
+type Evaluation = {
+  is_correct: boolean;
+  correct_answer: unknown;
+  explanation: string;
+  marks_awarded: number;
+  max_marks: number;
+};
 type Props = {
   topic: Topic | null;
   userId: string;
   onStudySession: (session: { id: string; task_id: string | null; topic_id: string | null; activity_type: "practice"; started_at: string; ended_at: string | null; duration_minutes: number; status: "completed"; notes: string | null }) => void;
   onAttemptSaved: () => void;
-  onConfidenceSaved: (topicId:string,confidence:number) => void;
+  onAddMistakeToRevision: (topic: Topic) => Promise<void> | void;
+  mixedMode?: boolean;
 };
 
 function optionParts(option: QuestionOption, index: number) {
@@ -34,7 +49,7 @@ function formatAnswer(value: unknown): string {
   return String(value ?? "No answer");
 }
 
-export default function PracticeCentre({ topic, userId, onStudySession, onAttemptSaved, onConfidenceSaved }: Props) {
+export default function PracticeCentre({ topic, userId, onStudySession, onAttemptSaved, onAddMistakeToRevision, mixedMode = false }: Props) {
   const [questions, setQuestions] = useState<AssessmentQuestion[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -47,8 +62,13 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [finished, setFinished] = useState(false);
   const [score, setScore] = useState(0);
-  const [reflectionConfidence,setReflectionConfidence]=useState("3");
-  const [savingReflection,setSavingReflection]=useState(false);
+  const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
+  const [attemptHistory, setAttemptHistory] = useState<AttemptHistory[]>([]);
+  const [savingBookmark, setSavingBookmark] = useState(false);
+  const [mistakeAdded, setMistakeAdded] = useState(false);
+  const [responsesByQuestion, setResponsesByQuestion] = useState<Record<string, string | string[]>>({});
+  const [evaluationsByQuestion, setEvaluationsByQuestion] = useState<Record<string, Evaluation>>({});
+  const [answeredQuestionIds, setAnsweredQuestionIds] = useState<string[]>([]);
 
   useEffect(() => {
     let alive = true;
@@ -60,44 +80,75 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
     setEvaluation(null);
     setFinished(false);
     setScore(0);
-    setReflectionConfidence(topic?.confidence==null?"3":String(topic.confidence));
+    setMistakeAdded(false);
+    setAttemptHistory([]);
+    setBookmarkedIds([]);
     setError("");
-    if (!topic || !supabase) return () => { alive = false; };
+    if ((!topic && !mixedMode) || !supabase) return () => { alive = false; };
     setLoading(true);
     void (async () => {
-      const { data, error: queryError } = await supabase.from("assessment_questions")
-        .select("id,topic_id,question_type,prompt,options,source_type,source_reference,source_url,version")
-        .eq("topic_id", topic.id)
+      let questionQuery = supabase.from("assessment_questions")
+        .select("id,topic_id,subtopic_id,question_type,prompt,options,source_type,source_reference,source_url,answer_key_url,version,marks,negative_marks,difficulty,topics!inner(name,description,sort_order)")
         .eq("review_status", "published")
         .order("created_at");
+      if (topic) {
+        questionQuery = questionQuery.eq("topic_id", topic.id);
+        if (topic.subtopic_id) questionQuery = questionQuery.eq("subtopic_id", topic.subtopic_id);
+      }
+      const { data, error: queryError } = await questionQuery;
       if (!alive) return;
       if (queryError) setError(queryError.message);
       else setQuestions((data ?? []) as AssessmentQuestion[]);
+      let historyQuery = supabase.from("question_attempts")
+        .select("id,response,is_correct,marks_awarded,max_marks,answered_at,assessment_questions!inner(prompt,topic_id,subtopic_id)")
+        .eq("user_id", userId)
+        .order("answered_at", { ascending: false })
+        .limit(10);
+      if (topic) {
+        historyQuery = historyQuery.eq("assessment_questions.topic_id", topic.id);
+        if (topic.subtopic_id) historyQuery = historyQuery.eq("assessment_questions.subtopic_id", topic.subtopic_id);
+      }
+      const [bookmarkResult, historyResult] = await Promise.all([
+        supabase.from("question_bookmarks").select("question_id").eq("user_id", userId),
+        historyQuery,
+      ]);
+      if (!alive) return;
+      if (bookmarkResult.error) setError(bookmarkResult.error.message);
+      else setBookmarkedIds((bookmarkResult.data ?? []).map((row) => row.question_id));
+      if (historyResult.error) setError(historyResult.error.message);
+      else setAttemptHistory((historyResult.data ?? []) as unknown as AttemptHistory[]);
       setLoading(false);
     })();
     return () => { alive = false; };
-  }, [topic?.id]);
-
-  useEffect(()=>{setReflectionConfidence(topic?.confidence==null?"3":String(topic.confidence));},[topic?.id,topic?.confidence]);
+  }, [topic?.id, topic?.subtopic_id, userId, mixedMode]);
 
   const currentQuestion = questions[questionIndex];
+  const topicPyqs = topic && !topic.subtopic_id ? getPyqReferences(topic.name) : [];
   const currentOptions = useMemo(() => (currentQuestion?.options ?? []).map(optionParts), [currentQuestion]);
 
-  async function saveReflection() {
-    if(!supabase||!topic)return;
-    const confidence=Number(reflectionConfidence);
-    if(!Number.isInteger(confidence)||confidence<1||confidence>5)return;
-    setSavingReflection(true);setError("");
-    const {error:saveError}=await supabase.from("topic_progress").upsert({
-      user_id:userId,topic_id:topic.id,status:topic.status,confidence,updated_at:new Date().toISOString(),
-    },{onConflict:"user_id,topic_id"});
-    if(saveError)setError(saveError.message);
-    else onConfidenceSaved(topic.id,confidence);
-    setSavingReflection(false);
+  async function toggleBookmark(questionId: string) {
+    if (!supabase || !userId || savingBookmark) return;
+    setSavingBookmark(true);
+    setError("");
+    const exists = bookmarkedIds.includes(questionId);
+    const result = exists
+      ? await supabase.from("question_bookmarks").delete().eq("user_id", userId).eq("question_id", questionId)
+      : await supabase.from("question_bookmarks").insert({ user_id: userId, question_id: questionId });
+    if (result.error) setError(result.error.message);
+    else setBookmarkedIds((current) => exists ? current.filter((id) => id !== questionId) : [...current, questionId]);
+    setSavingBookmark(false);
+  }
+
+  async function addMistakeToRevision() {
+    if (mistakeAdded || !currentQuestion) return;
+    const relation = Array.isArray(currentQuestion.topics) ? currentQuestion.topics[0] : currentQuestion.topics;
+    const targetTopic = topic ?? { id: currentQuestion.topic_id, name: relation?.name ?? "GATE topic", description: relation?.description ?? null, sort_order: relation?.sort_order ?? 0, status: "not_started" as const, confidence: null };
+    await onAddMistakeToRevision(targetTopic);
+    setMistakeAdded(true);
   }
 
   async function startAttempt() {
-    if (!supabase || !topic || !userId || questions.length === 0) return;
+    if (!supabase || (!topic && !mixedMode) || !userId || questions.length === 0) return;
     setBusy(true);
     setError("");
     const { data, error: createError } = await supabase.from("assessment_attempts")
@@ -113,6 +164,9 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
       setResponse("");
       setMultiResponse([]);
       setScore(0);
+      setResponsesByQuestion({});
+      setEvaluationsByQuestion({});
+      setAnsweredQuestionIds([]);
     }
     setBusy(false);
   }
@@ -138,7 +192,7 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
     }
     setBusy(true);
     setError("");
-    const { data, error: answerError } = await supabase.rpc("evaluate_assessment_question", {
+    const { data, error: answerError } = await supabase.rpc("evaluate_assessment_question_v2", {
       p_attempt_id: attemptId,
       p_question_id: currentQuestion.id,
       p_response: answer,
@@ -147,9 +201,33 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
     else {
       const result = (data?.[0] ?? data) as Evaluation;
       setEvaluation(result);
-      if (result.is_correct) setScore((value) => value + 1);
+      setEvaluationsByQuestion((current) => ({ ...current, [currentQuestion.id]: result }));
+      setAnsweredQuestionIds((current) => current.includes(currentQuestion.id) ? current : [...current, currentQuestion.id]);
+      setScore((value) => value + Number(result.marks_awarded ?? (result.is_correct ? currentQuestion.marks : 0)));
     }
     setBusy(false);
+  }
+
+  function selectQuestion(index: number) {
+    const question = questions[index];
+    if (!question) return;
+    const saved = responsesByQuestion[question.id];
+    setQuestionIndex(index);
+    setResponse(typeof saved === "string" ? saved : "");
+    setMultiResponse(Array.isArray(saved) ? saved : []);
+    setEvaluation(evaluationsByQuestion[question.id] ?? null);
+    setMistakeAdded(false);
+    setError("");
+  }
+
+  function updateSingleResponse(value: string) {
+    setResponse(value);
+    if (currentQuestion) setResponsesByQuestion((current) => ({ ...current, [currentQuestion.id]: value }));
+  }
+
+  function updateMultiResponse(values: string[]) {
+    setMultiResponse(values);
+    if (currentQuestion) setResponsesByQuestion((current) => ({ ...current, [currentQuestion.id]: values }));
   }
 
   async function abandonAttempt() {
@@ -166,12 +244,15 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
       setResponse("");
       setMultiResponse([]);
       setQuestionIndex(0);
+      setResponsesByQuestion({});
+      setEvaluationsByQuestion({});
+      setAnsweredQuestionIds([]);
     }
     setBusy(false);
   }
 
   async function finishAttempt() {
-    if (!supabase || !attemptId || !topic) return;
+    if (!supabase || !attemptId) return;
     setBusy(true);
     setError("");
     const { error: finishError } = await supabase.rpc("close_assessment_attempt", {
@@ -186,10 +267,10 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
     const duration = Math.max(1, Math.min(480, Math.ceil(((Date.now() - (startedAt ?? Date.now())) / 60000))));
     const { data: sessionData, error: sessionError } = await supabase.rpc("record_study_session", {
       p_task_id: null,
-      p_topic_id: topic.id,
+      p_topic_id: topic?.id ?? null,
       p_activity_type: "practice",
       p_duration_minutes: duration,
-      p_notes: "Completed a reviewed quick-check assessment.",
+      p_notes: topic ? "Completed a topic practice assessment." : "Completed a mixed-topic practice assessment.",
     });
     if (sessionError) setError(sessionError.message);
     else {
@@ -212,47 +293,80 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
       void finishAttempt();
       return;
     }
-    setQuestionIndex((index) => index + 1);
-    setResponse("");
-    setMultiResponse([]);
-    setEvaluation(null);
-    setError("");
+    selectQuestion(questionIndex + 1);
   }
 
-  if (!topic) {
-    return <div className="practice-empty"><h3>Choose a syllabus topic</h3><p>Practice checks are attached to individual topics so the feedback stays relevant.</p></div>;
+  if (!topic && !mixedMode) {
+    return <div className="practice-empty"><h3>Choose a syllabus topic</h3><p>Choose a topic from Learn or open Mixed Practice to work across published questions.</p></div>;
   }
 
   return (
     <div className="practice-workspace">
       <div className="practice-workspace-heading">
-        <div><span className="eyebrow">TOPIC CHECK</span><h3>{topic.name}</h3></div>
+        <div><span className="eyebrow">{topic ? "TOPIC PRACTICE" : "MIXED PRACTICE"}</span><h3>{topic?.name ?? "Mixed practice"}</h3></div>
         <span className="practice-source-label">{questions.length} reviewed check{questions.length === 1 ? "" : "s"}</span>
       </div>
+      {topic && <section className="pyq-library" aria-label="Official GATE paper source references">
+        <div className="pyq-library-heading">
+          <strong>Official GATE paper references</strong>
+          <span>{topicPyqs.length} source reference{topicPyqs.length===1?"":"s"} · not scored in app</span>
+        </div>
+                  {topicPyqs.length > 0 ? (
+                    <div className="pyq-reference-list">
+                      {topicPyqs.map((item) => (
+                        <article className="pyq-reference" key={item.id}>
+                          <div className="pyq-reference-copy">
+                            <strong>GATE {item.year} · {item.paper} · Q{item.questionNumber}</strong>
+                            <small>{item.questionType} · {item.marks} mark{item.marks === 1 ? "" : "s"} · {item.concept}</small>
+                          </div>
+                          <div className="pyq-reference-links">
+                            <a className="source-link" href={`${item.paperUrl}#page=${item.pdfPage}`} target="_blank" rel="noreferrer">Open question ↗</a>
+                            <a className="source-link" href={item.answerKeyUrl} target="_blank" rel="noreferrer">Answer key ↗</a>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  ) : (
+                    <p>No subtopic-specific official question reference has been verified here. We will not guess a question number or attach an unrelated question.</p>
+                  )}
+                  <p className="pyq-source-note">These links open the original official papers and answer keys. They are source references only—not in-app questions, options or scored attempts. Topic mapping is an editorial guide, not a claim that every subtopic is covered.</p>
+      </section>}
       {loading ? <p className="muted">Loading reviewed checks…</p> : error && <p className="form-message error-message" role="alert">{error}</p>}
       {finished ? (
-        <div className="practice-result"><strong>{score} / {questions.length}</strong><p>Correct answers in this attempt. This is a short checkpoint, not a definitive mastery score.</p><button className="secondary-button" type="button" onClick={()=>{setFinished(false);setAttemptId(null);setQuestionIndex(0);setEvaluation(null);setScore(0);}}>Try again</button></div>
+        <div className="practice-result"><strong>{score.toFixed(2)} / {questions.reduce((total, question) => total + Number(question.marks ?? 1), 0).toFixed(2)} marks</strong><p>Official GATE marking is applied to each checked answer, including MCQ negative marks. This is practice evidence, not a definitive mastery score.</p><button className="secondary-button" type="button" onClick={()=>{setFinished(false);setAttemptId(null);setQuestionIndex(0);setEvaluation(null);setScore(0);setResponsesByQuestion({});setEvaluationsByQuestion({});setAnsweredQuestionIds([]);setResponse("");setMultiResponse([]);}}>Try again</button></div>
       ) : questions.length === 0 && !loading ? (
         <div className="practice-empty">
-          <h3>No reviewed questions published for this topic yet</h3>
-          <p>We won't invent a question or label an unchecked answer as verified. Use this short self-practice routine until a reviewed check is available:</p>
-          <ol><li>Explain the central concept without looking at notes.</li><li>Solve one related example from your textbook or trusted course material.</li><li>Write down the step where you felt uncertain and add the topic to revision.</li></ol>
-          <div className="practice-reflection"><strong>Reflection check · not scored</strong><p>After practising, how confident are you explaining this topic without notes?</p><select value={reflectionConfidence} onChange={event=>setReflectionConfidence(event.target.value)}><option value="1">1 · Not confident yet</option><option value="2">2 · A little confident</option><option value="3">3 · Somewhat confident</option><option value="4">4 · Confident</option><option value="5">5 · Very confident</option></select><button className="secondary-button" type="button" disabled={savingReflection} onClick={saveReflection}>{savingReflection?"Saving…":"Save reflection"}</button><small>This updates only your self-reported confidence. It does not change syllabus coverage or mastery.</small></div>
-          <a className="source-link" href="https://gate2027.iitm.ac.in/mock_test_links" target="_blank" rel="noreferrer">Official GATE 2027 mock-test links ↗</a>
+          <h3>No in-app question set is published yet</h3>
+          <p>{topic ? "No reviewed in-app questions are published for this topic yet. Official paper links above are source references only; they do not create an in-app question attempt." : "No reviewed in-app questions are published for mixed practice yet."}</p>
+          <a className="source-link" href="https://gate2027.iitm.ac.in/download" target="_blank" rel="noreferrer">Open official GATE question-paper archive ↗</a>
         </div>
       ) : !attemptId ? (
         <div className="practice-start"><p>Questions shown here are reviewed and source-labelled. Each attempt is saved separately from topic coverage.</p><button className="primary-button" type="button" disabled={busy || questions.length===0} onClick={startAttempt}>{busy ? "Starting…" : "Start quick check"}</button></div>
       ) : currentQuestion ? (
         <div className="practice-question">
-          <div className="practice-question-meta"><span>Question {questionIndex+1} of {questions.length}</span><span>{currentQuestion.source_type === "official_pyq" ? "Official PYQ" : currentQuestion.source_type === "original" ? "Original practice" : "Curated practice"}{currentQuestion.source_reference ? " · "+currentQuestion.source_reference : ""} · v{currentQuestion.version}</span></div>
-          <p className="practice-question-prompt">{currentQuestion.prompt}</p>
-          {currentQuestion.question_type === "single_choice" && <div className="practice-options">{currentOptions.map(option=><label key={option.value}><input type="radio" name="practice-answer" value={option.value} checked={response===option.value} disabled={!!evaluation} onChange={()=>setResponse(option.value)}/><span>{option.label}</span></label>)}</div>}
-          {currentQuestion.question_type === "multi_select" && <div className="practice-options">{currentOptions.map(option=><label key={option.value}><input type="checkbox" checked={multiResponse.includes(option.value)} disabled={!!evaluation} onChange={event=>setMultiResponse(current=>event.target.checked?[...current,option.value]:current.filter(value=>value!==option.value))}/><span>{option.label}</span></label>)}</div>}
-          {(currentQuestion.question_type === "numeric" || currentQuestion.question_type === "short_text") && <label className="practice-answer-input">{currentQuestion.question_type==="numeric"?"Your numerical answer":"Your answer"}<input value={response} disabled={!!evaluation} onChange={event=>setResponse(event.target.value)} placeholder={currentQuestion.question_type==="numeric"?"Enter a number":"Enter your answer"}/></label>}
-          {evaluation && <div className={evaluation.is_correct?"practice-feedback correct":"practice-feedback incorrect"}><strong>{evaluation.is_correct?"Correct":"Not quite"}</strong><p>Answer: {formatAnswer(evaluation.correct_answer)}</p><p>{evaluation.explanation}</p></div>}
-          <>{currentQuestion.source_url && <a className="source-link" href={currentQuestion.source_url} target="_blank" rel="noreferrer">Open question source ↗</a>}<div className="practice-question-actions"><button className="secondary-button" type="button" disabled={busy} onClick={abandonAttempt}>Exit check</button>{!evaluation?<button className="primary-button" type="button" disabled={busy} onClick={submitAnswer}>{busy?"Checking…":"Check answer"}</button>:<button className="primary-button" type="button" disabled={busy} onClick={nextQuestion}>{questionIndex+1===questions.length?"Finish check":"Next question"}</button>}</div></>
+          <div className="practice-question-nav" aria-label="Question navigation">
+             {questions.map((question,index)=><button key={question.id} type="button" className={index===questionIndex?"current":answeredQuestionIds.includes(question.id)?"answered":""} aria-current={index===questionIndex?"step":undefined} aria-label={`Question ${index+1}${answeredQuestionIds.includes(question.id)?" answered":""}`} disabled={busy} onClick={()=>selectQuestion(index)}>{index+1}{answeredQuestionIds.includes(question.id)?" ✓":""}</button>)}
+           </div>
+           <div className="practice-question-meta"><span>Question {questionIndex+1} of {questions.length} · {currentQuestion.difficulty.toUpperCase()}</span><span>{currentQuestion.source_type === "official_pyq" ? "Official PYQ" : currentQuestion.source_type === "original" ? "Original practice" : "Curated practice"}{currentQuestion.source_reference ? " · "+currentQuestion.source_reference : ""} · {currentQuestion.marks} mark{currentQuestion.marks === 1 ? "" : "s"}{currentQuestion.question_type === "single_choice" && currentQuestion.negative_marks > 0 ? " · −" + (currentQuestion.marks === 1 ? "1/3" : "2/3") + " for wrong answer" : ""} · v{currentQuestion.version}</span></div>
+          <div className="practice-question-tools"><button className="secondary-button" type="button" disabled={savingBookmark} onClick={() => void toggleBookmark(currentQuestion.id)}>{bookmarkedIds.includes(currentQuestion.id) ? "Bookmarked ✓" : "Bookmark question"}</button></div><p className="practice-question-prompt">{currentQuestion.prompt}</p>{currentQuestion.source_type === "official_pyq" && <p className="muted">The original question stays in the official paper. Open it, solve it, then record the option or numerical answer here.</p>}{currentQuestion.source_url && <a className="source-link" href={currentQuestion.source_url} target="_blank" rel="noreferrer">Open original question in official PDF ↗</a>}
+          {currentQuestion.question_type === "single_choice" && <div className="practice-options">{currentOptions.map(option=><label key={option.value}><input type="radio" name="practice-answer" value={option.value} checked={response===option.value} disabled={!!evaluation} onChange={()=>updateSingleResponse(option.value)}/><span>{option.label}</span></label>)}</div>}
+          {currentQuestion.question_type === "multi_select" && <div className="practice-options">{currentOptions.map(option=><label key={option.value}><input type="checkbox" checked={multiResponse.includes(option.value)} disabled={!!evaluation} onChange={event=>updateMultiResponse(event.target.checked?[...multiResponse,option.value]:multiResponse.filter(value=>value!==option.value))}/><span>{option.label}</span></label>)}</div>}
+          {(currentQuestion.question_type === "numeric" || currentQuestion.question_type === "short_text") && <label className="practice-answer-input">{currentQuestion.question_type==="numeric"?"Your numerical answer":"Your answer"}<input value={response} disabled={!!evaluation} onChange={event=>updateSingleResponse(event.target.value)} placeholder={currentQuestion.question_type==="numeric"?"Enter a number":"Enter your answer"}/></label>}
+          {evaluation && <div className={evaluation.is_correct?"practice-feedback correct":"practice-feedback incorrect"}><strong>{evaluation.is_correct?"Correct":"Not quite"} · {evaluation.marks_awarded > 0 ? "+" : ""}{Number(evaluation.marks_awarded).toFixed(2)} / {Number(evaluation.max_marks).toFixed(2)} marks</strong><p>Answer: {formatAnswer(evaluation.correct_answer)}</p><p>{evaluation.explanation}</p>{!evaluation.is_correct && <button className="secondary-button" type="button" disabled={mistakeAdded} onClick={() => void addMistakeToRevision()}>{mistakeAdded ? "Topic added to revision" : "Add this topic to revision"}</button>}{currentQuestion.answer_key_url && <a className="source-link" href={currentQuestion.answer_key_url} target="_blank" rel="noreferrer">Open official answer key ↗</a>}</div>}
+          <><div className="practice-question-actions"><button className="secondary-button" type="button" disabled={busy} onClick={abandonAttempt}>Exit check</button>{!evaluation?<button className="primary-button" type="button" disabled={busy} onClick={submitAnswer}>{busy?"Checking…":"Check answer"}</button>:<button className="primary-button" type="button" disabled={busy} onClick={nextQuestion}>{questionIndex+1===questions.length?"Finish check":"Next question"}</button>}</div></>
         </div>
       ) : null}
+      <section className="practice-history" aria-label="Recent practice attempts">
+        <div className="pyq-library-heading"><strong>Recent attempts</strong><span>{attemptHistory.length} saved</span></div>
+        {attemptHistory.length ? <div className="practice-history-list">{attemptHistory.map((item) => {
+          const relation = Array.isArray(item.assessment_questions) ? item.assessment_questions[0] : item.assessment_questions;
+          return <article className="practice-history-row" key={item.id}>
+            <span className={item.is_correct ? "history-correct" : "history-incorrect"}>{item.is_correct ? "Correct" : "Incorrect"}</span>
+            <span>{relation?.prompt ?? "Question attempt"}</span>
+            <small>{Number(item.marks_awarded).toFixed(2)} / {Number(item.max_marks).toFixed(2)} · {new Date(item.answered_at).toLocaleDateString("en-IN")}</small>
+          </article>;
+        })}</div> : <p className="muted">Your saved attempts for this topic will appear here.</p>}
+      </section>
     </div>
   );
 }
