@@ -75,7 +75,7 @@ The database tests are real RLS/RPC checks but use synthetic accounts and roll b
 - [ ] Confirm latest-head CI run 102 and the latest Vercel preview are READY.
 - [ ] Run manual mobile checks at 320/360/390/430 px and verify no horizontal page overflow or clipped text.
 - [ ] Inspect Supabase security advisor and confirm every SECURITY DEFINER function has a fixed empty search_path, authenticated-only execute grant, caller ownership checks and no answer-key exposure.
-- [ ] Enable leaked-password protection in Supabase Auth or explicitly keep public release blocked until an administrator completes this setting. The current connected Supabase tools do not expose this Auth setting.
+- [ ] Check the Supabase project plan and Auth setting. Dashboard path: Authentication → Sign In / Providers → Email → Prevent use of leaked passwords. Supabase documents this feature as Pro plan and above. If this project is on Free, it cannot be enabled there; set the strongest available password length/character requirements and keep the limitation explicit rather than claiming the warning is resolved.
 - [ ] Confirm two-account RLS test scripts still pass after any final schema changes.
 - [ ] Confirm all external resource and PYQ links open the intended official source.
 - [ ] Confirm existing student data survives refresh, sign-out/sign-in, and page navigation.
