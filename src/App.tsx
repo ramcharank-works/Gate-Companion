@@ -424,7 +424,7 @@ export default function App() {
       setPracticeTopic((current) => current?.id === topic.id ? { ...current, status: nextStatus } : current);
       setSubjects((current) => current.map((subject) => ({
         ...subject,
-        topics: subject.topics.map((item) => item.id === topic.id ? { ...item, status: nextStatus } : { ...item, subtopics: item.subtopics.map((child) => child.id === topic.id ? { ...child, status: nextStatus } : child) }),
+        topics: subject.topics.map((item) => item.id === topic.id ? { ...item, status: nextStatus } : { ...item, subtopics: (item.subtopics ?? []).map((child) => child.id === topic.id ? { ...child, status: nextStatus } : child) }),
       })));
     }
     setSavingTopic(null);
@@ -827,7 +827,7 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
                   <article className="subject-card" key={subject.id}>
                     <button className="subject-toggle" type="button" aria-expanded={isExpanded} onClick={() => setExpandedSubject(isExpanded ? null : subject.id)}>
                       <span className="subject-index">{String(index + 1).padStart(2, "0")}</span>
-                      <span className="subject-main"><strong>{subject.name}</strong><small>{done}/{subject.topics.length} topics studied · {subject.topics.reduce((n, topic) => n + topic.subtopics.filter((subtopic) => subtopic.status === "completed").length, 0)}/{subject.topics.reduce((n, topic) => n + topic.subtopics.length, 0)} subtopics completed</small></span>
+                      <span className="subject-main"><strong>{subject.name}</strong><small>{done}/{subject.topics.length} topics studied · {subject.topics.reduce((n, topic) => n + (topic.subtopics ?? []).filter((subtopic) => subtopic.status === "completed").length, 0)}/{subject.topics.reduce((n, topic) => n + (topic.subtopics ?? []).length, 0)} subtopics completed</small></span>
                       <span className="subject-chevron">{isExpanded ? "−" : "+"}</span>
                     </button>
                     {isExpanded && <div className="topic-list">
