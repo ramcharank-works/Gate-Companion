@@ -1,5 +1,5 @@
 export type ReportSession = { started_at: string; duration_minutes: number; status: string; topic_id: string | null };
-export type ReportAttempt = { answered_at: string; is_correct: boolean; assessment_questions?: { topic_id: string } | { topic_id: string }[] | null };
+export type ReportAttempt = { answered_at: string; is_correct: boolean; assessment_questions?: { topic_id: string; subtopic_id?: string | null } | { topic_id: string; subtopic_id?: string | null }[] | null };
 export type ReportRevision = { reviewed_at: string; topic_id: string };
 export type ReportTopicProgress = { topic_id: string; status: "not_started" | "learning" | "completed"; updated_at: string };
 export type ReportTopic = { id: string; name: string; subjectId: string };
@@ -42,7 +42,8 @@ export function getReportPeriods(today: string): { week: ReportPeriod; previousW
 }
 export function topicIdFromAttempt(attempt: ReportAttempt): string | null {
   const relation = attempt.assessment_questions;
-  return Array.isArray(relation) ? relation[0]?.topic_id ?? null : relation?.topic_id ?? null;
+  const question = Array.isArray(relation) ? relation[0] : relation;
+  return question?.subtopic_id ?? question?.topic_id ?? null;
 }
 export function summarizeReportPeriod(input: { sessions: ReportSession[]; attempts: ReportAttempt[]; revisions: ReportRevision[]; period: ReportPeriod; timezone: string }) {
   const inPeriod = (value: string) => { const date = localDateKey(new Date(value), input.timezone); return date >= input.period.start && date < input.period.end; };
