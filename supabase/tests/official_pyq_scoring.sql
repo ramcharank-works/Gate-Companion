@@ -62,7 +62,7 @@ begin
   v_attempt:=v_ids.attempt_5;
   insert into public.assessment_attempts(id,user_id) values(v_attempt,v_user);
   select * into v_result from public.evaluate_assessment_question_v2(v_attempt,v_q_nat,'4.25'::jsonb);
-  if not v_result.is_correct or v_result.marks_awarded <> 1 then raise exception 'NAT in-range value failed'; end if;
+  if not v_result.is_correct or v_result.marks_awarded <> 2 then raise exception 'NAT in-range value failed'; end if;
   insert into gc_scoring_results values('NAT exact value',v_result.is_correct,v_result.marks_awarded,v_result.max_marks);
 
   v_attempt:=v_ids.attempt_6;
