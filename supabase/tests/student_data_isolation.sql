@@ -1,0 +1,78 @@
+-- Rollback-only RLS isolation test with two synthetic authenticated users.
+begin;
+create temporary table gc_rls_test_ids on commit drop as
+select gen_random_uuid() user_a,gen_random_uuid() user_b,
+       gen_random_uuid() attempt_a,gen_random_uuid() attempt_b;
+create temporary table gc_rls_results(
+ account text, profiles int, progress int, attempts int,
+ question_attempts int, sessions int, revision_items int, revision_events int
+) on commit drop;
+grant select on gc_rls_test_ids to authenticated;
+grant select,insert on gc_rls_results to authenticated;
+
+insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
+select user_a,'authenticated','authenticated','rls-a-'||left(user_a::text,8)||'@example.invalid','',now(),'{}'::jsonb,'{}'::jsonb,now(),now() from gc_rls_test_ids
+union all
+select user_b,'authenticated','authenticated','rls-b-'||left(user_b::text,8)||'@example.invalid','',now(),'{}'::jsonb,'{}'::jsonb,now(),now() from gc_rls_test_ids;
+
+insert into public.topic_progress(user_id,topic_id,status,confidence)
+select ids.user_a,t.id,'learning',2 from gc_rls_test_ids ids cross join lateral (select id from public.topics order by name limit 1) t
+union all
+select ids.user_b,t.id,'learning',4 from gc_rls_test_ids ids cross join lateral (select id from public.topics order by name limit 1) t;
+
+insert into public.assessment_attempts(id,user_id,status)
+select attempt_a,user_a,'in_progress' from gc_rls_test_ids
+union all select attempt_b,user_b,'in_progress' from gc_rls_test_ids;
+
+insert into public.question_attempts(assessment_attempt_id,user_id,question_id,response,is_correct,marks_awarded,max_marks)
+select ids.attempt_a,ids.user_a,q.id,'"A"'::jsonb,false,-0.333333,1
+from gc_rls_test_ids ids cross join public.assessment_questions q where q.source_reference='GATE 2026 CS-1 · Q14'
+union all
+select ids.attempt_b,ids.user_b,q.id,'"B"'::jsonb,true,1,1
+from gc_rls_test_ids ids cross join public.assessment_questions q where q.source_reference='GATE 2026 CS-1 · Q14';
+
+insert into public.study_sessions(user_id,topic_id,activity_type,duration_minutes,status)
+select ids.user_a,t.id,'learning',10,'completed' from gc_rls_test_ids ids cross join lateral (select id from public.topics order by name limit 1) t
+union all
+select ids.user_b,t.id,'learning',20,'completed' from gc_rls_test_ids ids cross join lateral (select id from public.topics order by name limit 1) t;
+
+insert into public.revision_items(user_id,topic_id,due_at)
+select ids.user_a,t.id,now()+interval '1 day' from gc_rls_test_ids ids cross join lateral (select id from public.topics order by name limit 1) t
+union all
+select ids.user_b,t.id,now()+interval '1 day' from gc_rls_test_ids ids cross join lateral (select id from public.topics order by name limit 1) t;
+
+insert into public.revision_events(user_id,revision_item_id,topic_id,quality)
+select ri.user_id,ri.id,ri.topic_id,'good'
+from public.revision_items ri join gc_rls_test_ids ids on ri.user_id in (ids.user_a,ids.user_b);
+
+set local role authenticated;
+with claim as materialized (
+ select set_config('request.jwt.claim.sub',user_a::text,true) from gc_rls_test_ids
+)
+insert into gc_rls_results
+select 'A',
+ (select count(*)::int from public.student_profiles),
+ (select count(*)::int from public.topic_progress),
+ (select count(*)::int from public.assessment_attempts),
+ (select count(*)::int from public.question_attempts),
+ (select count(*)::int from public.study_sessions),
+ (select count(*)::int from public.revision_items),
+ (select count(*)::int from public.revision_events)
+from claim;
+
+with claim as materialized (
+ select set_config('request.jwt.claim.sub',user_b::text,true) from gc_rls_test_ids
+)
+insert into gc_rls_results
+select 'B',
+ (select count(*)::int from public.student_profiles),
+ (select count(*)::int from public.topic_progress),
+ (select count(*)::int from public.assessment_attempts),
+ (select count(*)::int from public.question_attempts),
+ (select count(*)::int from public.study_sessions),
+ (select count(*)::int from public.revision_items),
+ (select count(*)::int from public.revision_events)
+from claim;
+
+select * from gc_rls_results order by account;
+rollback;
