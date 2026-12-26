@@ -74,5 +74,43 @@ select 'B',
  (select count(*)::int from public.revision_events)
 from claim;
 
+
+do $
+declare
+  v_a uuid;
+  v_b uuid;
+  v_rows integer;
+begin
+  select user_a,user_b into v_a,v_b from gc_rls_test_ids;
+
+  perform set_config('request.jwt.claim.sub',v_a::text,true);
+  update public.student_profiles set display_name='cross-account-write-attempt' where id=v_b;
+  get diagnostics v_rows = row_count;
+  if v_rows <> 0 then raise exception 'Account A modified Account B profile'; end if;
+  update public.topic_progress set confidence=5 where user_id=v_b;
+  get diagnostics v_rows = row_count;
+  if v_rows <> 0 then raise exception 'Account A modified Account B topic progress'; end if;
+  update public.revision_items set due_at=now()+interval '30 days' where user_id=v_b;
+  get diagnostics v_rows = row_count;
+  if v_rows <> 0 then raise exception 'Account A modified Account B revision item'; end if;
+  delete from public.revision_items where user_id=v_b;
+  get diagnostics v_rows = row_count;
+  if v_rows <> 0 then raise exception 'Account A deleted Account B revision item'; end if;
+
+  perform set_config('request.jwt.claim.sub',v_b::text,true);
+  update public.student_profiles set display_name='cross-account-write-attempt' where id=v_a;
+  get diagnostics v_rows = row_count;
+  if v_rows <> 0 then raise exception 'Account B modified Account A profile'; end if;
+  update public.topic_progress set confidence=5 where user_id=v_a;
+  get diagnostics v_rows = row_count;
+  if v_rows <> 0 then raise exception 'Account B modified Account A topic progress'; end if;
+  update public.revision_items set due_at=now()+interval '30 days' where user_id=v_a;
+  get diagnostics v_rows = row_count;
+  if v_rows <> 0 then raise exception 'Account B modified Account A revision item'; end if;
+  delete from public.revision_items where user_id=v_a;
+  get diagnostics v_rows = row_count;
+  if v_rows <> 0 then raise exception 'Account B deleted Account A revision item'; end if;
+end $;
+
 select * from gc_rls_results order by account;
 rollback;
