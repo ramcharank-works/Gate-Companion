@@ -75,7 +75,7 @@ select 'B',
 from claim;
 
 
-do $
+do $$
 declare
   v_a uuid;
   v_b uuid;
