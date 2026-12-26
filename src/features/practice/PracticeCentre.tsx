@@ -2,11 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import { getPyqReferences } from "./pyqReferences";
 
-type Topic = { id: string; name: string; description: string | null; status:"not_started"|"learning"|"completed"; confidence:number|null };
+type Topic = { id: string; name: string; description: string | null; status:"not_started"|"learning"|"completed"; confidence:number|null; subtopic_id?: string | null };
 type QuestionOption = string | { label?: string; value: string };
 type AssessmentQuestion = {
   id: string;
   topic_id: string;
+  subtopic_id?: string | null;
   question_type: "single_choice" | "multi_select" | "numeric" | "short_text";
   prompt: string;
   options: QuestionOption[];
@@ -71,11 +72,13 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
     if (!topic || !supabase) return () => { alive = false; };
     setLoading(true);
     void (async () => {
-      const { data, error: queryError } = await supabase.from("assessment_questions")
-        .select("id,topic_id,question_type,prompt,options,source_type,source_reference,source_url,answer_key_url,version,marks,negative_marks")
+      let questionQuery = supabase.from("assessment_questions")
+        .select("id,topic_id,subtopic_id,question_type,prompt,options,source_type,source_reference,source_url,answer_key_url,version,marks,negative_marks")
         .eq("topic_id", topic.id)
         .eq("review_status", "published")
         .order("created_at");
+      if (topic.subtopic_id) questionQuery = questionQuery.eq("subtopic_id", topic.subtopic_id);
+      const { data, error: queryError } = await questionQuery;
       if (!alive) return;
       if (queryError) setError(queryError.message);
       else setQuestions((data ?? []) as AssessmentQuestion[]);
@@ -85,7 +88,7 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
   }, [topic?.id]);
 
   const currentQuestion = questions[questionIndex];
-  const topicPyqs = topic ? getPyqReferences(topic.name) : [];
+  const topicPyqs = topic && !topic.subtopic_id ? getPyqReferences(topic.name) : [];
   const currentOptions = useMemo(() => (currentQuestion?.options ?? []).map(optionParts), [currentQuestion]);
 
   async function startAttempt() {
@@ -242,7 +245,7 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
                       ))}
                     </div>
                   ) : (
-                    <p>No topic-specific question reference has been verified for this topic in the selected papers yet. We will not guess a question number or attach an unrelated question.</p>
+                    <p>No subtopic-specific official question reference has been verified here. We will not guess a question number or attach an unrelated question.</p>
                   )}
                   <p className="pyq-source-note">References point to official GATE question papers and answer keys. Topic mapping is an editorial guide, not a claim that every subtopic is covered.</p>
       </section>
