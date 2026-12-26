@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../lib/supabase";
-import { getReportPeriods, localDateKey, periodStartIso, summarizeReportPeriod, topicIdFromAttempt, type ReportAttempt, type ReportRevision, type ReportSession, type ReportTopicProgress } from "../../domain/learning/preparationReports";
+import { getReportPeriods, localDateKey, periodStartIso, summarizeReportPeriod, topicIdFromAttempt, type ReportAttempt, type ReportRevision, type ReportSession, type ReportTopicProgress } from "../../domain/learning/preparationReports";\nimport { buildStudyStreakSummary, type StudyActivityDay } from "../../domain/learning/studyStreak";
 
 type Subject = { id: string; name: string; topics: { id: string; name: string }[] };
-type Props = { userId: string; timezone: string; subjects: Subject[] };
+type Props = { userId: string; timezone: string; subjects: Subject[]; variant: "weekly" | "monthly" };
 type Data = { sessions: ReportSession[]; attempts: ReportAttempt[]; revisions: ReportRevision[]; progress: ReportTopicProgress[]; streak: number };
 const empty: Data = { sessions: [], attempts: [], revisions: [], progress: [], streak: 0 };
 
@@ -21,7 +21,7 @@ const shortDate = (date: string) => new Intl.DateTimeFormat("en-IN", { day: "num
 const delta = (current: number, previous: number) => previous === 0 ? (current === 0 ? "No change" : "No previous activity to compare") : `${current-previous>0?"+":""}${current-previous}`;
 const topicLabel = (id: string, subjects: Subject[]) => subjects.flatMap(s=>s.topics).find(t=>t.id===id)?.name ?? "Syllabus topic";
 
-export default function PreparationReports({ userId, timezone, subjects }: Props) {
+export default function PreparationReports({ userId, timezone, subjects, variant }: Props) {
   const [data,setData] = useState<Data>(empty);
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState("");
@@ -62,18 +62,18 @@ export default function PreparationReports({ userId, timezone, subjects }: Props
     const completed=subject.topics.filter(t=>data.progress.some(p=>p.topic_id===t.id&&p.status==="completed")).length;
     return {name:subject.name,completed,total:subject.topics.length,attempts:attempts.length,accuracy:attempts.length?Math.round(correct/attempts.length*100):null};
   });
-  const monthlyTopics = [...new Set(monthly.topicIds)].map(id=>topicLabel(id,subjects));
+  const weeklyTopics = [...new Set(weekly.topicIds)].map(id=>topicLabel(id,subjects));\n  const monthlyTopics = [...new Set(monthly.topicIds)].map(id=>topicLabel(id,subjects));
   const focusTopics = [...new Set(data.attempts.filter(a=>new Date(a.answered_at)>=new Date(periodStartIso(periods.month.start,timezone))).filter(a=>!a.is_correct).map(topicIdFromAttempt).filter((v):v is string=>!!v))];
-  const weakTopics = focusTopics.filter(id=>data.attempts.filter(a=>topicIdFromAttempt(a)===id).length>=3).slice(0,4);
+  const weakTopics = focusTopics.filter(id=>data.attempts.filter(a=>topicIdFromAttempt(a)===id).length>=3).slice(0,4);\n  const weeklyWeakTopics = [...new Set(data.attempts.filter(a=>new Date(a.answered_at)>=new Date(periodStartIso(periods.week.start,timezone))&&!a.is_correct).map(topicIdFromAttempt).filter((v):v is string=>!!v))].filter(id=>data.attempts.filter(a=>topicIdFromAttempt(a)===id&&new Date(a.answered_at)>=new Date(periodStartIso(periods.week.start,timezone))).length>=3).slice(0,4);
 
   return <div className="preparation-reports">
     <section className="report-card" aria-labelledby="weekly-report-title">
       <div className="section-heading"><div><span className="eyebrow">YOUR LAST 7 DAYS</span><h2 id="weekly-report-title">Weekly report</h2></div><span className="section-count">{shortDate(periods.week.start)} – {shortDate(addOneDay(periods.week.end))}</span></div>
       {loading?<p className="muted">Building your report from saved activity…</p>:error?<p className="form-message error-message" role="alert">{error}</p>:<>
-        <div className="report-metrics"><article><span>STUDY DAYS</span><strong>{weekly.studyDays}</strong><small>Current streak: {data.streak} active day{data.streak===1?"":"s"} this week</small></article><article><span>FOCUS TIME</span><strong>{weekly.focusMinutes>=60?`${Math.floor(weekly.focusMinutes/60)}h ${weekly.focusMinutes%60}m`:`${weekly.focusMinutes} min`}</strong><small>Completed sessions only</small></article><article><span>QUESTIONS</span><strong>{weekly.questionsAttempted}</strong><small>{weekly.accuracy===null?"No checked answers yet":`${weekly.accuracy}% accuracy`}</small></article><article><span>REVISIONS</span><strong>{weekly.revisions}</strong><small>Completed review events</small></article></div>
+        <div className="report-metrics"><article><span>STUDY DAYS</span><strong>{weekly.studyDays}</strong><small>Current streak: {data.streak} day{data.streak===1?"":"s"}</small></article><article><span>FOCUS TIME</span><strong>{weekly.focusMinutes>=60?`${Math.floor(weekly.focusMinutes/60)}h ${weekly.focusMinutes%60}m`:`${weekly.focusMinutes} min`}</strong><small>Completed sessions only</small></article><article><span>QUESTIONS</span><strong>{weekly.questionsAttempted}</strong><small>{weekly.accuracy===null?"No checked answers yet":`${weekly.accuracy}% accuracy`}</small></article><article><span>REVISIONS</span><strong>{weekly.revisions}</strong><small>Completed review events</small></article></div>
         <p className="report-comparison">Compared with the same number of days last week: focus {delta(weekly.focusMinutes,previousWeekly.focusMinutes)} min · questions {delta(weekly.questionsAttempted,previousWeekly.questionsAttempted)} · revisions {delta(weekly.revisions,previousWeekly.revisions)}. {weekly.accuracy===null||previousWeekly.accuracy===null?"Accuracy comparison needs checked answers in both periods.":`Accuracy ${weekly.accuracy-previousWeekly.accuracy>0?"+":""}${weekly.accuracy-previousWeekly.accuracy} percentage points.`}</p>
-        <div className="report-detail"><strong>Subjects and topics covered</strong><p>{monthlyTopics.length?monthlyTopics.slice(0,8).join(" · "):"No topic-linked activity recorded in this period."}</p></div>
-        <div className="report-detail"><strong>Areas needing attention</strong><p>{weakTopics.length?weakTopics.map(id=>topicLabel(id,subjects)).join(" · "):"Not enough incorrect-attempt evidence to identify a weaker topic yet."}</p></div>
+        <div className="report-detail"><strong>Subjects and topics covered</strong><p>{weeklyTopics.length?weeklyTopics.slice(0,8).join(" · "):"No topic-linked activity recorded in this period."}</p></div>
+        <div className="report-detail"><strong>Areas needing attention</strong><p>{weeklyWeakTopics.length?weeklyWeakTopics.map(id=>topicLabel(id,subjects)).join(" · "):"Not enough repeated incorrect-attempt evidence to identify a weaker topic yet."}</p></div>
       </>}
     </section>
     <section className="report-card" aria-labelledby="monthly-insights-title">
