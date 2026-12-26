@@ -212,6 +212,31 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
         <div><span className="eyebrow">TOPIC CHECK</span><h3>{topic.name}</h3></div>
         <span className="practice-source-label">{questions.length} reviewed check{questions.length === 1 ? "" : "s"}</span>
       </div>
+      <section className="pyq-library" aria-label="Previous-year question references">
+        <div className="pyq-library-heading">
+          <strong>Previous-year questions</strong>
+          <span>{topicPyqs.length} topic-mapped reference{topicPyqs.length===1?"":"s"}</span>
+        </div>
+                  {topicPyqs.length > 0 ? (
+                    <div className="pyq-reference-list">
+                      {topicPyqs.map((item) => (
+                        <article className="pyq-reference" key={item.id}>
+                          <div className="pyq-reference-copy">
+                            <strong>GATE {item.year} · {item.paper} · Q{item.questionNumber}</strong>
+                            <small>{item.questionType} · {item.marks} mark{item.marks === 1 ? "" : "s"} · {item.concept}</small>
+                          </div>
+                          <div className="pyq-reference-links">
+                            <a className="source-link" href={`${item.paperUrl}#page=${item.pdfPage}`} target="_blank" rel="noreferrer">Open question ↗</a>
+                            <a className="source-link" href={item.answerKeyUrl} target="_blank" rel="noreferrer">Answer key ↗</a>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  ) : (
+                    <p>No topic-specific question reference has been verified for this topic in the selected papers yet. We will not guess a question number or attach an unrelated question.</p>
+                  )}
+                  <p className="pyq-source-note">References point to official GATE question papers and answer keys. Topic mapping is an editorial guide, not a claim that every subtopic is covered.</p>
+      </section>
       {loading ? <p className="muted">Loading reviewed checks…</p> : error && <p className="form-message error-message" role="alert">{error}</p>}
       {finished ? (
         <div className="practice-result"><strong>{score} / {questions.length}</strong><p>Correct answers in this attempt. This is a short checkpoint, not a definitive mastery score.</p><button className="secondary-button" type="button" onClick={()=>{setFinished(false);setAttemptId(null);setQuestionIndex(0);setEvaluation(null);setScore(0);}}>Try again</button></div>
@@ -219,25 +244,6 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
         <div className="practice-empty">
           <h3>No in-app question set is published yet</h3>
           <p>Start with these topic-mapped previous-year question references. The original question stays in the official paper; open it, solve it, then check the official answer key.</p>
-          {topicPyqs.length > 0 ? (
-            <div className="pyq-reference-list">
-              {topicPyqs.map((item) => (
-                <article className="pyq-reference" key={item.id}>
-                  <div className="pyq-reference-copy">
-                    <strong>GATE {item.year} · {item.paper} · Q{item.questionNumber}</strong>
-                    <small>{item.questionType} · {item.marks} mark{item.marks === 1 ? "" : "s"} · {item.concept}</small>
-                  </div>
-                  <div className="pyq-reference-links">
-                    <a className="source-link" href={`${item.paperUrl}#page=${item.pdfPage}`} target="_blank" rel="noreferrer">Open question ↗</a>
-                    <a className="source-link" href={item.answerKeyUrl} target="_blank" rel="noreferrer">Answer key ↗</a>
-                  </div>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <p>No topic-specific question reference has been verified for this topic in the selected papers yet. We will not guess a question number or attach an unrelated question.</p>
-          )}
-          <p className="pyq-source-note">References point to official GATE question papers and answer keys. Topic mapping is an editorial guide, not a claim that every subtopic is covered.</p>
           <a className="source-link" href="https://gate2027.iitm.ac.in/download" target="_blank" rel="noreferrer">Open official GATE question-paper archive ↗</a>
         </div>
       
