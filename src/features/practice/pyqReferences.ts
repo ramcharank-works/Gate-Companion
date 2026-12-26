@@ -1,0 +1,141 @@
+export type PyqReference = {
+  id: string;
+  topicName: string;
+  year: number;
+  paper: string;
+  questionNumber: number;
+  pdfPage: number;
+  questionType: "MCQ" | "MSQ" | "NAT";
+  marks: 1 | 2;
+  concept: string;
+  paperUrl: string;
+  answerKeyUrl: string;
+};
+
+const paper2025 = "https://gate2027.iitm.ac.in/static/doc/download/2025/CS12025.pdf";
+const key2025 = "https://gate2027.iitm.ac.in/static/doc/download/2025_Key/CS1_Keys.pdf";
+const paper2024 = "https://gate2027.iitm.ac.in/static/doc/download/2024/CS124S5.pdf";
+const key2024 = "https://gate2027.iitm.ac.in/static/doc/download/2024/CS1FinalAnswerKey.pdf";
+const paper2023 = "https://gate2027.iitm.ac.in/static/doc/download/2023/cs_2023.pdf";
+const key2023 = "https://gate2027.iitm.ac.in/static/doc/download/Answer_keys2023/CS_ANS_GATE2023.pdf";
+
+function ref(
+  id: string, topicName: string, year: number, questionNumber: number, pdfPage: number,
+  questionType: PyqReference["questionType"], marks: 1 | 2, concept: string,
+): PyqReference {
+  const source = year === 2025
+    ? { paper: "CS-1", paperUrl: paper2025, answerKeyUrl: key2025 }
+    : year === 2024
+      ? { paper: "CS-1", paperUrl: paper2024, answerKeyUrl: key2024 }
+      : { paper: "CS", paperUrl: paper2023, answerKeyUrl: key2023 };
+  return { id, topicName, year, questionNumber, pdfPage, questionType, marks, concept, ...source };
+}
+
+/**
+ * Source-linked index only: the original question text and options stay in the
+ * official GATE paper. These entries store topic mapping and provenance, not
+ * copied question content. Topic mappings are a first review pass and should
+ * be checked against the current syllabus before being treated as exhaustive.
+ */
+export const pyqReferences: PyqReference[] = [
+  // General Aptitude
+  ref("2025-ga-verbal-q1", "Verbal Aptitude", 2025, 1, 1, "MCQ", 1, "Grammar and articles"),
+  ref("2025-ga-verbal-q2", "Verbal Aptitude", 2025, 2, 2, "MCQ", 1, "Vocabulary in context"),
+  ref("2025-ga-verbal-q6", "Verbal Aptitude", 2025, 6, 6, "MCQ", 2, "Reading comprehension"),
+  ref("2025-ga-quant-q3", "Quantitative Aptitude", 2025, 3, 3, "MCQ", 1, "Average and corrected data"),
+  ref("2025-ga-quant-q7", "Quantitative Aptitude", 2025, 7, 7, "MCQ", 2, "Geometry and area ratios"),
+  ref("2025-ga-quant-q10", "Quantitative Aptitude", 2025, 10, 10, "MCQ", 2, "Combinations with repetition"),
+  ref("2025-ga-analytical-q4", "Analytical Aptitude", 2025, 4, 4, "MCQ", 1, "Logical relationships"),
+  ref("2025-ga-spatial-q5", "Spatial Aptitude", 2025, 5, 5, "MCQ", 1, "Spatial direction reasoning"),
+  ref("2025-ga-spatial-q9", "Spatial Aptitude", 2025, 9, 9, "MCQ", 2, "Paper folding and cutting"),
+
+  // Engineering Mathematics
+  ref("2025-dm-q17", "Discrete Mathematics", 2025, 17, 17, "MCQ", 1, "Function composition and mappings"),
+  ref("2025-dm-q30", "Discrete Mathematics", 2025, 30, 30, "NAT", 1, "Counting strings"),
+  ref("2025-dm-q48", "Discrete Mathematics", 2025, 48, 48, "MSQ", 2, "Predicate logic and quantifiers"),
+  ref("2025-dm-q49", "Discrete Mathematics", 2025, 49, 49, "MSQ", 2, "Algebraic structures and monoids"),
+  ref("2025-la-q23", "Linear Algebra", 2025, 23, 23, "MSQ", 1, "Solvability of linear systems"),
+  ref("2025-la-q41", "Linear Algebra", 2025, 41, 41, "MCQ", 2, "Eigenvalues of a matrix"),
+  ref("2025-calculus-q31", "Calculus", 2025, 31, 31, "NAT", 1, "Differentiability of a piecewise function"),
+  ref("2025-prob-q32", "Probability and Statistics", 2025, 32, 32, "NAT", 1, "Bayes theorem"),
+  ref("2025-prob-q58", "Probability and Statistics", 2025, 58, 58, "NAT", 2, "Continuous probability distribution"),
+
+  // Digital Logic
+  ref("2025-bool-q24", "Boolean Algebra and Minimization", 2025, 24, 24, "MSQ", 1, "Boolean functions"),
+  ref("2025-bool-q42", "Boolean Algebra and Minimization", 2025, 42, 42, "MCQ", 2, "Boolean minimization"),
+  ref("2025-circuit-q59", "Combinational and Sequential Circuits", 2025, 59, 59, "NAT", 2, "Finite-state-machine minimization"),
+  ref("2025-circuit-q60", "Combinational and Sequential Circuits", 2025, 60, 60, "NAT", 2, "Sequential circuit state cycle"),
+  ref("2025-number-q25", "Number Representation and Arithmetic", 2025, 25, 25, "MSQ", 1, "Two's-complement representation"),
+  ref("2023-number-q31", "Number Representation and Arithmetic", 2023, 31, 23, "NAT", 1, "Radix conversion"),
+
+  // Computer Organization and Architecture
+  ref("2025-isa-q37", "Instruction Set and Addressing Modes", 2025, 37, 37, "MCQ", 2, "Instruction encoding and immediate operand"),
+  ref("2025-alu-q27", "ALU and Control Unit", 2025, 27, 27, "MSQ", 1, "Processor datapath operations"),
+  ref("2025-memory-q36", "Memory Hierarchy and Interfacing", 2025, 36, 36, "MCQ", 2, "Direct-mapped cache tags"),
+  ref("2025-memory-q53", "Memory Hierarchy and Interfacing", 2025, 53, 53, "NAT", 2, "Average memory access time"),
+  ref("2023-pipeline-q32", "Instruction Pipelining", 2023, 32, 24, "NAT", 1, "Pipelined processor execution time"),
+  ref("2024-pipeline-q30", "Instruction Pipelining", 2024, 30, 19, "MSQ", 1, "Forwarding and pipeline stalls"),
+
+  // Programming and Data Structures
+  ref("2025-c-q34", "Programming in C", 2025, 34, 34, "NAT", 1, "Pointers and function arguments"),
+  ref("2025-c-q63", "Programming in C", 2025, 63, 63, "NAT", 2, "C program tracing"),
+  ref("2025-recursion-q61", "Recursion", 2025, 61, 61, "NAT", 2, "Recursive function tracing"),
+  ref("2025-list-q62", "Linear Data Structures", 2025, 62, 62, "NAT", 2, "Linked-list operations"),
+  ref("2025-tree-q26", "Trees and Graphs", 2025, 26, 26, "MSQ", 1, "Binary search tree properties"),
+  ref("2025-tree-q35", "Trees and Graphs", 2025, 35, 35, "NAT", 1, "Binary heap height"),
+
+  // Algorithms
+  ref("2025-sort-q33", "Searching, Sorting and Hashing", 2025, 33, 33, "NAT", 1, "Bubble-sort swap count"),
+  ref("2025-hash-q65", "Searching, Sorting and Hashing", 2025, 65, 65, "NAT", 2, "Double hashing"),
+  ref("2025-complexity-q20", "Complexity Analysis", 2025, 20, 20, "MCQ", 1, "Recurrence and asymptotic growth"),
+  ref("2024-complexity-q17", "Complexity Analysis", 2024, 17, 12, "MCQ", 1, "Worst-case time complexity"),
+  ref("2025-graph-q18", "Graph Algorithms", 2025, 18, 18, "MCQ", 1, "Minimum spanning tree distance property"),
+  ref("2025-graph-q43", "Graph Algorithms", 2025, 43, 43, "MCQ", 2, "Breadth-first-search tree height"),
+  ref("2025-graph-q64", "Graph Algorithms", 2025, 64, 64, "NAT", 2, "Edge membership in minimum spanning trees"),
+  
+  // Theory of Computation
+  ref("2025-automata-q28", "Automata and Regular Languages", 2025, 28, 28, "MSQ", 1, "NFA and DFA state bounds"),
+  ref("2025-automata-q44", "Automata and Regular Languages", 2025, 44, 44, "MCQ", 2, "Regular-language properties"),
+  ref("2025-automata-q50", "Automata and Regular Languages", 2025, 50, 50, "MSQ", 2, "DFA language recognition"),
+  ref("2025-cfl-q19", "Context-Free Languages", 2025, 19, 19, "MCQ", 1, "Context-free grammar language"),
+  ref("2025-cfl-q45", "Context-Free Languages", 2025, 45, 45, "MCQ", 2, "Context-free language properties"),
+
+  // Compiler Design
+  ref("2025-compiler-q12", "Lexical Analysis and Parsing", 2025, 12, 12, "MCQ", 1, "Symbol-table role and compiler phases"),
+  ref("2025-compiler-q46", "Lexical Analysis and Parsing", 2025, 46, 46, "MSQ", 2, "FIRST and FOLLOW sets"),
+  ref("2024-sdd-q37", "Syntax-Directed Translation and Runtime Environments", 2024, 37, 23, "MCQ", 2, "Syntax-directed definition"),
+  ref("2023-sdd-q59", "Syntax-Directed Translation and Runtime Environments", 2023, 59, 56, "NAT", 2, "Syntax-directed translation"),
+  ref("2025-compiler-q13", "Intermediate Code Generation and Optimization", 2025, 13, 13, "MCQ", 1, "Live-variable analysis in optimization"),
+  ref("2025-compiler-q52", "Intermediate Code Generation and Optimization", 2025, 52, 52, "NAT", 2, "Basic-block construction"),
+  ref("2023-dataflow-q37", "Data Flow Analysis", 2023, 37, 31, "MSQ", 2, "Live-variable analysis"),
+
+  // Operating Systems
+  ref("2025-os-q29", "Processes, Threads and System Calls", 2025, 29, 29, "NAT", 1, "Process ready-queue transitions"),
+  ref("2023-os-q37", "Concurrency and Deadlocks", 2023, 37, 31, "MCQ", 2, "Semaphore synchronization; not a deadlock question"),
+  ref("2023-os-q26", "CPU and I/O Scheduling", 2023, 26, 18, "MSQ", 1, "Starvation in CPU scheduling"),
+  ref("2025-os-q38", "CPU and I/O Scheduling", 2025, 38, 38, "MCQ", 2, "Multiprocessor priority scheduling"),
+  ref("2025-os-q14", "Memory Management", 2025, 14, 14, "MCQ", 1, "Page-table sizing"),
+  ref("2025-os-q54", "Memory Management", 2025, 54, 54, "NAT", 2, "Page-replacement algorithm"),
+  ref("2025-os-q51", "File Systems", 2025, 51, 51, "NAT", 2, "Linked file allocation"),
+
+  // Databases
+  ref("2025-db-q39", "Data Models and SQL", 2025, 39, 39, "MCQ", 2, "Tuple relational calculus"),
+  ref("2025-db-q55", "Data Models and SQL", 2025, 55, 55, "NAT", 2, "SQL query evaluation"),
+  ref("2025-db-q47", "Integrity Constraints and Normal Forms", 2025, 47, 47, "MSQ", 2, "BCNF and lossless decomposition"),
+  ref("2025-db-q21", "File Organization and Indexing", 2025, 21, 21, "MSQ", 1, "B+ tree insertion"),
+  ref("2025-db-q15", "Transactions and Concurrency Control", 2025, 15, 15, "MCQ", 1, "Cascading rollback and transaction schedules"),
+
+  // Computer Networks
+  ref("2025-cn-q16", "Layering and Switching", 2025, 16, 16, "MCQ", 1, "OSI layer responsibilities"),
+  ref("2025-cn-q40", "Routing", 2025, 40, 40, "MCQ", 2, "IP routing-table lookup"),
+  ref("2025-cn-q57", "IPv4 and Addressing", 2025, 57, 57, "NAT", 2, "IPv4 fragmentation"),
+  ref("2024-cn-q31", "IPv4 and Addressing", 2024, 31, 20, "MSQ", 1, "Network address translation"),
+  ref("2025-cn-q22", "Transport Layer", 2025, 22, 22, "MSQ", 1, "TCP connection establishment"),
+  ref("2024-cn-q29", "Transport Layer", 2024, 29, 18, "MSQ", 1, "TCP sequence and acknowledgement numbers"),
+  ref("2024-cn-q16", "Application Layer", 2024, 16, 11, "MCQ", 1, "DNS lookup and HTTP request order"),
+  ref("2023-cn-q51", "Application Layer", 2023, 51, 48, "MSQ", 2, "DNS hierarchy and HTTP performance"),
+];
+
+export function getPyqReferences(topicName: string): PyqReference[] {
+  return pyqReferences.filter((item) => item.topicName === topicName);
+}
