@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../lib/supabase";
+import { getPyqReferences } from "./pyqReferences";
 
 type Topic = { id: string; name: string; description: string | null; status:"not_started"|"learning"|"completed"; confidence:number|null };
 type QuestionOption = string | { label?: string; value: string };
@@ -20,7 +21,6 @@ type Props = {
   userId: string;
   onStudySession: (session: { id: string; task_id: string | null; topic_id: string | null; activity_type: "practice"; started_at: string; ended_at: string | null; duration_minutes: number; status: "completed"; notes: string | null }) => void;
   onAttemptSaved: () => void;
-  onConfidenceSaved: (topicId:string,confidence:number) => void;
 };
 
 function optionParts(option: QuestionOption, index: number) {
@@ -34,7 +34,7 @@ function formatAnswer(value: unknown): string {
   return String(value ?? "No answer");
 }
 
-export default function PracticeCentre({ topic, userId, onStudySession, onAttemptSaved, onConfidenceSaved }: Props) {
+export default function PracticeCentre({ topic, userId, onStudySession, onAttemptSaved }: Props) {
   const [questions, setQuestions] = useState<AssessmentQuestion[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -47,8 +47,6 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [finished, setFinished] = useState(false);
   const [score, setScore] = useState(0);
-  const [reflectionConfidence,setReflectionConfidence]=useState("3");
-  const [savingReflection,setSavingReflection]=useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -60,7 +58,6 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
     setEvaluation(null);
     setFinished(false);
     setScore(0);
-    setReflectionConfidence(topic?.confidence==null?"3":String(topic.confidence));
     setError("");
     if (!topic || !supabase) return () => { alive = false; };
     setLoading(true);
@@ -78,23 +75,9 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
     return () => { alive = false; };
   }, [topic?.id]);
 
-  useEffect(()=>{setReflectionConfidence(topic?.confidence==null?"3":String(topic.confidence));},[topic?.id,topic?.confidence]);
-
   const currentQuestion = questions[questionIndex];
+  const topicPyqs = topic ? getPyqReferences(topic.name) : [];
   const currentOptions = useMemo(() => (currentQuestion?.options ?? []).map(optionParts), [currentQuestion]);
-
-  async function saveReflection() {
-    if(!supabase||!topic)return;
-    const confidence=Number(reflectionConfidence);
-    if(!Number.isInteger(confidence)||confidence<1||confidence>5)return;
-    setSavingReflection(true);setError("");
-    const {error:saveError}=await supabase.from("topic_progress").upsert({
-      user_id:userId,topic_id:topic.id,status:topic.status,confidence,updated_at:new Date().toISOString(),
-    },{onConflict:"user_id,topic_id"});
-    if(saveError)setError(saveError.message);
-    else onConfidenceSaved(topic.id,confidence);
-    setSavingReflection(false);
-  }
 
   async function startAttempt() {
     if (!supabase || !topic || !userId || questions.length === 0) return;
@@ -234,13 +217,30 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
         <div className="practice-result"><strong>{score} / {questions.length}</strong><p>Correct answers in this attempt. This is a short checkpoint, not a definitive mastery score.</p><button className="secondary-button" type="button" onClick={()=>{setFinished(false);setAttemptId(null);setQuestionIndex(0);setEvaluation(null);setScore(0);}}>Try again</button></div>
       ) : questions.length === 0 && !loading ? (
         <div className="practice-empty">
-          <h3>No reviewed questions published for this topic yet</h3>
-          <p>We won't invent a question or label an unchecked answer as verified. Use this short self-practice routine until a reviewed check is available:</p>
-          <ol><li>Explain the central concept without looking at notes.</li><li>Solve one related example from your textbook or trusted course material.</li><li>Write down the step where you felt uncertain and add the topic to revision.</li></ol>
-          <div className="practice-reflection"><strong>Reflection check · not scored</strong><p>After practising, how confident are you explaining this topic without notes?</p><select value={reflectionConfidence} onChange={event=>setReflectionConfidence(event.target.value)}><option value="1">1 · Not confident yet</option><option value="2">2 · A little confident</option><option value="3">3 · Somewhat confident</option><option value="4">4 · Confident</option><option value="5">5 · Very confident</option></select><button className="secondary-button" type="button" disabled={savingReflection} onClick={saveReflection}>{savingReflection?"Saving…":"Save reflection"}</button><small>This updates only your self-reported confidence. It does not change syllabus coverage or mastery.</small></div>
-          <a className="source-link" href="https://gate2027.iitm.ac.in/mock_test_links" target="_blank" rel="noreferrer">Official GATE 2027 mock-test links ↗</a>
+          <h3>No in-app question set is published yet</h3>
+          <p>Start with these topic-mapped previous-year question references. The original question stays in the official paper; open it, solve it, then check the official answer key.</p>
+          {topicPyqs.length > 0 ? (
+            <div className="pyq-reference-list">
+              {topicPyqs.map((item) => (
+                <article className="pyq-reference" key={item.id}>
+                  <div className="pyq-reference-copy">
+                    <strong>GATE {item.year} · {item.paper} · Q{item.questionNumber}</strong>
+                    <small>{item.questionType} · {item.marks} mark{item.marks === 1 ? "" : "s"} · {item.concept}</small>
+                  </div>
+                  <div className="pyq-reference-links">
+                    <a className="source-link" href={`${item.paperUrl}#page=${item.pdfPage}`} target="_blank" rel="noreferrer">Open question ↗</a>
+                    <a className="source-link" href={item.answerKeyUrl} target="_blank" rel="noreferrer">Answer key ↗</a>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p>No topic-specific question reference has been verified for this topic in the selected papers yet. We will not guess a question number or attach an unrelated question.</p>
+          )}
+          <p className="pyq-source-note">References point to official GATE question papers and answer keys. Topic mapping is an editorial guide, not a claim that every subtopic is covered.</p>
+          <a className="source-link" href="https://gate2027.iitm.ac.in/download" target="_blank" rel="noreferrer">Open official GATE question-paper archive ↗</a>
         </div>
-      ) : !attemptId ? (
+      
         <div className="practice-start"><p>Questions shown here are reviewed and source-labelled. Each attempt is saved separately from topic coverage.</p><button className="primary-button" type="button" disabled={busy || questions.length===0} onClick={startAttempt}>{busy ? "Starting…" : "Start quick check"}</button></div>
       ) : currentQuestion ? (
         <div className="practice-question">
