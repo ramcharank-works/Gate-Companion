@@ -728,3 +728,22 @@ input::placeholder, textarea::placeholder { color: #78838f; opacity: 1; }
   .planner-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .planner-tabs button { width: 100%; min-width: 0; white-space: normal; }
 }
+
+
+/* Topic-first official PYQ references. */
+.pyq-reference-list { display: grid; gap: 9px; margin: 18px 0; }
+.pyq-reference {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  padding: 14px 15px; border: 1px solid var(--border); border-radius: 11px;
+  background: var(--surface-2); min-width: 0;
+}
+.pyq-reference-copy { display: grid; gap: 5px; min-width: 0; }
+.pyq-reference-copy strong { color: var(--text-primary); font-size: 13px; line-height: 1.45; }
+.pyq-reference-copy small { color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
+.pyq-reference-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 14px; flex: 0 0 auto; }
+.pyq-reference-links a { font-size: 12px; font-weight: 700; white-space: nowrap; }
+.pyq-source-note { color: var(--text-muted); font-size: 12px; line-height: 1.6; margin: 14px 0; }
+@media (max-width: 600px) {
+  .pyq-reference { align-items: flex-start; flex-direction: column; gap: 10px; }
+  .pyq-reference-links { justify-content: flex-start; }
+}
