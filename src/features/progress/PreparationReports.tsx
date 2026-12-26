@@ -42,7 +42,7 @@ export default function PreparationReports({ userId, timezone, subjects, variant
           allRows<ReportSession>((from,to) => supabase!.from("study_sessions").select("started_at,duration_minutes,status,topic_id").eq("user_id",userId).gte("started_at",fromIso).lt("started_at",toIso).order("started_at").range(from,to)),
           allRows<ReportAttempt>((from,to) => supabase!.from("question_attempts").select("answered_at,is_correct,assessment_questions(topic_id)").eq("user_id",userId).gte("answered_at",fromIso).lt("answered_at",toIso).order("answered_at").range(from,to)),
           allRows<ReportRevision>((from,to) => supabase!.from("revision_events").select("reviewed_at,topic_id").eq("user_id",userId).gte("reviewed_at",fromIso).lt("reviewed_at",toIso).order("reviewed_at").range(from,to)),
-          allRows<ReportTopicProgress>((from,to) => supabase!.from("topic_progress").select("topic_id,status,updated_at").eq("user_id",userId).range(from,to)),
+          allRows<ReportTopicProgress>((from,to) => supabase!.from("topic_progress").select("topic_id,status,updated_at").eq("user_id",userId).order("topic_id").range(from,to)),
           supabase!.rpc("get_study_streak_days", { p_timezone: timezone }),
         ]);
         if (streakResult.error) throw streakResult.error;
