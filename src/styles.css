@@ -929,3 +929,36 @@ input::placeholder, textarea::placeholder { color: #78838f; opacity: 1; }
   .rgukt-course-topic select { width: 100%; }
   .rgukt-unmatched-grid { grid-template-columns: minmax(0,1fr); }
 }
+
+
+.practice-question-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 4px 0 14px;
+}
+.practice-question-nav button {
+  min-width: 42px;
+  min-height: 42px;
+  padding: 0 8px;
+  border: 1px solid #ffffff24;
+  border-radius: 8px;
+  background: #ffffff08;
+  color: #c3cbd9;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.practice-question-nav button.current {
+  border-color: #a8f06a;
+  background: #a8f06a18;
+  color: #d8f99a;
+}
+.practice-question-nav button.answered {
+  border-color: #91d4a8;
+  color: #91d4a8;
+}
+.practice-question-nav button:focus-visible {
+  outline: 2px solid #a8f06a;
+  outline-offset: 2px;
+}
