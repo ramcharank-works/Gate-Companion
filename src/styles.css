@@ -753,3 +753,54 @@ input::placeholder, textarea::placeholder { color: #78838f; opacity: 1; }
 .pyq-library-heading strong { color: var(--text-primary); font-size: 16px; }
 .pyq-library-heading span { color: var(--text-muted); font-size: 11px; }
 .pyq-library .pyq-reference-list { margin: 0; }
+
+
+/* Official syllabus hierarchy */
+.topic-subtopic-list {
+  margin: 0 0 12px 28px;
+  padding: 10px 0 4px 14px;
+  border-left: 1px solid var(--border);
+}
+.topic-subtopic-heading {
+  margin: 0 0 6px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.topic-subtopic-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(128px, 150px);
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.topic-subtopic-row:last-child { border-bottom: 0; }
+.topic-subtopic-row > span { min-width: 0; overflow-wrap: anywhere; }
+.topic-subtopic-row select {
+  width: 100%;
+  min-height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text-primary);
+  padding: 0 8px;
+  font-size: 12px;
+}
+@media (max-width: 600px) {
+  .topic-subtopic-list { margin-left: 10px; padding-left: 10px; }
+  .topic-subtopic-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: start;
+  }
+  .topic-subtopic-row select {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+}
