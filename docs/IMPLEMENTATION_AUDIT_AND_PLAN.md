@@ -467,3 +467,13 @@ A review of `evaluate_assessment_question` found that multi-select answers were 
 - The private answer-key table has RLS enabled with no client policy and is not directly readable by authenticated or anon.
 - Leaked-password protection remains disabled. The current connected Supabase tools do not expose the Auth setting to enable it; public release remains blocked until an administrator enables it.
 - Production remains untouched; PR #2 remains draft/open.
+
+
+### 22. Expanded GATE 2026 bank and range validation
+
+- Extended the selected 2026 source index to 64 CS-1/CS-2 references across 34 topic groups.
+- Expanded the in-app verified CS-1 bank from 18 to 27 questions: 9 MCQ, 5 MSQ, 13 NAT.
+- Added the remaining CS-1 NAT references Q57–Q65 with official paper pages and final answer-key ranges. Q58's official key accepts 4.24–4.26; this is now represented as a numeric interval rather than a single exact value.
+- Expanded the rollback-only marking test to seven cases, including the two-mark MCQ two-thirds penalty and an actual two-mark NAT accepted-range test (4.25 accepted; 4.27 rejected).
+- Current test script `supabase/tests/official_pyq_scoring.sql` passed all seven cases against the live project; all fixture records were rolled back.
+- The 64 references remain a selected index, not a complete question-by-question catalogue of both 2026 sessions. The scored bank remains the 27 verified CS-1 questions; CS-2 is source-linked only at this stage.
