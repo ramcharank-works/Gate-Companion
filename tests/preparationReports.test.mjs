@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addDays, getReportPeriods, summarizeReportPeriod } from "../src/domain/learning/preparationReports.ts";
+import { addDays, getReportPeriods, summarizeReportPeriod } from "../.test-build/domain/learning/preparationReports.js";
 
 test("weekly and monthly windows use calendar boundaries and comparable elapsed periods",()=>{
   const p=getReportPeriods("2026-12-26");
