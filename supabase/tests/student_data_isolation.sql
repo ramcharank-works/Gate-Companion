@@ -110,7 +110,7 @@ begin
   delete from public.revision_items where user_id=v_a;
   get diagnostics v_rows = row_count;
   if v_rows <> 0 then raise exception 'Account B deleted Account A revision item'; end if;
-end $;
+end $$;
 
 select * from gc_rls_results order by account;
 rollback;
