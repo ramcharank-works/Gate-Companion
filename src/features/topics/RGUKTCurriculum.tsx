@@ -125,7 +125,7 @@ export default function RGUKTCurriculum({ userId }: Props) {
       </div>
       <p className="section-help">This is your university-course progress. It is stored separately from GATE syllabus completion and never changes your GATE progress.</p>
       <div className="rgukt-summary-stats">
-        <span><strong>{grouped.length}</strong> mapped courses</span>
+        <span><strong>{grouped.length}</strong> courses imported</span>
         <span><strong>{topics.length}</strong> course topics</span>
         <span><strong>{learning}</strong> in progress</span>
         <span><strong>{universityOnly.length}</strong> university-only units</span>
