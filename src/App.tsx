@@ -9,7 +9,7 @@ import { transitionTask } from "./domain/planning/taskLifecycle";
 
 type AuthMode = "login" | "signup" | "reset";
 type TopicStatus = "not_started" | "learning" | "completed";
-type Topic = { id: string; code: string | null; parent_id: string | null; node_type: "topic" | "subtopic"; name: string; description: string | null; sort_order: number; status: TopicStatus; confidence: number | null; subtopics: Topic[]; subtopic_id?: string | null };
+type Topic = { id: string; name: string; description: string | null; sort_order: number; status: TopicStatus; confidence: number | null; code?: string | null; parent_id?: string | null; node_type?: "topic" | "subtopic"; subtopics?: Topic[]; subtopic_id?: string | null };
 type Subject = { id: string; name: string; sort_order: number; topics: Topic[] };
 type Profile = { display_name: string | null; exam_year: number | null; branch_id: string | null; daily_available_minutes: number | null; timezone?: string };
 type ExamBranch = { id: string; code: string; name: string };
@@ -687,8 +687,8 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
   }
 
   const totalTopics = useMemo(() => subjects.reduce((sum, subject) => sum + subject.topics.length, 0), [subjects]);
-  const totalSubtopics = useMemo(() => subjects.reduce((sum, subject) => sum + subject.topics.reduce((n, topic) => n + topic.subtopics.length, 0), 0), [subjects]);
-  const completedSubtopics = useMemo(() => subjects.reduce((sum, subject) => sum + subject.topics.reduce((n, topic) => n + topic.subtopics.filter((subtopic) => subtopic.status === "completed").length, 0), 0), [subjects]);
+  const totalSubtopics = useMemo(() => subjects.reduce((sum, subject) => sum + subject.topics.reduce((n, topic) => n + (topic.subtopics ?? []).length, 0), 0), [subjects]);
+  const completedSubtopics = useMemo(() => subjects.reduce((sum, subject) => sum + subject.topics.reduce((n, topic) => n + (topic.subtopics ?? []).filter((subtopic) => subtopic.status === "completed").length, 0), 0), [subjects]);
   const completedTopics = useMemo(() => subjects.reduce((sum, subject) => sum + subject.topics.filter((topic) => topic.status === "completed").length, 0), [subjects]);
   const learningTopics = useMemo(() => subjects.reduce((sum, subject) => sum + subject.topics.filter((topic) => topic.status === "learning").length, 0), [subjects]);
   const percentComplete = totalTopics ? Math.round((completedTopics / totalTopics) * 100) : 0;
@@ -842,7 +842,7 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
                         </div>
                         {topic.subtopics.length > 0 && <div className="topic-subtopic-list" aria-label={`Subtopics under ${topic.name}`}>
                           <div className="topic-subtopic-heading">Official syllabus subtopics</div>
-                          {topic.subtopics.map((subtopic) => <div className="topic-subtopic-row" key={subtopic.id}>
+                          {(topic.subtopics ?? []).map((subtopic) => <div className="topic-subtopic-row" key={subtopic.id}>
                             <span>{subtopic.name}</span>
                             <button className="topic-study-link" type="button" onClick={() => openSubtopicPractice(topic, subtopic)}>Practise</button>
                             <select aria-label={`Progress for ${subtopic.name}`} value={subtopic.status} disabled={savingTopic === subtopic.id} onChange={(event) => updateTopicStatus(subtopic, event.target.value as TopicStatus)}>
