@@ -25,7 +25,8 @@
 - [x] Keep the existing typography and colour identity; fix only layout/interaction defects.
 - [x] Preserve saved timezone, count only recorded study-session minutes, and prevent duplicate revision scheduling.
 - [x] Add source-linked PYQ references from official GATE 2021–2025 papers and keys (80 references across the 45 topic groups).
-- [x] CI run 98 passed on the earlier Day 1–2 implementation. Latest-head CI run 102 is still pending.
+- [x] Latest-head CI run 111 passed on commit `48cac527c1ff5b3d46700faa54e741de977e5f08` (domain tests, TypeScript and production build).
+- [x] Latest Vercel preview is READY and returns HTTP 200: https://gate-companion-opcc83986-ramcharank-works.vercel.app/
 - [ ] Manual viewport check at 320, 360, 390, and 430 px widths, including keyboard/safe-area behaviour and all seven navigation items.
 
 ## Day 2 — 27 December: syllabus, PYQ and resource integrity
