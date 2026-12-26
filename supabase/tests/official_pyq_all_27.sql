@@ -57,20 +57,11 @@ insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,r
 select user_id,'authenticated','authenticated','pyq-audit-'||left(user_id::text,8)||'@example.invalid','',now(),'{}'::jsonb,'{}'::jsonb,now(),now()
 from gc_pyq_test_ids;
 
-set local role authenticated;
-select set_config('request.jwt.claim.sub',(select user_id::text from gc_pyq_test_ids),true);
-
+-- Compare the stored private keys with the independently transcribed official final key
+-- while running as the database owner; authenticated clients never read this schema.
 do $$
-declare
-  v_expected record;
-  v_question record;
-  v_result record;
-  v_user uuid;
-  v_attempt uuid;
+declare v_expected record; v_question record;
 begin
-  select user_id,attempt_id into v_user,v_attempt from gc_pyq_test_ids;
-  insert into public.assessment_attempts(id,user_id) values(v_attempt,v_user);
-
   for v_expected in select * from gc_expected_pyq order by question_number loop
     select q.id,q.question_type,q.marks,q.negative_marks,q.source_url,q.answer_key_url,
            t.name topic_name,k.answer_key
@@ -80,9 +71,8 @@ begin
       join gc_private.assessment_question_keys k on k.question_id=q.id
      where q.source_reference='GATE 2026 CS-1 · Q'||v_expected.question_number
        and q.source_type='official_pyq' and q.review_status='published';
-
     if not found then raise exception 'Missing published question Q%',v_expected.question_number; end if;
-    if v_question.topic_name<>v_expected.topic_name then raise exception 'Topic mismatch Q%: %',v_expected.question_number,v_question.topic_name; end if;
+    if v_question.topic_name<>v_expected.topic_name then raise exception 'Topic mismatch Q%',v_expected.question_number; end if;
     if v_question.question_type<>v_expected.question_type then raise exception 'Type mismatch Q%',v_expected.question_number; end if;
     if v_question.marks<>v_expected.marks then raise exception 'Marks mismatch Q%',v_expected.question_number; end if;
     if v_question.negative_marks<>v_expected.negative_marks then raise exception 'Negative marks mismatch Q%',v_expected.question_number; end if;
@@ -93,9 +83,32 @@ begin
     if v_question.answer_key_url<>'https://gate2026.iitg.ac.in/doc/download/2026/Keys/CS1_Keys.pdf' then
       raise exception 'Official answer-key URL mismatch Q%',v_expected.question_number;
     end if;
+  end loop;
+end $$;
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub',(select user_id::text from gc_pyq_test_ids),true);
+
+do $$
+declare
+  v_expected record;
+  v_question_id uuid;
+  v_result record;
+  v_user uuid;
+  v_attempt uuid;
+begin
+  select user_id,attempt_id into v_user,v_attempt from gc_pyq_test_ids;
+  insert into public.assessment_attempts(id,user_id) values(v_attempt,v_user);
+
+  for v_expected in select * from gc_expected_pyq order by question_number loop
+    select q.id into v_question_id
+      from public.assessment_questions q
+     where q.source_reference='GATE 2026 CS-1 · Q'||v_expected.question_number
+       and q.source_type='official_pyq' and q.review_status='published';
+    if not found then raise exception 'Question not visible to authenticated client Q%',v_expected.question_number; end if;
 
     select * into v_result
-      from public.evaluate_assessment_question_v2(v_attempt,v_question.id,v_expected.response);
+      from public.evaluate_assessment_question_v2(v_attempt,v_question_id,v_expected.response);
     if v_result.is_correct is not true or v_result.marks_awarded<>v_expected.marks
        or v_result.max_marks<>v_expected.marks then
       raise exception 'Evaluation mismatch Q%: correct %, awarded %, max %',
