@@ -26,7 +26,7 @@ All fixtures were created inside rollback-only transactions and were rolled back
 | Two-account read isolation | Passed |
 | Cross-account update/delete isolation | Passed |
 
-Scoring cases covered one-mark MCQ correct/incorrect, two-mark MCQ negative marking, exact MSQ set matching, MSQ partial-set zero marks, NAT accepted range and NAT out-of-range rejection.
+Scoring cases covered one-mark MCQ correct/incorrect, two-mark MCQ negative marking, exact MSQ set matching, MSQ partial-set zero marks, NAT accepted range and NAT out-of-range rejection. The separate full-bank audit exercised every one of the 27 published questions.
 
 The connected workflow verified topic progress, a submitted/evaluated attempt, a 25-minute saved study session, revision history and the next review interval.
 
