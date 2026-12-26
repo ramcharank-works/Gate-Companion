@@ -134,6 +134,44 @@ export const pyqReferences: PyqReference[] = [
   ref("2024-cn-q29", "Transport Layer", 2024, 29, 18, "MSQ", 1, "TCP sequence and acknowledgement numbers"),
   ref("2024-cn-q16", "Application Layer", 2024, 16, 11, "MCQ", 1, "DNS lookup and HTTP request order"),
   ref("2023-cn-q51", "Application Layer", 2023, 51, 48, "MSQ", 2, "DNS hierarchy and HTTP performance"),
+
+
+  // Older official papers fill the first-pass coverage gaps.
+  {
+    id: "2022-algorithm-q49", topicName: "Algorithm Design Techniques", year: 2022,
+    paper: "CS", questionNumber: 49, pdfPage: 32, questionType: "MSQ", marks: 2,
+    concept: "Minimum-spanning-tree cut property and greedy choice",
+    paperUrl: "https://gate2027.iitm.ac.in/static/doc/download/2022/cs_2022.pdf",
+    answerKeyUrl: "https://gate2027.iitm.ac.in/static/doc/download/Answer_keys2022/cs_2022.pdf",
+  },
+  {
+    id: "2022-os-q26", topicName: "Concurrency and Deadlocks", year: 2022,
+    paper: "CS", questionNumber: 26, pdfPage: 20, questionType: "MSQ", marks: 1,
+    concept: "Deadlock conditions and resource-allocation graphs",
+    paperUrl: "https://gate2027.iitm.ac.in/static/doc/download/2022/cs_2022.pdf",
+    answerKeyUrl: "https://gate2027.iitm.ac.in/static/doc/download/Answer_keys2022/cs_2022.pdf",
+  },
+  {
+    id: "2022-toc-q46", topicName: "Turing Machines and Decidability", year: 2022,
+    paper: "CS", questionNumber: 46, pdfPage: 31, questionType: "MSQ", marks: 2,
+    concept: "Undecidability for properties of Turing-machine languages",
+    paperUrl: "https://gate2027.iitm.ac.in/static/doc/download/2022/cs_2022.pdf",
+    answerKeyUrl: "https://gate2027.iitm.ac.in/static/doc/download/Answer_keys2022/cs_2022.pdf",
+  },
+  {
+    id: "2021-datalink-q8", topicName: "Data Link Layer", year: 2021,
+    paper: "CS Set-1", questionNumber: 8, pdfPage: 14, questionType: "MCQ", marks: 1,
+    concept: "ARP request and reply destination MAC addresses",
+    paperUrl: "https://gate2026.iitg.ac.in/doc/download/2021/cs_2021.pdf",
+    answerKeyUrl: "https://gate2026.iitg.ac.in/doc/download/Answer_keys2021/cs_merged_2021.pdf",
+  },
+  {
+    id: "2021-datalink-q34", topicName: "Data Link Layer", year: 2021,
+    paper: "CS Set-2", questionNumber: 34, pdfPage: 74, questionType: "MCQ", marks: 2,
+    concept: "CRC-based error detection",
+    paperUrl: "https://gate2026.iitg.ac.in/doc/download/2021/cs_2021.pdf",
+    answerKeyUrl: "https://gate2026.iitg.ac.in/doc/download/Answer_keys2021/cs_merged_2021.pdf",
+  },
 ];
 
 export function getPyqReferences(topicName: string): PyqReference[] {
