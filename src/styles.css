@@ -1003,3 +1003,10 @@ input::placeholder, textarea::placeholder { color: #78838f; opacity: 1; }
 .streak-selected-day strong{color:#f4f6fb;font-size:9px}
 .streak-footnote{margin:12px 0 0;color:#8491a9;font-size:9px;line-height:1.65}
 @media(max-width:440px){.study-streak-heading{flex-direction:column}.streak-stats{gap:6px}.streak-stats article{padding:10px}.streak-stats article>span{font-size:7px}.streak-selected-day{align-items:flex-start;flex-direction:column}}
+
+
+/* RGUKT unit content and mapping rationale */
+.rgukt-course-topic-copy{min-width:0;display:grid;gap:6px}
+.rgukt-course-topic-description{margin:0;color:#b3bfd2;font-size:10px;line-height:1.7;overflow-wrap:anywhere}
+.rgukt-course-topic-mapping-note{margin:0;color:#8491a9;font-size:9px;line-height:1.6;overflow-wrap:anywhere}
+@media(max-width:600px){.rgukt-course-topic-description{font-size:10px;line-height:1.65}.rgukt-course-topic-mapping-note{font-size:9px}}
