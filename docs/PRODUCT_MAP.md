@@ -135,3 +135,18 @@ A journey step that depends on unpublished content must show an honest empty sta
 - Full mock-test platform, video hosting, or resource marketplace.
 - Another broad visual redesign during the four-day content and reliability push; typography and palette stay stable while mobile defects are fixed.
 - Rewriting the technology stack without a demonstrated need.
+
+
+## 10. Weekly reports and monthly insights
+
+Weekly Report is placed on **Today** and Monthly Insights on **Progress**. They read the signed-in student's persisted study sessions, question attempts, revision events, topic progress and timezone-aware streak activity. They do not create a second analytics destination or duplicate source-of-truth records.
+
+- Week boundaries use Monday through the student's current local day. Comparison uses the same elapsed number of days from the previous week.
+- Month boundaries use the student's local calendar month. Month-to-date comparison uses the same elapsed day range in the previous month.
+- Completed study-session minutes, submitted checked answers, and saved revision events are counted separately.
+- Accuracy is omitted when there are no checked attempts. Comparisons without a previous baseline are described as new activity, not percentage improvement.
+- Stronger-topic evidence requires at least three attempts and at least 80% accuracy. Weaker-topic evidence requires at least three attempts and below 50% accuracy. Otherwise the report says evidence is insufficient.
+- Subject-wise coverage reflects current saved topic status; it is not presented as a historical change because the product does not retain a complete topic-progress snapshot history.
+- Report queries are scoped to the signed-in user's ID and rely on existing RLS. No report data is public or shared.
+- Report data queries paginate beyond the default first page so longer histories are not silently truncated.
+- Empty periods display zero activity and no fabricated accuracy, readiness, or improvement claims.
