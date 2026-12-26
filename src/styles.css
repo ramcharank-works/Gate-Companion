@@ -747,3 +747,9 @@ input::placeholder, textarea::placeholder { color: #78838f; opacity: 1; }
   .pyq-reference { align-items: flex-start; flex-direction: column; gap: 10px; }
   .pyq-reference-links { justify-content: flex-start; }
 }
+
+.pyq-library { margin: 18px 0 22px; padding: 17px; border: 1px solid var(--border); border-radius: 13px; background: var(--surface-1); }
+.pyq-library-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.pyq-library-heading strong { color: var(--text-primary); font-size: 16px; }
+.pyq-library-heading span { color: var(--text-muted); font-size: 11px; }
+.pyq-library .pyq-reference-list { margin: 0; }
