@@ -3,7 +3,7 @@ import { supabase } from "../../lib/supabase";
 import { getReportPeriods, localDateKey, periodStartIso, summarizeReportPeriod, topicIdFromAttempt, type ReportAttempt, type ReportRevision, type ReportSession, type ReportTopicProgress } from "../../domain/learning/preparationReports";
 import { buildStudyStreakSummary, type StudyActivityDay } from "../../domain/learning/studyStreak";
 
-type Subject = { id: string; name: string; topics: { id: string; name: string }[] };
+type Subject = { id: string; name: string; topics: { id: string; name: string; subtopics?: { id: string; name: string }[] }[] };
 type Props = { userId: string; timezone: string; subjects: Subject[]; variant: "weekly" | "monthly" };
 type Data = { sessions: ReportSession[]; attempts: ReportAttempt[]; revisions: ReportRevision[]; progress: ReportTopicProgress[]; streak: number };
 const empty: Data = { sessions: [], attempts: [], revisions: [], progress: [], streak: 0 };
