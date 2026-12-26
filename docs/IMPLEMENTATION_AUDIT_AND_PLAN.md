@@ -379,11 +379,11 @@ A review of `evaluate_assessment_question` found that multi-select answers were 
 - Changed the resource section label from "Reviewed resources" to "Study resources" so the interface does not overstate the depth of review.
 
 ### PYQ index status
-- Added `src/features/practice/pyqReferences.ts` with first-pass topic mappings to official GATE 2025 CS-1, 2024 CS-1, and 2023 CS question papers and official answer keys.
+- Added `src/features/practice/pyqReferences.ts` with 80 first-pass references across all 45 current topic groups, using official GATE 2021 Set-1/Set-2, 2022 CS, 2023 CS, 2024 CS-1, and 2025 CS-1 question papers and official answer keys.
 - The index stores provenance and mapping metadata only. It does not copy full question text or options from the official papers.
 - The source PDF remains the authoritative question; the linked official answer key remains the authoritative key.
 - This is not yet a scored in-app PYQ bank. The live database still has zero published assessment questions and zero question attempts.
-- Topic mapping is not exhaustive. Topics without a verified match must show an honest empty state; do not attach an unrelated question just to fill every row.
+- The first pass now has at least one mapped official reference for each of the 45 topic groups. This is not exhaustive subtopic coverage: some broad topic groups have only one or two references, and each mapping still needs a final owner review. Do not claim that one reference covers every subtopic.
 - Official archive: https://gate2027.iitm.ac.in/download
 - Official syllabus and paper archive: https://gate2027.iitm.ac.in/exam_papers_and_syllabus
 
