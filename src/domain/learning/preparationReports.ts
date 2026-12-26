@@ -55,7 +55,7 @@ export function summarizeReportPeriod(input: { sessions: ReportSession[]; attemp
   for (const row of attempts) { const id = topicIdFromAttempt(row); if (id) topics.add(id); }
   for (const row of revisions) topics.add(row.topic_id);
   return {
-    studyDays: new Set(sessions.map(row => localDateKey(new Date(row.started_at),input.timezone))
+    studyDays: new Set(sessions.filter(row => row.duration_minutes >= 10).map(row => localDateKey(new Date(row.started_at),input.timezone))
       .concat(attempts.map(row=>localDateKey(new Date(row.answered_at),input.timezone)),revisions.map(row=>localDateKey(new Date(row.reviewed_at),input.timezone)))).size,
     focusMinutes: sessions.reduce((sum,row)=>sum+Math.max(0,row.duration_minutes),0),
     questionsAttempted: attempts.length,
