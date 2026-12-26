@@ -25,7 +25,8 @@ export function getReportPeriods(today: string): { week: ReportPeriod; previousW
   const [y,m,d] = today.split("-").map(Number);
   const weekday = new Date(Date.UTC(y,m-1,d)).getUTCDay();
   const weekStart = addDays(today, -((weekday + 6) % 7));
-  const [wy,wm,wd] = weekStart.split("-").map(Number);\n  const elapsedDays = Math.max(1, Math.floor((Date.UTC(y,m-1,d)-Date.UTC(wy,wm-1,wd))/86400000)+1);
+  const [wy,wm,wd] = weekStart.split("-").map(Number);
+  const elapsedDays = Math.max(1, Math.floor((Date.UTC(y,m-1,d)-Date.UTC(wy,wm-1,wd))/86400000)+1);
   const previousWeekStart = addDays(weekStart,-7);
   const previousMonthStart = m === 1 ? `${y-1}-12-01` : `${y}-${String(m-1).padStart(2,"0")}-01`;
   const monthStart = `${y}-${String(m).padStart(2,"0")}-01`;
