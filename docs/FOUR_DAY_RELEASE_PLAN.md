@@ -31,8 +31,8 @@
 ## Day 2 — 27 December: syllabus, PYQ and resource integrity
 
 - [x] Compare all 45 topic names and descriptions against the official GATE 2027 CSE syllabus PDF. All ten CS sections plus General Aptitude are represented.
-- [x] Add 55 official GATE 2026 CS-1/CS-2 source references across 31 topic groups, with official paper/key links, question number, page, type and marks metadata.
-- [x] Seed 18 verified GATE 2026 CS-1 questions into the interactive bank: 9 MCQ, 5 MSQ and 4 NAT. Original wording/options stay in the official PDF; the app captures the answer and evaluates against the private key.
+- [x] Add 64 official GATE 2026 CS-1/CS-2 source references across 34 topic groups, with official paper/key links, question number, page, type and marks metadata.
+- [x] Seed 27 verified GATE 2026 CS-1 questions into the interactive bank: 9 MCQ, 5 MSQ and 13 NAT. Original wording/options stay in the official PDF; the app captures the answer and evaluates against the private key.
 - [x] Add official marking: MCQ negative marking (one-third or two-thirds), MSQ exact-set matching with no partial credit/negative marking, and NAT accepted answer ranges.
 - [x] Keep answer keys private in `gc_private`; show the official key link only after submission.
 - [x] Add rollback-only SQL tests for MCQ, MSQ, NAT, the connected student workflow, and two-account row isolation. All three test scripts passed against the live project and rolled back.
@@ -48,8 +48,8 @@
 ### Current content coverage truth
 
 - The 2021–2025 index has 80 references across the 45 topic groups.
-- The 2026 index has 55 selected references across 31 topic groups; the two papers are not yet exhaustively indexed.
-- The in-app scored bank has 18 GATE 2026 CS-1 questions. The 55 source references are not all in-app scored questions.
+- The 2026 index has 64 selected references across 34 topic groups; the two papers are not yet exhaustively indexed.
+- The in-app scored bank has 27 GATE 2026 CS-1 questions. The 55 source references are not all in-app scored questions.
 - There are no worked explanations for these 18 entries. The app states that it links the official answer key but does not include a worked solution.
 - There are 45 resource rows, 44 published, one retired, and 16 unique URLs. The resource list is not 44 independent courses.
 - General Aptitude currently has a syllabus scope reference but still needs stronger teaching resources.
