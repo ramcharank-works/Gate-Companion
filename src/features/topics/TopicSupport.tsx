@@ -84,10 +84,10 @@ export default function TopicSupport({ topicId, topicName, onOpenTopic }: Props)
       <div className="topic-support-heading">
         <div><span className="eyebrow">LEARNING SUPPORT</span><h3>Resources and foundations for {topicName}</h3></div>
       </div>
-      {loading ? <p className="muted">Checking reviewed resources…</p> : error ? <p className="form-message error-message" role="alert">{error}</p> : null}
+      {loading ? <p className="muted">Loading study resources…</p> : error ? <p className="form-message error-message" role="alert">{error}</p> : null}
       <div className="topic-support-grid">
         <div className="topic-support-column">
-          <strong>Reviewed resources</strong>
+          <strong>Study resources</strong>
           {resources.length > 0 ? resources.map(resource => (
             <article className="topic-resource" key={resource.id}>
               <div>
@@ -101,7 +101,7 @@ export default function TopicSupport({ topicId, topicName, onOpenTopic }: Props)
             </article>
           )) : (
             <div className="topic-support-empty">
-              <p>No reviewed resource has been attached to this topic yet.</p>
+              <p>No study resource has been checked for this topic yet.</p>
               <a href="https://gate2027.iitm.ac.in/exam_papers_and_syllabus" target="_blank" rel="noreferrer">Official GATE CS syllabus ↗</a>
             </div>
           )}
