@@ -25,6 +25,7 @@ from gc_streak_test_ids ids
 cross join public.topics t
 where t.code='GATE.CS.EM.T01';
 
+grant select on gc_streak_test_ids to authenticated;
 set local role authenticated;
 select set_config('request.jwt.claim.sub',(select user_id::text from gc_streak_test_ids),true);
 
