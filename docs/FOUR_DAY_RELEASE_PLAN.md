@@ -60,7 +60,7 @@
 
 ## Day 3 — 28 December: student journey and data reliability
 
-- [x] Rollback-only two-account isolation test passed for profiles, topic progress, assessment attempts, question attempts, study sessions, revision items, and revision history. Each synthetic account saw only its own rows.
+- [x] Rollback-only two-account isolation test passed for profiles, topic progress, assessment attempts, question attempts, study sessions, revision items, and revision history. Each synthetic account saw only its own rows; cross-account profile/topic-progress updates and revision-item updates/deletes changed zero rows.
 - [x] Rollback-only connected workflow test passed: topic progress → official PYQ answer/evaluation → submitted attempt → 25-minute study session → revision review → next interval and revision event.
 - [x] Rollback-only marking tests passed: MCQ correct/incorrect, MSQ exact set/order independence and no partial credit, NAT in-range/out-of-range.
 - [ ] Complete a real authenticated browser journey with the student account: sign in, Learn, resource, PYQ, session recording, Progress, Revision, sign out/in.
