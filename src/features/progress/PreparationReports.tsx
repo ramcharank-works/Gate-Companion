@@ -20,7 +20,16 @@ async function allRows<T>(makeQuery: (from: number, to: number) => any): Promise
 }
 const shortDate = (date: string) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(date + "T12:00:00Z"));
 const delta = (current: number, previous: number) => previous === 0 ? (current === 0 ? "0" : "new") : `${current - previous > 0 ? "+" : ""}${current - previous}`;
-const topicLabel = (id: string, subjects: Subject[]) => { const subject = subjects.find(s => s.topics.some(t => t.id === id)); const topic = subject?.topics.find(t => t.id === id); return subject && topic ? subject.name + ": " + topic.name : "Syllabus topic"; };
+const topicLabel = (id: string, subjects: Subject[]) => {
+  for (const subject of subjects) {
+    for (const topic of subject.topics) {
+      if (topic.id === id) return subject.name + ": " + topic.name;
+      const subtopic = topic.subtopics?.find(item => item.id === id);
+      if (subtopic) return subject.name + ": " + topic.name + " / " + subtopic.name;
+    }
+  }
+  return "Syllabus topic";
+};
 const dayBeforeEnd = (end: string) => { const [y,m,d] = end.split("-").map(Number); return new Date(Date.UTC(y,m-1,d-1)).toISOString().slice(0,10); };
 
 export default function PreparationReports({ userId, timezone, subjects, variant }: Props) {
@@ -40,7 +49,7 @@ export default function PreparationReports({ userId, timezone, subjects, variant
         const toIso = periodStartIso(periods.week.end, timezone);
         const [sessions, attempts, revisions, progress, streakResult] = await Promise.all([
           allRows<ReportSession>((from,to) => supabase!.from("study_sessions").select("started_at,duration_minutes,status,topic_id").eq("user_id",userId).gte("started_at",fromIso).lt("started_at",toIso).order("started_at").range(from,to)),
-          allRows<ReportAttempt>((from,to) => supabase!.from("question_attempts").select("answered_at,is_correct,assessment_questions(topic_id)").eq("user_id",userId).gte("answered_at",fromIso).lt("answered_at",toIso).order("answered_at").range(from,to)),
+          allRows<ReportAttempt>((from,to) => supabase!.from("question_attempts").select("answered_at,is_correct,assessment_questions(topic_id,subtopic_id)").eq("user_id",userId).gte("answered_at",fromIso).lt("answered_at",toIso).order("answered_at").range(from,to)),
           allRows<ReportRevision>((from,to) => supabase!.from("revision_events").select("reviewed_at,topic_id").eq("user_id",userId).gte("reviewed_at",fromIso).lt("reviewed_at",toIso).order("reviewed_at").range(from,to)),
           allRows<ReportTopicProgress>((from,to) => supabase!.from("topic_progress").select("topic_id,status,updated_at").eq("user_id",userId).order("topic_id").range(from,to)),
           supabase!.rpc("get_study_streak_days", { p_timezone: timezone }),
@@ -75,7 +84,7 @@ export default function PreparationReports({ userId, timezone, subjects, variant
     .filter(id => { const rows = weeklyAttempts.filter(a => topicIdFromAttempt(a) === id); return rows.length >= 3 && rows.filter(a => a.is_correct).length / rows.length < 0.5; }).slice(0,4);
 
   const subjectStats = subjects.map(subject => {
-    const ids = new Set(subject.topics.map(t => t.id));
+    const ids = new Set(subject.topics.flatMap(t => [t.id, ...(t.subtopics ?? []).map(subtopic => subtopic.id)]));
     const attempts = attemptsInMonth.filter(a => ids.has(topicIdFromAttempt(a) ?? ""));
     const correct = attempts.filter(a => a.is_correct).length;
     const completed = subject.topics.filter(t => data.progress.some(p => p.topic_id === t.id && p.status === "completed")).length;
