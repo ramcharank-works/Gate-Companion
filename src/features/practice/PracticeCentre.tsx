@@ -209,7 +209,7 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
   return (
     <div className="practice-workspace">
       <div className="practice-workspace-heading">
-        <div><span className="eyebrow">TOPIC CHECK</span><h3>{topic.name}</h3></div>
+        <div><span className="eyebrow">TOPIC PRACTICE</span><h3>{topic.name}</h3></div>
         <span className="practice-source-label">{questions.length} reviewed check{questions.length === 1 ? "" : "s"}</span>
       </div>
       <section className="pyq-library" aria-label="Previous-year question references">
