@@ -659,3 +659,63 @@ input::placeholder, textarea::placeholder { color: #78838f; opacity: 1; }
   font-family: 'Manrope', sans-serif !important;
   font-variant-numeric: tabular-nums;
 }
+
+
+/* Page-based navigation: each destination is a separate screen, not an anchor strip. */
+#overview > .page-view { display: none; min-width: 0; }
+#overview > .page-view[data-page="today"],
+#overview > .page-view[data-page="plan"],
+#overview > .page-view[data-page="learn"],
+#overview > .page-view[data-page="practice"],
+#overview > .page-view[data-page="revise"],
+#overview > .page-view[data-page="progress"],
+#overview > .page-view[data-page="settings"] { display: none; }
+#overview[data-active-page="today"] > .page-view[data-page="today"],
+#overview[data-active-page="plan"] > .page-view[data-page="plan"],
+#overview[data-active-page="learn"] > .page-view[data-page="learn"],
+#overview[data-active-page="practice"] > .page-view[data-page="practice"],
+#overview[data-active-page="revise"] > .page-view[data-page="revise"],
+#overview[data-active-page="progress"] > .page-view[data-page="progress"],
+#overview[data-active-page="settings"] > .page-view[data-page="settings"] { display: block; }
+#overview > .workspace-nav { overflow: visible; }
+.workspace-nav button {
+  appearance: none; min-width: 0; min-height: 44px; border: 1px solid transparent;
+  border-radius: 9px; background: transparent; color: var(--text-secondary);
+  padding: 9px 12px; font: 650 12px 'Manrope', sans-serif; white-space: nowrap;
+  cursor: pointer; transition: color var(--duration-fast) var(--ease-standard), background var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard);
+}
+.workspace-nav button:hover { color: var(--text-primary); background: var(--surface-2); border-color: var(--border); }
+.workspace-nav button.active { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+.workspace-nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.page-view { min-width: 0; width: 100%; animation: page-arrive 180ms var(--ease-standard) both; }
+@keyframes page-arrive { from { opacity: .75; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+#overview { min-width: 0; }
+#overview, #overview * { min-width: 0; }
+#overview p, #overview h1, #overview h2, #overview h3, #overview strong, #overview small { overflow-wrap: anywhere; }
+#overview .setup-copy { overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  #overview > .workspace-nav {
+    position: fixed; inset: auto 0 0; z-index: 40;
+    display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+    align-items: stretch; gap: 2px; width: 100%; max-width: none;
+    margin: 0; padding: 7px 7px calc(7px + env(safe-area-inset-bottom));
+    overflow: visible; background: #181d24f5;
+    border-top: 1px solid var(--border-strong); border-bottom: 0;
+    backdrop-filter: blur(18px);
+  }
+  .workspace-nav button {
+    display: flex; align-items: center; justify-content: center;
+    min-width: 0; min-height: 48px; padding: 5px 1px;
+    white-space: normal; text-align: center; line-height: 1.15;
+    font-size: clamp(8px, 2.45vw, 10px); letter-spacing: -.025em;
+  }
+  .dashboard-panel { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  .page-view { animation: none; }
+}
+@media (max-width: 390px) {
+  #overview > .workspace-nav { gap: 1px; padding-inline: 4px; }
+  .workspace-nav button { font-size: 8.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-view { animation: none !important; }
+}
