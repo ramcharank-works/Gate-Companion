@@ -123,7 +123,6 @@ export default function TopicSupport({ topicId, topicName, onOpenTopic }: Props)
             </div>
           )}
         </div>
->
       </div>
     </section>
   );
