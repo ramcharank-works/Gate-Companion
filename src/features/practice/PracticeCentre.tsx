@@ -63,6 +63,9 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
   const [attemptHistory, setAttemptHistory] = useState<AttemptHistory[]>([]);
   const [savingBookmark, setSavingBookmark] = useState(false);
   const [mistakeAdded, setMistakeAdded] = useState(false);
+  const [responsesByQuestion, setResponsesByQuestion] = useState<Record<string, string | string[]>>({});
+  const [evaluationsByQuestion, setEvaluationsByQuestion] = useState<Record<string, Evaluation>>({});
+  const [answeredQuestionIds, setAnsweredQuestionIds] = useState<string[]>([]);
 
   useEffect(() => {
     let alive = true;
@@ -152,6 +155,9 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
       setResponse("");
       setMultiResponse([]);
       setScore(0);
+      setResponsesByQuestion({});
+      setEvaluationsByQuestion({});
+      setAnsweredQuestionIds([]);
     }
     setBusy(false);
   }
@@ -186,9 +192,33 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
     else {
       const result = (data?.[0] ?? data) as Evaluation;
       setEvaluation(result);
+      setEvaluationsByQuestion((current) => ({ ...current, [currentQuestion.id]: result }));
+      setAnsweredQuestionIds((current) => current.includes(currentQuestion.id) ? current : [...current, currentQuestion.id]);
       setScore((value) => value + Number(result.marks_awarded ?? (result.is_correct ? currentQuestion.marks : 0)));
     }
     setBusy(false);
+  }
+
+  function selectQuestion(index: number) {
+    const question = questions[index];
+    if (!question) return;
+    const saved = responsesByQuestion[question.id];
+    setQuestionIndex(index);
+    setResponse(typeof saved === "string" ? saved : "");
+    setMultiResponse(Array.isArray(saved) ? saved : []);
+    setEvaluation(evaluationsByQuestion[question.id] ?? null);
+    setMistakeAdded(false);
+    setError("");
+  }
+
+  function updateSingleResponse(value: string) {
+    setResponse(value);
+    if (currentQuestion) setResponsesByQuestion((current) => ({ ...current, [currentQuestion.id]: value }));
+  }
+
+  function updateMultiResponse(values: string[]) {
+    setMultiResponse(values);
+    if (currentQuestion) setResponsesByQuestion((current) => ({ ...current, [currentQuestion.id]: values }));
   }
 
   async function abandonAttempt() {
@@ -205,6 +235,9 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
       setResponse("");
       setMultiResponse([]);
       setQuestionIndex(0);
+      setResponsesByQuestion({});
+      setEvaluationsByQuestion({});
+      setAnsweredQuestionIds([]);
     }
     setBusy(false);
   }
@@ -251,12 +284,7 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
       void finishAttempt();
       return;
     }
-    setQuestionIndex((index) => index + 1);
-    setResponse("");
-    setMultiResponse([]);
-    setEvaluation(null);
-    setMistakeAdded(false);
-    setError("");
+    selectQuestion(questionIndex + 1);
   }
 
   if (!topic) {
@@ -296,7 +324,7 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
       </section>
       {loading ? <p className="muted">Loading reviewed checks…</p> : error && <p className="form-message error-message" role="alert">{error}</p>}
       {finished ? (
-        <div className="practice-result"><strong>{score.toFixed(2)} / {questions.reduce((total, question) => total + Number(question.marks ?? 1), 0).toFixed(2)} marks</strong><p>Official GATE marking is applied to each checked answer, including MCQ negative marks. This is practice evidence, not a definitive mastery score.</p><button className="secondary-button" type="button" onClick={()=>{setFinished(false);setAttemptId(null);setQuestionIndex(0);setEvaluation(null);setScore(0);}}>Try again</button></div>
+        <div className="practice-result"><strong>{score.toFixed(2)} / {questions.reduce((total, question) => total + Number(question.marks ?? 1), 0).toFixed(2)} marks</strong><p>Official GATE marking is applied to each checked answer, including MCQ negative marks. This is practice evidence, not a definitive mastery score.</p><button className="secondary-button" type="button" onClick={()=>{setFinished(false);setAttemptId(null);setQuestionIndex(0);setEvaluation(null);setScore(0);setResponsesByQuestion({});setEvaluationsByQuestion({});setAnsweredQuestionIds([]);setResponse("");setMultiResponse([]);}}>Try again</button></div>
       ) : questions.length === 0 && !loading ? (
         <div className="practice-empty">
           <h3>No in-app question set is published yet</h3>
@@ -309,9 +337,9 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
         <div className="practice-question">
           <div className="practice-question-meta"><span>Question {questionIndex+1} of {questions.length}</span><span>{currentQuestion.source_type === "official_pyq" ? "Official PYQ" : currentQuestion.source_type === "original" ? "Original practice" : "Curated practice"}{currentQuestion.source_reference ? " · "+currentQuestion.source_reference : ""} · {currentQuestion.marks} mark{currentQuestion.marks === 1 ? "" : "s"}{currentQuestion.question_type === "single_choice" && currentQuestion.negative_marks > 0 ? " · −" + (currentQuestion.marks === 1 ? "1/3" : "2/3") + " for wrong answer" : ""} · v{currentQuestion.version}</span></div>
           <div className="practice-question-tools"><button className="secondary-button" type="button" disabled={savingBookmark} onClick={() => void toggleBookmark(currentQuestion.id)}>{bookmarkedIds.includes(currentQuestion.id) ? "Bookmarked ✓" : "Bookmark question"}</button></div><p className="practice-question-prompt">{currentQuestion.prompt}</p>{currentQuestion.source_type === "official_pyq" && <p className="muted">The original question stays in the official paper. Open it, solve it, then record the option or numerical answer here.</p>}{currentQuestion.source_url && <a className="source-link" href={currentQuestion.source_url} target="_blank" rel="noreferrer">Open original question in official PDF ↗</a>}
-          {currentQuestion.question_type === "single_choice" && <div className="practice-options">{currentOptions.map(option=><label key={option.value}><input type="radio" name="practice-answer" value={option.value} checked={response===option.value} disabled={!!evaluation} onChange={()=>setResponse(option.value)}/><span>{option.label}</span></label>)}</div>}
-          {currentQuestion.question_type === "multi_select" && <div className="practice-options">{currentOptions.map(option=><label key={option.value}><input type="checkbox" checked={multiResponse.includes(option.value)} disabled={!!evaluation} onChange={event=>setMultiResponse(current=>event.target.checked?[...current,option.value]:current.filter(value=>value!==option.value))}/><span>{option.label}</span></label>)}</div>}
-          {(currentQuestion.question_type === "numeric" || currentQuestion.question_type === "short_text") && <label className="practice-answer-input">{currentQuestion.question_type==="numeric"?"Your numerical answer":"Your answer"}<input value={response} disabled={!!evaluation} onChange={event=>setResponse(event.target.value)} placeholder={currentQuestion.question_type==="numeric"?"Enter a number":"Enter your answer"}/></label>}
+          {currentQuestion.question_type === "single_choice" && <div className="practice-options">{currentOptions.map(option=><label key={option.value}><input type="radio" name="practice-answer" value={option.value} checked={response===option.value} disabled={!!evaluation} onChange={()=>updateSingleResponse(option.value)}/><span>{option.label}</span></label>)}</div>}
+          {currentQuestion.question_type === "multi_select" && <div className="practice-options">{currentOptions.map(option=><label key={option.value}><input type="checkbox" checked={multiResponse.includes(option.value)} disabled={!!evaluation} onChange={event=>updateMultiResponse(event.target.checked?[...multiResponse,option.value]:multiResponse.filter(value=>value!==option.value))}/><span>{option.label}</span></label>)}</div>}
+          {(currentQuestion.question_type === "numeric" || currentQuestion.question_type === "short_text") && <label className="practice-answer-input">{currentQuestion.question_type==="numeric"?"Your numerical answer":"Your answer"}<input value={response} disabled={!!evaluation} onChange={event=>updateSingleResponse(event.target.value)} placeholder={currentQuestion.question_type==="numeric"?"Enter a number":"Enter your answer"}/></label>}
           {evaluation && <div className={evaluation.is_correct?"practice-feedback correct":"practice-feedback incorrect"}><strong>{evaluation.is_correct?"Correct":"Not quite"} · {evaluation.marks_awarded > 0 ? "+" : ""}{Number(evaluation.marks_awarded).toFixed(2)} / {Number(evaluation.max_marks).toFixed(2)} marks</strong><p>Answer: {formatAnswer(evaluation.correct_answer)}</p><p>{evaluation.explanation}</p>{!evaluation.is_correct && <button className="secondary-button" type="button" disabled={mistakeAdded} onClick={() => void addMistakeToRevision()}>{mistakeAdded ? "Topic added to revision" : "Add this topic to revision"}</button>}{currentQuestion.answer_key_url && <a className="source-link" href={currentQuestion.answer_key_url} target="_blank" rel="noreferrer">Open official answer key ↗</a>}</div>}
           <><div className="practice-question-actions"><button className="secondary-button" type="button" disabled={busy} onClick={abandonAttempt}>Exit check</button>{!evaluation?<button className="primary-button" type="button" disabled={busy} onClick={submitAnswer}>{busy?"Checking…":"Check answer"}</button>:<button className="primary-button" type="button" disabled={busy} onClick={nextQuestion}>{questionIndex+1===questions.length?"Finish check":"Next question"}</button>}</div></>
         </div>
