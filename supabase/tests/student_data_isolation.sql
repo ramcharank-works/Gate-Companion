@@ -5,7 +5,8 @@ select gen_random_uuid() user_a,gen_random_uuid() user_b,
        gen_random_uuid() attempt_a,gen_random_uuid() attempt_b;
 create temporary table gc_rls_results(
  account text, profiles int, progress int, attempts int,
- question_attempts int, sessions int, revision_items int, revision_events int
+ question_attempts int, sessions int, revision_items int, revision_events int,
+ bookmarks int, course_topic_progress int
 ) on commit drop;
 grant select on gc_rls_test_ids to authenticated;
 grant select,insert on gc_rls_results to authenticated;
@@ -45,6 +46,20 @@ insert into public.revision_events(user_id,revision_item_id,topic_id,quality)
 select ri.user_id,ri.id,ri.topic_id,'good'
 from public.revision_items ri join gc_rls_test_ids ids on ri.user_id in (ids.user_a,ids.user_b);
 
+insert into public.question_bookmarks(user_id,question_id)
+select ids.user_a,q.id from gc_rls_test_ids ids
+cross join lateral (select id from public.assessment_questions order by created_at limit 1) q
+union all
+select ids.user_b,q.id from gc_rls_test_ids ids
+cross join lateral (select id from public.assessment_questions order by created_at limit 1) q;
+
+insert into public.course_topic_progress(user_id,course_topic_id,status)
+select ids.user_a,ct.id,'learning' from gc_rls_test_ids ids
+cross join lateral (select id from public.course_topics order by sort_order limit 1) ct
+union all
+select ids.user_b,ct.id,'completed' from gc_rls_test_ids ids
+cross join lateral (select id from public.course_topics order by sort_order limit 1) ct;
+
 set local role authenticated;
 with claim as materialized (
  select set_config('request.jwt.claim.sub',user_a::text,true) from gc_rls_test_ids
@@ -57,7 +72,9 @@ select 'A',
  (select count(*)::int from public.question_attempts),
  (select count(*)::int from public.study_sessions),
  (select count(*)::int from public.revision_items),
- (select count(*)::int from public.revision_events)
+ (select count(*)::int from public.revision_events),
+ (select count(*)::int from public.question_bookmarks),
+ (select count(*)::int from public.course_topic_progress)
 from claim;
 
 with claim as materialized (
@@ -71,7 +88,9 @@ select 'B',
  (select count(*)::int from public.question_attempts),
  (select count(*)::int from public.study_sessions),
  (select count(*)::int from public.revision_items),
- (select count(*)::int from public.revision_events)
+ (select count(*)::int from public.revision_events),
+ (select count(*)::int from public.question_bookmarks),
+ (select count(*)::int from public.course_topic_progress)
 from claim;
 
 
@@ -110,7 +129,13 @@ begin
   delete from public.revision_items where user_id=v_a;
   get diagnostics v_rows = row_count;
   if v_rows <> 0 then raise exception 'Account B deleted Account A revision item'; end if;
-end $$;
+  update public.course_topic_progress set status='completed' where user_id=v_a;
+  get diagnostics v_rows = row_count;
+  if v_rows <> 0 then raise exception 'Account B modified Account A university-course progress'; end if;
+  delete from public.question_bookmarks where user_id=v_a;
+  get diagnostics v_rows = row_count;
+  if v_rows <> 0 then raise exception 'Account B deleted Account A question bookmark'; end if;
+end $;
 
 select * from gc_rls_results order by account;
 rollback;
