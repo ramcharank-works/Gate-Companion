@@ -9,7 +9,7 @@ import { transitionTask } from "./domain/planning/taskLifecycle";
 
 type AuthMode = "login" | "signup" | "reset";
 type TopicStatus = "not_started" | "learning" | "completed";
-type Topic = { id: string; name: string; description: string | null; sort_order: number; status: TopicStatus; confidence: number | null };
+type Topic = { id: string; code: string | null; parent_id: string | null; node_type: "topic" | "subtopic"; name: string; description: string | null; sort_order: number; status: TopicStatus; confidence: number | null; subtopics: Topic[] };
 type Subject = { id: string; name: string; sort_order: number; topics: Topic[] };
 type Profile = { display_name: string | null; exam_year: number | null; branch_id: string | null; daily_available_minutes: number | null; timezone?: string };
 type ExamBranch = { id: string; code: string; name: string };
@@ -161,7 +161,7 @@ export default function App() {
         }
 
         const [topicResult, progressResult] = await Promise.all([
-          supabase!.from("topics").select("id, subject_id, name, description, sort_order").in("subject_id", subjectIds).order("sort_order"),
+          supabase!.from("topics").select("id, subject_id, parent_id, code, node_type, name, description, sort_order").in("subject_id", subjectIds).order("sort_order"),
           supabase!.from("topic_progress").select("topic_id, status, confidence").eq("user_id", session!.user.id),
         ]);
         if (topicResult.error) throw topicResult.error;
@@ -170,18 +170,22 @@ export default function App() {
         const progressByTopic = new Map<string, { status: TopicStatus; confidence: number | null }>(
           (progressResult.data ?? []).map((row: { topic_id: string; status: TopicStatus; confidence: number | null }) => [row.topic_id, { status: row.status, confidence: row.confidence }] as [string, { status: TopicStatus; confidence: number | null }]),
         );
+        const rawTopics = topicResult.data ?? [];
+        const topicRowsById = new Map(rawTopics.map((row: { id: string; subject_id: string; parent_id: string | null; code: string | null; node_type: "topic" | "subtopic"; name: string; description: string | null; sort_order: number }) => [row.id, row]));
+        const childrenByParent = new Map<string, Topic[]>();
+        for (const row of rawTopics) {
+          if (!row.parent_id) continue;
+          const list = childrenByParent.get(row.parent_id) ?? [];
+          const progress = progressByTopic.get(row.id);
+          list.push({ id: row.id, code: row.code, parent_id: row.parent_id, node_type: "subtopic", name: row.name, description: row.description, sort_order: row.sort_order, status: progress?.status ?? "not_started", confidence: progress?.confidence ?? null, subtopics: [] });
+          childrenByParent.set(row.parent_id, list);
+        }
         const topicsBySubject = new Map<string, Topic[]>();
-        for (const topic of topicResult.data ?? []) {
-          const list = topicsBySubject.get(topic.subject_id) ?? [];
-          list.push({
-            id: topic.id,
-            name: topic.name,
-            description: topic.description,
-            sort_order: topic.sort_order,
-            status: progressByTopic.get(topic.id)?.status ?? "not_started",
-            confidence: progressByTopic.get(topic.id)?.confidence ?? null,
-          });
-          topicsBySubject.set(topic.subject_id, list);
+        for (const row of rawTopics.filter((item: { parent_id: string | null }) => item.parent_id === null)) {
+          const list = topicsBySubject.get(row.subject_id) ?? [];
+          const progress = progressByTopic.get(row.id);
+          list.push({ id: row.id, code: row.code, parent_id: null, node_type: "topic", name: row.name, description: row.description, sort_order: row.sort_order, status: progress?.status ?? "not_started", confidence: progress?.confidence ?? null, subtopics: (childrenByParent.get(row.id) ?? []).sort((a,b) => a.sort_order-b.sort_order) });
+          topicsBySubject.set(row.subject_id, list);
         }
         const hydrated = subjectRows.map((subject: { id: string; name: string; sort_order: number }) => ({
           ...subject,
@@ -416,7 +420,7 @@ export default function App() {
       setPracticeTopic((current) => current?.id === topic.id ? { ...current, status: nextStatus } : current);
       setSubjects((current) => current.map((subject) => ({
         ...subject,
-        topics: subject.topics.map((item) => item.id === topic.id ? { ...item, status: nextStatus } : item),
+        topics: subject.topics.map((item) => item.id === topic.id ? { ...item, status: nextStatus } : { ...item, subtopics: item.subtopics.map((child) => child.id === topic.id ? { ...child, status: nextStatus } : child) }),
       })));
     }
     setSavingTopic(null);
@@ -440,7 +444,7 @@ export default function App() {
       setPracticeTopic((current) => current?.id === topic.id ? { ...current, confidence } : current);
       setSubjects((current) => current.map((subject) => ({
         ...subject,
-        topics: subject.topics.map((item) => item.id === topic.id ? { ...item, confidence } : item),
+        topics: subject.topics.map((item) => item.id === topic.id ? { ...item, confidence } : { ...item, subtopics: item.subtopics.map((child) => child.id === topic.id ? { ...child, confidence } : child) }),
       })));
     }
     setSavingTopic(null);
@@ -679,6 +683,8 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
   }
 
   const totalTopics = useMemo(() => subjects.reduce((sum, subject) => sum + subject.topics.length, 0), [subjects]);
+  const totalSubtopics = useMemo(() => subjects.reduce((sum, subject) => sum + subject.topics.reduce((n, topic) => n + topic.subtopics.length, 0), 0), [subjects]);
+  const completedSubtopics = useMemo(() => subjects.reduce((sum, subject) => sum + subject.topics.reduce((n, topic) => n + topic.subtopics.filter((subtopic) => subtopic.status === "completed").length, 0), 0), [subjects]);
   const completedTopics = useMemo(() => subjects.reduce((sum, subject) => sum + subject.topics.filter((topic) => topic.status === "completed").length, 0), [subjects]);
   const learningTopics = useMemo(() => subjects.reduce((sum, subject) => sum + subject.topics.filter((topic) => topic.status === "learning").length, 0), [subjects]);
   const percentComplete = totalTopics ? Math.round((completedTopics / totalTopics) * 100) : 0;
@@ -817,7 +823,7 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
                   <article className="subject-card" key={subject.id}>
                     <button className="subject-toggle" type="button" aria-expanded={isExpanded} onClick={() => setExpandedSubject(isExpanded ? null : subject.id)}>
                       <span className="subject-index">{String(index + 1).padStart(2, "0")}</span>
-                      <span className="subject-main"><strong>{subject.name}</strong><small>{done}/{subject.topics.length} topics studied</small></span>
+                      <span className="subject-main"><strong>{subject.name}</strong><small>{done}/{subject.topics.length} topics studied · {subject.topics.reduce((n, topic) => n + topic.subtopics.filter((subtopic) => subtopic.status === "completed").length, 0)}/{subject.topics.reduce((n, topic) => n + topic.subtopics.length, 0)} subtopics completed</small></span>
                       <span className="subject-chevron">{isExpanded ? "−" : "+"}</span>
                     </button>
                     {isExpanded && <div className="topic-list">
@@ -830,6 +836,17 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
                             <option value="completed">Studied</option>
                           </select>
                         </div>
+                        {topic.subtopics.length > 0 && <div className="topic-subtopic-list" aria-label={`Subtopics under ${topic.name}`}>
+                          <div className="topic-subtopic-heading">Official syllabus subtopics</div>
+                          {topic.subtopics.map((subtopic) => <div className="topic-subtopic-row" key={subtopic.id}>
+                            <span>{subtopic.name}</span>
+                            <select aria-label={`Progress for ${subtopic.name}`} value={subtopic.status} disabled={savingTopic === subtopic.id} onChange={(event) => updateTopicStatus(subtopic, event.target.value as TopicStatus)}>
+                              <option value="not_started">Not started</option>
+                              <option value="learning">Learning</option>
+                              <option value="completed">Studied</option>
+                            </select>
+                          </div>)}
+                        </div>}
                       ))}
                     </div>}
                   </article>
