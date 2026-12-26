@@ -67,8 +67,9 @@ export default function PreparationReports({ userId, timezone, subjects, variant
     const date = localDateKey(new Date(a.answered_at), timezone);
     return date >= periods.month.start && date < periods.month.end;
   });
-  const weakTopics = [...new Set(attemptsInMonth.filter(a => !a.is_correct).map(topicIdFromAttempt).filter((id): id is string => !!id))]
-    .filter(id => { const rows = attemptsInMonth.filter(a => topicIdFromAttempt(a) === id); return rows.length >= 3 && rows.filter(a => a.is_correct).length / rows.length < 0.5; }).slice(0,4);
+  const attemptedTopicIds = [...new Set(attemptsInMonth.map(topicIdFromAttempt).filter((id): id is string => !!id))];
+  const weakTopics = attemptedTopicIds.filter(id => { const rows = attemptsInMonth.filter(a => topicIdFromAttempt(a) === id); return rows.length >= 3 && rows.filter(a => a.is_correct).length / rows.length < 0.5; }).slice(0,4);
+  const strongTopics = attemptedTopicIds.filter(id => { const rows = attemptsInMonth.filter(a => topicIdFromAttempt(a) === id); return rows.length >= 3 && rows.filter(a => a.is_correct).length / rows.length >= 0.8; }).slice(0,4);
   const weeklyAttempts = data.attempts.filter(a => { const date = localDateKey(new Date(a.answered_at), timezone); return date >= periods.week.start && date < periods.week.end; });
   const weeklyWeakTopics = [...new Set(weeklyAttempts.filter(a => !a.is_correct).map(topicIdFromAttempt).filter((id): id is string => !!id))]
     .filter(id => { const rows = weeklyAttempts.filter(a => topicIdFromAttempt(a) === id); return rows.length >= 3 && rows.filter(a => a.is_correct).length / rows.length < 0.5; }).slice(0,4);
