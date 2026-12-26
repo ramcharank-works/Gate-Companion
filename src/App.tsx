@@ -448,7 +448,7 @@ export default function App() {
       setPracticeTopic((current) => current?.id === topic.id ? { ...current, confidence } : current);
       setSubjects((current) => current.map((subject) => ({
         ...subject,
-        topics: subject.topics.map((item) => item.id === topic.id ? { ...item, confidence } : { ...item, subtopics: item.subtopics.map((child) => child.id === topic.id ? { ...child, confidence } : child) }),
+        topics: subject.topics.map((item) => item.id === topic.id ? { ...item, confidence } : { ...item, subtopics: (item.subtopics ?? []).map((child) => child.id === topic.id ? { ...child, confidence } : child) }),
       })));
     }
     setSavingTopic(null);
@@ -840,7 +840,7 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
                             <option value="completed">Studied</option>
                           </select>
                         </div>
-                        {topic.subtopics.length > 0 && <div className="topic-subtopic-list" aria-label={`Subtopics under ${topic.name}`}>
+                        {(topic.subtopics ?? []).length > 0 && <div className="topic-subtopic-list" aria-label={`Subtopics under ${topic.name}`}>
                           <div className="topic-subtopic-heading">Official syllabus subtopics</div>
                           {(topic.subtopics ?? []).map((subtopic) => <div className="topic-subtopic-row" key={subtopic.id}>
                             <span>{subtopic.name}</span>
