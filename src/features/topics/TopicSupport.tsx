@@ -12,6 +12,7 @@ type TopicResource = {
   source_label: string;
   source_url: string;
   last_checked_at: string | null;
+  coverage_scope: "direct_support" | "supplementary";
 };
 type Prerequisite = {
   prerequisite_topic_id: string;
@@ -41,7 +42,7 @@ export default function TopicSupport({ topicId, topicName, onOpenTopic }: Props)
 
       const [resourceResult, prerequisiteResult] = await Promise.all([
         supabase.from("learning_resources")
-          .select("id,title,url,resource_type,provider,language,description,source_label,source_url,last_checked_at")
+          .select("id,title,url,resource_type,provider,language,description,source_label,source_url,last_checked_at,coverage_scope")
           .eq("topic_id", topicId)
           .eq("review_status", "published")
           .order("created_at"),
@@ -91,7 +92,7 @@ export default function TopicSupport({ topicId, topicName, onOpenTopic }: Props)
           {resources.length > 0 ? resources.map(resource => (
             <article className="topic-resource" key={resource.id}>
               <div>
-                <span>{resource.provider ?? resource.source_label} · {resource.resource_type}</span>
+                <span>{resource.coverage_scope === "direct_support" ? "Direct topic support" : "Additional learning"} · {resource.provider ?? resource.source_label} · {resource.resource_type}</span>
                 <strong>{resource.title}</strong>
                 {resource.description && <p>{resource.description}</p>}
                 <small>{resource.language}{resource.last_checked_at ? " · checked " + new Date(resource.last_checked_at).toLocaleDateString("en-IN") : ""}</small>
