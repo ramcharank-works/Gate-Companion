@@ -241,6 +241,16 @@ export const pyqReferences: PyqReference[] = [
   ref("2026-cs2-db-q42", "Integrity Constraints and Normal Forms", 2026, 29, 29, "MCQ", 2, "Armstrong axioms and functional dependencies", "CS-2"),
   ref("2026-cs2-cn-q43", "Data Link Layer", 2026, 30, 30, "MCQ", 2, "CRC error detection", "CS-2"),
   ref("2026-cs2-isa-q44", "Instruction Set and Addressing Modes", 2026, 30, 30, "MCQ", 2, "Instruction encoding and opcode capacity", "CS-2"),
+
+  ref("2026-cs1-graph-q57", "Trees and Graphs", 2026, 57, 44, "NAT", 2, "Number of matchings in a path graph", "CS-1"),
+  ref("2026-cs1-prob-q58", "Probability and Statistics", 2026, 58, 44, "NAT", 2, "Expected value of a discrete random variable", "CS-1"),
+  ref("2026-cs1-files-q59", "File Systems", 2026, 59, 44, "NAT", 2, "Disk access and transfer time", "CS-1"),
+  ref("2026-cs1-pipeline-q60", "Instruction Pipelining", 2026, 60, 44, "NAT", 2, "Pipeline structural hazards", "CS-1"),
+  ref("2026-cs1-recursion-q61", "Recursion", 2026, 61, 45, "NAT", 2, "Nested recursive function evaluation", "CS-1"),
+  ref("2026-cs1-tree-q62", "Trees and Graphs", 2026, 62, 45, "NAT", 2, "Position in a binary search tree postorder traversal", "CS-1"),
+  ref("2026-cs1-process-q63", "Processes, Threads and System Calls", 2026, 63, 46, "NAT", 2, "Process creation with fork", "CS-1"),
+  ref("2026-cs1-scheduling-q64", "CPU and I/O Scheduling", 2026, 64, 46, "NAT", 2, "FCFS average waiting time", "CS-1"),
+  ref("2026-cs1-db-q65", "Integrity Constraints and Normal Forms", 2026, 65, 46, "NAT", 2, "Counting superkeys from candidate keys", "CS-1"),
 ];
 
 export function getPyqReferences(topicName: string): PyqReference[] {
