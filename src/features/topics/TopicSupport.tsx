@@ -20,51 +20,11 @@ type Prerequisite = {
   source_url: string;
   topicName: string;
 };
-type CurriculumVersion = {
-  id: string;
-  institution: string;
-  programme: string;
-  academic_year: string;
-  source_label: string;
-  source_url: string;
-};
-type CourseUnit = {
-  id: string;
-  university: string;
-  programme: string;
-  course_name: string;
-  semester: number | null;
-  unit_name: string;
-  learning_outcomes: string[];
-  source_label: string;
-  source_url: string;
-  curriculum_version_id: string;
-  curriculumVersion?: CurriculumVersion;
-};
-type CourseTopic = {
-  id: string;
-  course_unit_id: string;
-  name: string;
-  description: string | null;
-  sort_order: number;
-  courseUnit?: CourseUnit;
-};
-type CourseMapping = {
-  id: string;
-  course_topic_id: string | null;
-  gate_topic_id: string;
-  relationship_type: "direct" | "partial" | "supplement_required" | "university_only";
-  mapping_note: string;
-  source_label: string;
-  source_url: string;
-  courseTopic?: CourseTopic;
-};
 type Props = { topicId: string; topicName: string; onOpenTopic: (topicId: string) => void };
 
 export default function TopicSupport({ topicId, topicName, onOpenTopic }: Props) {
   const [resources, setResources] = useState<TopicResource[]>([]);
   const [prerequisites, setPrerequisites] = useState<Prerequisite[]>([]);
-  const [courseMappings, setCourseMappings] = useState<CourseMapping[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -79,7 +39,7 @@ export default function TopicSupport({ topicId, topicName, onOpenTopic }: Props)
         return;
       }
 
-      const [resourceResult, prerequisiteResult, mappingResult] = await Promise.all([
+      const [resourceResult, prerequisiteResult] = await Promise.all([
         supabase.from("learning_resources")
           .select("id,title,url,resource_type,provider,language,description,source_label,source_url,last_checked_at")
           .eq("topic_id", topicId)
@@ -88,10 +48,6 @@ export default function TopicSupport({ topicId, topicName, onOpenTopic }: Props)
         supabase.from("topic_prerequisites")
           .select("prerequisite_topic_id,relationship_type,source_label,source_url")
           .eq("topic_id", topicId)
-          .eq("review_status", "published"),
-        supabase.from("academic_topic_mappings")
-          .select("id,course_topic_id,gate_topic_id,relationship_type,mapping_note,source_label,source_url")
-          .eq("gate_topic_id", topicId)
           .eq("review_status", "published"),
       ]);
 
@@ -115,58 +71,6 @@ export default function TopicSupport({ topicId, topicName, onOpenTopic }: Props)
           ...row,
           topicName: names.get(row.prerequisite_topic_id) ?? "Syllabus topic",
         })) as Prerequisite[]);
-      }
-
-      if (mappingResult.error) {
-        setError(mappingResult.error.message);
-      } else {
-        const mappings = (mappingResult.data ?? []) as Omit<CourseMapping, "courseTopic">[];
-        const courseTopicIds = [...new Set(mappings.flatMap(row => row.course_topic_id ? [row.course_topic_id] : []))];
-        const { data: courseTopics, error: topicsError } = courseTopicIds.length
-          ? await supabase.from("course_topics")
-              .select("id,course_unit_id,name,description,sort_order")
-              .in("id", courseTopicIds)
-          : { data: [], error: null };
-
-        if (!alive) return;
-        if (topicsError) setError(topicsError.message);
-
-        const topicRows = (courseTopics ?? []) as Omit<CourseTopic, "courseUnit">[];
-        const unitIds = [...new Set(topicRows.map(row => row.course_unit_id))];
-        const { data: units, error: unitsError } = unitIds.length
-          ? await supabase.from("course_units")
-              .select("id,university,programme,course_name,semester,unit_name,learning_outcomes,source_label,source_url,curriculum_version_id")
-              .in("id", unitIds)
-          : { data: [], error: null };
-
-        if (!alive) return;
-        if (unitsError) setError(unitsError.message);
-
-        const unitRows = (units ?? []) as Omit<CourseUnit, "curriculumVersion">[];
-        const versionIds = [...new Set(unitRows.map(row => row.curriculum_version_id))];
-        const { data: versions, error: versionsError } = versionIds.length
-          ? await supabase.from("curriculum_versions")
-              .select("id,institution,programme,academic_year,source_label,source_url")
-              .in("id", versionIds)
-          : { data: [], error: null };
-
-        if (!alive) return;
-        if (versionsError) setError(versionsError.message);
-
-        const versionById = new Map((versions ?? []).map(row => [row.id, row as CurriculumVersion]));
-        const unitById = new Map(unitRows.map(row => [row.id, {
-          ...row,
-          curriculumVersion: versionById.get(row.curriculum_version_id),
-        } as CourseUnit]));
-        const topicById = new Map(topicRows.map(row => [row.id, {
-          ...row,
-          courseUnit: unitById.get(row.course_unit_id),
-        } as CourseTopic]));
-
-        setCourseMappings(mappings.map(row => ({
-          ...row,
-          courseTopic: row.course_topic_id ? topicById.get(row.course_topic_id) : undefined,
-        })));
       }
 
       if (alive) setLoading(false);
@@ -219,33 +123,7 @@ export default function TopicSupport({ topicId, topicName, onOpenTopic }: Props)
             </div>
           )}
         </div>
-        <div className="topic-support-column">
-          <strong>Related university subjects</strong>
-          {courseMappings.length > 0 ? courseMappings.map(item => {
-            const courseTopic = item.courseTopic;
-            const course = courseTopic?.courseUnit;
-            const version = course?.curriculumVersion;
-            return (
-              <article className="topic-prerequisite" key={item.id}>
-                <div>
-                  <span>{version ? version.institution + " · " + version.academic_year : "GATE syllabus supplement"}{course?.semester ? " · Semester " + course.semester : ""}</span>
-                  <strong>{course && courseTopic ? course.course_name + " · " + course.unit_name + " · " + courseTopic.name : "Additional GATE coverage"}</strong>
-                  <p>{item.mapping_note}</p>
-                  <small>
-                    {item.relationship_type === "supplement_required" ? "GATE-only supplement" : item.relationship_type === "partial" ? "Partial overlap" : "Direct topic overlap"}
-                    {" · "}{item.source_label}
-                  </small>
-                </div>
-                <a href={item.source_url} target="_blank" rel="noreferrer">Mapping source ↗</a>
-                {course && <a href={course.source_url} target="_blank" rel="noreferrer">Curriculum source ↗</a>}
-              </article>
-            );
-          }) : (
-            <div className="topic-support-empty">
-              <p>No verified match to a university subject is available for this topic yet. This does not affect your GATE syllabus or preparation.</p>
-            </div>
-          )}
-        </div>
+>
       </div>
     </section>
   );
