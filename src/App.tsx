@@ -582,15 +582,15 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
     setActivePage("plan");
   }
 
-  async function shortenTask(taskId:string,minutes:number): Promise<boolean> {
-    if(!supabase||!session?.user)return false;
+  async function shortenTask(taskId:string,minutes:number): Promise<number | null> {
+    if(!supabase||!session?.user)return null;
     const {data,error:err}=await supabase.from("study_tasks")
       .update({estimated_minutes:Math.max(minutes,tasks.find(task=>task.id===taskId)?.actual_minutes??0),is_user_edited:true,updated_at:new Date().toISOString()})
       .eq("id",taskId).eq("user_id",session.user.id)
       .select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at,started_at,actual_minutes,origin,generation_key,recommendation_reason,is_pinned,is_user_edited,updated_at").single();
-    if(err){setError(err.message);return false;}
+    if(err){setError(err.message);return null;}
     setTasks(current=>current.map(task=>task.id===taskId?data as StudyTask:task));
-    return true;
+    return Number(data.estimated_minutes);
   }
   async function generateSevenDayPlan() {
     if (!supabase || !session?.user || !profile || subjects.length === 0) return;
