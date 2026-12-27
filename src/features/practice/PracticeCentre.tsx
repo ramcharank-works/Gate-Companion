@@ -14,12 +14,10 @@ type AssessmentQuestion = {
   source_type: "original" | "official_pyq" | "curated_practice";
   source_reference: string | null;
   source_url: string | null;
-  version: number;
   marks: number;
   negative_marks: number;
   difficulty: "easy" | "medium" | "hard";
   answer_key_url: string | null;
-  topics?: { name: string; description: string | null; sort_order: number } | { name: string; description: string | null; sort_order: number }[];
 };
 type AttemptHistory = { id: string; response: unknown; is_correct: boolean; marks_awarded: number; max_marks: number; answered_at: string; assessment_questions: { prompt: string } | { prompt: string }[] };
 type Evaluation = {
@@ -45,8 +43,27 @@ function optionParts(option: QuestionOption, index: number) {
 
 function formatAnswer(value: unknown): string {
   if (Array.isArray(value)) return value.join(", ");
-  if (value && typeof value === "object") return JSON.stringify(value);
+  if (value && typeof value === "object") {
+    const range = value as { min?: unknown; max?: unknown; value?: unknown };
+    if (range.min !== undefined && range.max !== undefined) return String(range.min) === String(range.max) ? String(range.min) : String(range.min) + "–" + String(range.max);
+    if (range.value !== undefined) return String(range.value);
+  }
   return String(value ?? "No answer");
+}
+function correctOptionValues(value: unknown): string[] {
+  if (Array.isArray(value)) return value.map(String);
+  if (value && typeof value === "object") {
+    const answer = value as { answers?: unknown; answer?: unknown };
+    if (Array.isArray(answer.answers)) return answer.answers.map(String);
+    if (answer.answer !== undefined) return [String(answer.answer)];
+  }
+  return value == null ? [] : [String(value)];
+}
+function questionTypeLabel(type: AssessmentQuestion["question_type"]): string {
+  if (type === "single_choice") return "MCQ";
+  if (type === "multi_select") return "MSQ";
+  if (type === "numeric") return "NAT";
+  return "Short answer";
 }
 
 export default function PracticeCentre({ topic, userId, onStudySession, onAttemptSaved, onAddMistakeToRevision, mixedMode = false }: Props) {
@@ -88,7 +105,7 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
     setLoading(true);
     void (async () => {
       let questionQuery = supabase.from("assessment_questions")
-        .select("id,topic_id,subtopic_id,question_type,prompt,options,source_type,source_reference,source_url,answer_key_url,version,marks,negative_marks,difficulty,topics!assessment_questions_topic_id_fkey(name,description,sort_order)")
+        .select("id,topic_id,subtopic_id,question_type,prompt,options,source_type,source_reference,source_url,answer_key_url,marks,negative_marks,difficulty")
         .eq("review_status", "published")
         .order("created_at");
       if (topic) {
@@ -347,12 +364,12 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
           <div className="practice-question-nav" aria-label="Question navigation">
              {questions.map((question,index)=><button key={question.id} type="button" className={index===questionIndex?"current":answeredQuestionIds.includes(question.id)?"answered":""} aria-current={index===questionIndex?"step":undefined} aria-label={`Question ${index+1}${answeredQuestionIds.includes(question.id)?" answered":""}`} disabled={busy} onClick={()=>selectQuestion(index)}>{index+1}{answeredQuestionIds.includes(question.id)?" ✓":""}</button>)}
            </div>
-           <div className="practice-question-meta"><span>Question {questionIndex+1} of {questions.length} · {currentQuestion.difficulty.toUpperCase()}</span><span>{currentQuestion.source_type === "official_pyq" ? "Official PYQ" : currentQuestion.source_type === "original" ? "Original practice" : "Curated practice"}{currentQuestion.source_reference ? " · "+currentQuestion.source_reference : ""} · {currentQuestion.marks} mark{currentQuestion.marks === 1 ? "" : "s"}{currentQuestion.question_type === "single_choice" && currentQuestion.negative_marks > 0 ? " · −" + (currentQuestion.marks === 1 ? "1/3" : "2/3") + " for wrong answer" : ""} · v{currentQuestion.version}</span></div>
+           <div className="practice-question-meta"><span>Question {questionIndex+1} of {questions.length} · {questionTypeLabel(currentQuestion.question_type)} · {currentQuestion.difficulty.toUpperCase()}</span><span>{currentQuestion.source_type === "official_pyq" ? "Official PYQ" : currentQuestion.source_type === "original" ? "Original practice" : "Curated practice"}{currentQuestion.source_type === "official_pyq" && currentQuestion.source_reference ? " · "+currentQuestion.source_reference : ""} · {currentQuestion.marks} mark{currentQuestion.marks === 1 ? "" : "s"}{currentQuestion.question_type === "single_choice" && currentQuestion.negative_marks > 0 ? " · −" + currentQuestion.negative_marks + " for wrong answer" : ""}</span></div>
           <div className="practice-question-tools"><button className="secondary-button" type="button" disabled={savingBookmark} onClick={() => void toggleBookmark(currentQuestion.id)}>{bookmarkedIds.includes(currentQuestion.id) ? "Bookmarked ✓" : "Bookmark question"}</button></div><p className="practice-question-prompt">{currentQuestion.prompt}</p>{currentQuestion.source_type === "official_pyq" && <p className="muted">The original question stays in the official paper. Open it, solve it, then record the option or numerical answer here.</p>}{currentQuestion.source_url && <a className="source-link" href={currentQuestion.source_url} target="_blank" rel="noreferrer">Open original question in official PDF ↗</a>}
-          {currentQuestion.question_type === "single_choice" && <div className="practice-options">{currentOptions.map(option=><label key={option.value}><input type="radio" name="practice-answer" value={option.value} checked={response===option.value} disabled={!!evaluation} onChange={()=>updateSingleResponse(option.value)}/><span>{option.label}</span></label>)}</div>}
-          {currentQuestion.question_type === "multi_select" && <div className="practice-options">{currentOptions.map(option=><label key={option.value}><input type="checkbox" checked={multiResponse.includes(option.value)} disabled={!!evaluation} onChange={event=>updateMultiResponse(event.target.checked?[...multiResponse,option.value]:multiResponse.filter(value=>value!==option.value))}/><span>{option.label}</span></label>)}</div>}
+          {currentQuestion.question_type === "single_choice" && <div className="practice-options">{currentOptions.map(option=><label key={option.value} className={evaluation && correctOptionValues(evaluation.correct_answer).includes(option.value) ? "is-correct-option" : ""}><input type="radio" name="practice-answer" value={option.value} checked={response===option.value} disabled={!!evaluation} onChange={()=>updateSingleResponse(option.value)}/><span><b>{option.value}.</b> {option.label}</span></label>)}</div>}
+          {currentQuestion.question_type === "multi_select" && <div className="practice-options">{currentOptions.map(option=><label key={option.value} className={evaluation && correctOptionValues(evaluation.correct_answer).includes(option.value) ? "is-correct-option" : ""}><input type="checkbox" checked={multiResponse.includes(option.value)} disabled={!!evaluation} onChange={event=>updateMultiResponse(event.target.checked?[...multiResponse,option.value]:multiResponse.filter(value=>value!==option.value))}/><span><b>{option.value}.</b> {option.label}</span></label>)}</div>}
           {(currentQuestion.question_type === "numeric" || currentQuestion.question_type === "short_text") && <label className="practice-answer-input">{currentQuestion.question_type==="numeric"?"Your numerical answer":"Your answer"}<input value={response} disabled={!!evaluation} onChange={event=>updateSingleResponse(event.target.value)} placeholder={currentQuestion.question_type==="numeric"?"Enter a number":"Enter your answer"}/></label>}
-          {evaluation && <div className={evaluation.is_correct?"practice-feedback correct":"practice-feedback incorrect"}><strong>{evaluation.is_correct?"Correct":"Not quite"} · {evaluation.marks_awarded > 0 ? "+" : ""}{Number(evaluation.marks_awarded).toFixed(2)} / {Number(evaluation.max_marks).toFixed(2)} marks</strong><p>Answer: {formatAnswer(evaluation.correct_answer)}</p><p>{evaluation.explanation}</p>{!evaluation.is_correct && <button className="secondary-button" type="button" disabled={mistakeAdded} onClick={() => void addMistakeToRevision()}>{mistakeAdded ? "Topic added to revision" : "Add this topic to revision"}</button>}{currentQuestion.answer_key_url && <a className="source-link" href={currentQuestion.answer_key_url} target="_blank" rel="noreferrer">Open official answer key ↗</a>}</div>}
+          {evaluation && <div className={evaluation.is_correct?"practice-feedback correct":"practice-feedback incorrect"}><strong>{evaluation.is_correct?"Correct":"Not quite"} · {evaluation.marks_awarded > 0 ? "+" : ""}{Number(evaluation.marks_awarded).toFixed(2)} / {Number(evaluation.max_marks).toFixed(2)} marks</strong><p>Correct answer: {currentQuestion.question_type === "single_choice" || currentQuestion.question_type === "multi_select" ? correctOptionValues(evaluation.correct_answer).map(value => { const option = currentOptions.find(item => item.value === value); return option ? value + " — " + option.label : value; }).join(", ") : formatAnswer(evaluation.correct_answer)}</p><p>{evaluation.explanation}</p>{!evaluation.is_correct && <button className="secondary-button" type="button" disabled={mistakeAdded} onClick={() => void addMistakeToRevision()}>{mistakeAdded ? "Topic added to revision" : "Add this topic to revision"}</button>}{currentQuestion.answer_key_url && <a className="source-link" href={currentQuestion.answer_key_url} target="_blank" rel="noreferrer">Open official answer key ↗</a>}</div>}
           <><div className="practice-question-actions"><button className="secondary-button" type="button" disabled={busy} onClick={abandonAttempt}>Exit check</button>{!evaluation?<button className="primary-button" type="button" disabled={busy} onClick={submitAnswer}>{busy?"Checking…":"Check answer"}</button>:<button className="primary-button" type="button" disabled={busy} onClick={nextQuestion}>{questionIndex+1===questions.length?"Finish check":"Next question"}</button>}</div></>
         </div>
       ) : null}
