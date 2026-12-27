@@ -582,16 +582,16 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
     setActivePage("plan");
   }
 
-  async function shortenTask(taskId:string,minutes:number) {
-    if(!supabase)return;
+  async function shortenTask(taskId:string,minutes:number): Promise<boolean> {
+    if(!supabase||!session?.user)return false;
     const {data,error:err}=await supabase.from("study_tasks")
-      .update({estimated_minutes:minutes,is_user_edited:true,updated_at:new Date().toISOString()})
-      .eq("id",taskId)
+      .update({estimated_minutes:Math.max(minutes,tasks.find(task=>task.id===taskId)?.actual_minutes??0),is_user_edited:true,updated_at:new Date().toISOString()})
+      .eq("id",taskId).eq("user_id",session.user.id)
       .select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at,started_at,actual_minutes,origin,generation_key,recommendation_reason,is_pinned,is_user_edited,updated_at").single();
-    if(err)setError(err.message);
-    else setTasks(current=>current.map(task=>task.id===taskId?data as StudyTask:task));
+    if(err){setError(err.message);return false;}
+    setTasks(current=>current.map(task=>task.id===taskId?data as StudyTask:task));
+    return true;
   }
-
   async function generateSevenDayPlan() {
     if (!supabase || !session?.user || !profile || subjects.length === 0) return;
     const existingPlanTasks = tasks.filter((task) => task.plan_id === activePlan?.id && task.status !== "cancelled");
