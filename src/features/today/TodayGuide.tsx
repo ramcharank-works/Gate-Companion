@@ -85,7 +85,7 @@ export default function TodayGuide({ subjects, revisions, tasks, prerequisites, 
     <section className="today-guide" id="today">
       <div className="today-guide-heading">
         <div><span className="eyebrow">YOUR DAILY TRAINER</span><h2>Today, one step at a time.</h2></div>
-        <span className="today-guide-date">{new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "short" }).format(new Date(`${today}T12:00:00`))}</span>
+        <span className="today-guide-date">{new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "short", timeZone: timezone }).format(new Date(`${today}T12:00:00Z`))}</span>
       </div>
       <div className="today-guide-card">
         <div className="today-guide-card-copy">
