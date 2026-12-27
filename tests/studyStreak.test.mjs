@@ -61,3 +61,14 @@ test("calendar is aligned to Sunday and ends on today", () => {
   assert.equal(calendar.at(-1).date, "2026-12-26");
   assert.equal(calendar.at(-1).active, true);
 });
+
+test("historical as-of streak ignores activity recorded after the report date", () => {
+  const summary = buildStudyStreakSummary([
+    day("2026-12-18", 10),
+    day("2026-12-19", 10),
+    day("2026-12-26", 20),
+  ], "2026-12-19");
+  assert.equal(summary.currentStreak, 2);
+  assert.equal(summary.activeDays, 2);
+  assert.equal(summary.lastActiveDate, "2026-12-19");
+});
