@@ -27,8 +27,9 @@ type Props = {
   onOpenTopic: (topic: Topic) => void;
   onStartTask: (taskId: string) => void;
   onAddRecommendation: (topic: Topic, minutes: number, reason: string, scheduledDate: string, title: string) => void;
-  onShortenTask: (taskId: string, minutes: number) => void;
+  onShortenTask: (taskId: string, minutes: number) => Promise<number | null>;
   onDeferTask: (taskId: string) => void;
+  onEditTask: (taskId: string) => void;
   onGoToPractice: () => void;
 };
 
@@ -36,9 +37,10 @@ function GuideAction({ label, children }: { label: string; children: ReactNode }
   return <div className="today-guide-detail"><span>{label}</span>{children}</div>;
 }
 
-export default function TodayGuide({ subjects, revisions, tasks, prerequisites, weakTopicIds, today, dailyMinutes, timezone, onOpenTopic, onStartTask, onAddRecommendation, onShortenTask, onDeferTask, onGoToPractice }: Props) {
+export default function TodayGuide({ subjects, revisions, tasks, prerequisites, weakTopicIds, today, dailyMinutes, timezone, onOpenTopic, onStartTask, onAddRecommendation, onShortenTask, onDeferTask, onEditTask, onGoToPractice }: Props) {
   const [excludedTopicIds,setExcludedTopicIds]=useState<string[]>([]);
   const [excludedTaskIds,setExcludedTaskIds]=useState<string[]>([]);
+  const [actionMessage,setActionMessage]=useState("");
   const allTopics = subjects.flatMap((subject) => subject.topics.map((topic) => ({ ...topic, subjectName: subject.name })));
   const recommendation = recommendToday({
     today,
@@ -75,7 +77,12 @@ export default function TodayGuide({ subjects, revisions, tasks, prerequisites, 
   const reviewAction = recommendation.kind === "revision" || recommendation.kind === "review-weak-topic" || recommendation.kind === "review-confidence" || recommendation.kind === "prerequisite";
   const todayTasks = tasks.filter((task) => task.scheduled_date === today && task.status !== "cancelled");
   const unfinishedTodayCount = todayTasks.filter((task) => task.status !== "completed").length;
-  const taskMinutes = todayTasks.reduce((sum, task) => sum + (task.status === "completed" ? (task.actual_minutes ?? task.estimated_minutes ?? 0) : (task.estimated_minutes ?? 0)), 0);
+  const loggedMinutes = todayTasks.reduce((sum, task) => sum + Math.max(0, task.actual_minutes ?? 0), 0);
+  const remainingPlannedMinutes = todayTasks
+    .filter(task => task.status !== "completed")
+    .reduce((sum, task) => sum + Math.max(0, (task.estimated_minutes ?? 0) - (task.actual_minutes ?? 0)), 0);
+  const taskMinutes = loggedMinutes + remainingPlannedMinutes;
+  const completedWithoutTimeCount = todayTasks.filter(task => task.status === "completed" && (task.actual_minutes ?? 0) === 0).length;
   const remaining = Math.max(0, dailyMinutes - taskMinutes);
   const suggestedMinutes = recommendation.durationMinutes ?? 0;
   const dueCount = revisions.filter((item) => item.status === "scheduled" && new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(item.due_at)) <= today).length;
@@ -84,7 +91,7 @@ export default function TodayGuide({ subjects, revisions, tasks, prerequisites, 
     <section className="today-guide" id="today">
       <div className="today-guide-heading">
         <div><span className="eyebrow">YOUR DAILY TRAINER</span><h2>Today, one step at a time.</h2></div>
-        <span className="today-guide-date">{new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "short" }).format(new Date(`${today}T12:00:00`))}</span>
+        <span className="today-guide-date">{new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "short", timeZone: timezone }).format(new Date(`${today}T12:00:00Z`))}</span>
       </div>
       <div className="today-guide-card">
         <div className="today-guide-card-copy">
@@ -99,7 +106,8 @@ export default function TodayGuide({ subjects, revisions, tasks, prerequisites, 
             {recommendation.kind === "planned-task" ? recommendation.taskStatus === "paused" ? "Resume task" : recommendation.taskStatus === "in_progress" ? "Continue task" : "Start planned task" : recommendation.kind === "practice" ? "Open Practice Centre" : reviewAction ? "Add review to today" : recommendation.kind === "continue-topic" ? "Continue topic" : "Add to today's plan"} <span aria-hidden="true">↗</span>
           </button>
           {recommendation.kind === "planned-task" ? <>
-            <button type="button" onClick={()=>onShortenTask(recommendation.taskId,15)}>Shorten to 15 min</button>
+            <button type="button" onClick={async()=>{setActionMessage("");const savedMinutes=await onShortenTask(recommendation.taskId,15);setActionMessage(savedMinutes===null?"The task could not be updated.":savedMinutes===15?"Your task is now planned for 15 minutes.":"You have already logged "+savedMinutes+" minutes, so the planned duration cannot be reduced below that.");}}>Shorten to 15 min</button>
+            <button type="button" onClick={()=>onEditTask(recommendation.taskId)}>Edit task</button>
             <button type="button" onClick={()=>{onDeferTask(recommendation.taskId);setExcludedTaskIds(current=>[...current,recommendation.taskId]);}}>Tomorrow</button>
             <button type="button" onClick={()=>setExcludedTaskIds(current=>[...current,recommendation.taskId])}>Skip today</button>
           </> : sourceTopic ? <>
@@ -110,22 +118,24 @@ export default function TodayGuide({ subjects, revisions, tasks, prerequisites, 
             <button type="button" onClick={()=>setExcludedTopicIds(current=>[...current,sourceTopic.id])}>Skip</button>
           </> : null}
         </div>
+        {actionMessage && <p className="today-guide-footnote" role="status">{actionMessage}</p>}
       </div>
       <div className="today-guide-details">
         <GuideAction label="TODAY'S COMMITMENTS">
           <strong>{unfinishedTodayCount} unfinished task{unfinishedTodayCount === 1 ? "" : "s"}</strong>
-          <small>{taskMinutes ? `${taskMinutes} minutes planned in your planner` : "No tasks scheduled yet. Keep today's plan realistic."}</small>
+          <small>{remainingPlannedMinutes ? `${remainingPlannedMinutes} min still planned` : "No unfinished work is scheduled."}{loggedMinutes ? ` · ${loggedMinutes} min recorded` : ""}</small>
+          {completedWithoutTimeCount > 0 && <small>{completedWithoutTimeCount} completed task{completedWithoutTimeCount === 1 ? " has" : "s have"} no saved time record.</small>}
         </GuideAction>
         <GuideAction label="TIME BUDGET">
           <strong>{remaining} min available</strong>
-          <small>From your {dailyMinutes}-minute daily target, before adding any new work.</small>
+          <small>After remaining task estimates and saved session minutes. Planned time is an estimate, not completed study.</small>
         </GuideAction>
         <GuideAction label="REVISION QUEUE">
           <strong>{dueCount} due now</strong>
           <small>Reviews are reminders to retrieve and check what you remember.</small>
         </GuideAction>
       </div>
-      <p className="today-guide-footnote">Guidance is based on your saved syllabus and review dates. Studying or completing a task is not automatically treated as mastery.</p>
+      <p className="today-guide-footnote">Task completion is self-marked. Saved focus minutes record elapsed timer time, not proof of attention; submitted answers and revision reviews are tracked separately. None of these signals alone proves mastery.</p>
     </section>
   );
 }

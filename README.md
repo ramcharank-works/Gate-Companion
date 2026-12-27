@@ -2,6 +2,10 @@
 
 A mobile-first, focused preparation companion for GATE CSE aspirants.
 
+## Product map
+
+See [`docs/PRODUCT_MAP.md`](docs/PRODUCT_MAP.md) for the integrated student journey, [`docs/UI_DESIGN_DIRECTION.md`](docs/UI_DESIGN_DIRECTION.md) for the visual system, [`docs/FOUR_DAY_RELEASE_PLAN.md`](docs/FOUR_DAY_RELEASE_PLAN.md) for the release schedule, and [`docs/IMPLEMENTATION_AUDIT_AND_PLAN.md`](docs/IMPLEMENTATION_AUDIT_AND_PLAN.md) for verified code, database, content, and release findings. The initial visual system and page-based navigation are implemented on the development branch; production remains untouched.
+
 ## V2 product direction
 
 **Know where you are. Know what to do next. Make meaningful progress.**
