@@ -107,24 +107,7 @@ export default function TopicSupport({ topicId, topicName, onOpenTopic }: Props)
             </div>
           )}
         </div>
-        <div className="topic-support-column">
-          <strong>Helpful foundations</strong>
-          {prerequisites.length > 0 ? prerequisites.map(item => (
-            <article className="topic-prerequisite" key={item.prerequisite_topic_id}>
-              <div>
-                <span>{item.relationship_type === "strong" ? "Strong foundation" : "Recommended foundation"}</span>
-                <strong>{item.topicName}</strong>
-                <small>Source checked · {item.source_label}</small>
-              </div>
-              <button type="button" onClick={() => onOpenTopic(item.prerequisite_topic_id)}>Open topic</button>
-            </article>
-          )) : (
-            <div className="topic-support-empty">
-              <p>No reviewed prerequisite relationship is mapped for this topic. These are guidance links, never hard blockers.</p>
-            </div>
-          )}
-        </div>
-      </div>
+        {prerequisites.length > 0 && <div className="topic-support-column">\n          <strong>Helpful foundations</strong>\n          {prerequisites.map(item => (\n            <article className="topic-prerequisite" key={item.prerequisite_topic_id}>\n              <div>\n                <span>{item.relationship_type === "strong" ? "Strong foundation" : "Recommended foundation"}</span>\n                <strong>{item.topicName}</strong>\n                <small>Source checked · {item.source_label}</small>\n              </div>\n              <button type="button" onClick={() => onOpenTopic(item.prerequisite_topic_id)}>Open topic</button>\n            </article>\n          ))}\n        </div>}      </div>
     </section>
   );
 }
