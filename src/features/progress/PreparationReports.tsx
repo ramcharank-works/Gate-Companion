@@ -55,8 +55,8 @@ export default function PreparationReports({ userId, timezone, subjects, variant
           supabase!.rpc("get_study_streak_days", { p_timezone: timezone }),
         ]);
         if (streakResult.error) throw streakResult.error;
-        const streak = buildStudyStreakSummary((streakResult.data ?? []) as StudyActivityDay[], today).currentStreak;
-        if (alive) setData({ sessions, attempts, revisions, progress, streak });
+        const activityDays = (streakResult.data ?? []) as StudyActivityDay[];
+        if (alive) setData({ sessions, attempts, revisions, progress, activityDays });
       } catch (caught) {
         if (alive) setError(caught instanceof Error ? caught.message : "Could not load preparation reports.");
       } finally { if (alive) setLoading(false); }
