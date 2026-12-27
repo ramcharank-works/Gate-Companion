@@ -99,7 +99,7 @@ export default function PreparationReports({ userId, timezone, subjects, variant
       {loading ? <p className="muted">Building your report from saved activity…</p> : error ? <p className="form-message error-message" role="alert">{error}</p> : <>
         <div className="report-metrics">
           <article><span>STUDY DAYS</span><strong>{weekly.studyDays}</strong><small>Streak at week end: {weeklyStreak} day{weeklyStreak === 1 ? "" : "s"}</small></article>
-          <article><span>FOCUS TIME</span><strong>{weekly.focusMinutes >= 60 ? `${Math.floor(weekly.focusMinutes/60)}h ${weekly.focusMinutes%60}m` : `${weekly.focusMinutes} min`}</strong><small>Completed study sessions</small></article>
+          <article><span>RECORDED FOCUS TIME</span><strong>{weekly.focusMinutes >= 60 ? `${Math.floor(weekly.focusMinutes/60)}h ${weekly.focusMinutes%60}m` : `${weekly.focusMinutes} min`}</strong><small>Saved session duration; attention is not verified</small></article>
           <article><span>QUESTIONS</span><strong>{weekly.questionsAttempted}</strong><small>{weekly.accuracy === null ? "No checked answers yet" : `${weekly.accuracy}% accuracy`}</small></article>
           <article><span>REVISIONS</span><strong>{weekly.revisions}</strong><small>Completed review events</small></article>
         </div>
@@ -113,7 +113,7 @@ export default function PreparationReports({ userId, timezone, subjects, variant
       {loading ? <p className="muted">Building your monthly overview…</p> : error ? <p className="form-message error-message" role="alert">{error}</p> : <>
         <div className="report-metrics">
           <article><span>ACTIVE DAYS</span><strong>{monthly.studyDays}</strong><small>Study, practice or revision days</small></article>
-          <article><span>FOCUS TIME</span><strong>{monthly.focusMinutes} min</strong><small>Completed study sessions</small></article>
+          <article><span>RECORDED FOCUS TIME</span><strong>{monthly.focusMinutes} min</strong><small>Saved session duration; attention is not verified</small></article>
           <article><span>PRACTICE</span><strong>{monthly.questionsAttempted}</strong><small>{monthly.accuracy === null ? "Accuracy unavailable" : `${monthly.accuracy}% accuracy`}</small></article>
           <article><span>REVIEWS</span><strong>{monthly.revisions}</strong><small>Saved revision events</small></article>
         </div>
