@@ -246,6 +246,16 @@ export default function App() {
   }, [focusRunning, focusStartedAt, focusElapsedSeconds]);
 
   useEffect(() => {
+    if (!focusRunning && focusElapsedSeconds === 0) return;
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }, [focusRunning, focusElapsedSeconds]);
+
+  useEffect(() => {
     if (!session?.user || !supabase) { setTasks([]); return; }
     let alive=true;
     async function loadTasks() {
