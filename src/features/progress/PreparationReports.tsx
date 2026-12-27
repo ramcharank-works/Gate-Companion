@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../lib/supabase";
-import { getReportPeriods, localDateKey, periodStartIso, summarizeReportPeriod, topicIdFromAttempt, type ReportAttempt, type ReportRevision, type ReportSession, type ReportTopicProgress } from "../../domain/learning/preparationReports";
+import { addDays, getReportPeriods, localDateKey, periodStartIso, summarizeReportPeriod, topicIdFromAttempt, type ReportAttempt, type ReportRevision, type ReportSession, type ReportTopicProgress } from "../../domain/learning/preparationReports";
 import { buildStudyStreakSummary, type StudyActivityDay } from "../../domain/learning/studyStreak";
 
 type Subject = { id: string; name: string; topics: { id: string; name: string; subtopics?: { id: string; name: string }[] }[] };
 type Props = { userId: string; timezone: string; subjects: Subject[]; variant: "weekly" | "monthly" };
-type Data = { sessions: ReportSession[]; attempts: ReportAttempt[]; revisions: ReportRevision[]; progress: ReportTopicProgress[]; streak: number };
-const empty: Data = { sessions: [], attempts: [], revisions: [], progress: [], streak: 0 };
+type Data = { sessions: ReportSession[]; attempts: ReportAttempt[]; revisions: ReportRevision[]; progress: ReportTopicProgress[]; activityDays: StudyActivityDay[] };
+const empty: Data = { sessions: [], attempts: [], revisions: [], progress: [], activityDays: [] };
 
 async function allRows<T>(makeQuery: (from: number, to: number) => any): Promise<T[]> {
   const rows: T[] = [];
@@ -46,7 +46,7 @@ export default function PreparationReports({ userId, timezone, subjects, variant
       setLoading(true); setError("");
       try {
         const fromIso = periodStartIso(periods.previousMonth.start, timezone);
-        const toIso = periodStartIso(periods.week.end, timezone);
+        const toIso = periodStartIso(addDays(today, 1), timezone);
         const [sessions, attempts, revisions, progress, streakResult] = await Promise.all([
           allRows<ReportSession>((from,to) => supabase!.from("study_sessions").select("started_at,duration_minutes,status,topic_id").eq("user_id",userId).gte("started_at",fromIso).lt("started_at",toIso).order("started_at").range(from,to)),
           allRows<ReportAttempt>((from,to) => supabase!.from("question_attempts").select("answered_at,is_correct,assessment_questions(topic_id,subtopic_id)").eq("user_id",userId).gte("answered_at",fromIso).lt("answered_at",toIso).order("answered_at").range(from,to)),
@@ -96,7 +96,7 @@ export default function PreparationReports({ userId, timezone, subjects, variant
       <div className="section-heading"><div><span className="eyebrow">LAST COMPLETED WEEK</span><h2 id="weekly-report-title">Weekly report</h2></div><span className="section-count">{shortDate(periods.week.start)} – {shortDate(dayBeforeEnd(periods.week.end))}</span></div>
       {loading ? <p className="muted">Building your report from saved activity…</p> : error ? <p className="form-message error-message" role="alert">{error}</p> : <>
         <div className="report-metrics">
-          <article><span>STUDY DAYS</span><strong>{weekly.studyDays}</strong><small>Current streak: {data.streak} day{data.streak === 1 ? "" : "s"}</small></article>
+          <article><span>STUDY DAYS</span><strong>{weekly.studyDays}</strong><small>Streak at week end: {buildStudyStreakSummary(data.activityDays, dayBeforeEnd(periods.week.end)).currentStreak} day{buildStudyStreakSummary(data.activityDays, dayBeforeEnd(periods.week.end)).currentStreak === 1 ? "" : "s"}</small></article>
           <article><span>FOCUS TIME</span><strong>{weekly.focusMinutes >= 60 ? `${Math.floor(weekly.focusMinutes/60)}h ${weekly.focusMinutes%60}m` : `${weekly.focusMinutes} min`}</strong><small>Completed study sessions</small></article>
           <article><span>QUESTIONS</span><strong>{weekly.questionsAttempted}</strong><small>{weekly.accuracy === null ? "No checked answers yet" : `${weekly.accuracy}% accuracy`}</small></article>
           <article><span>REVISIONS</span><strong>{weekly.revisions}</strong><small>Completed review events</small></article>
@@ -117,7 +117,7 @@ export default function PreparationReports({ userId, timezone, subjects, variant
         </div>
         <p className="report-comparison">Compared with the same elapsed days last month: focus {delta(monthly.focusMinutes,previousMonthly.focusMinutes)} min · questions {delta(monthly.questionsAttempted,previousMonthly.questionsAttempted)} · revisions {delta(monthly.revisions,previousMonthly.revisions)}. {monthly.accuracy === null || previousMonthly.accuracy === null ? "Accuracy trend unavailable without checked answers in both periods." : `Accuracy ${monthly.accuracy-previousMonthly.accuracy > 0 ? "+" : ""}${monthly.accuracy-previousMonthly.accuracy} percentage points.`}</p>
         <div className="report-detail"><strong>Topics covered</strong><p>{monthlyTopics.length ? monthlyTopics.slice(0,10).join(" · ") : "No topic-linked activity recorded this month."}</p></div>
-        <div className="report-detail"><strong>Subject-wise preparation</strong>{subjectStats.length ? subjectStats.map(s => <div className="report-subject" key={s.name}><div><strong>{s.name}</strong><span>{s.completed}/{s.total} topics marked studied · {s.attempts ? s.accuracy + "% accuracy" : "No attempts"}</span></div><small>{s.attempts} attempts</small></div>) : <p>No published subjects available.</p>}</div>
+        <div className="report-detail"><strong>Current syllabus status by subject</strong>{subjectStats.length ? subjectStats.map(s => <div className="report-subject" key={s.name}><div><strong>{s.name}</strong><span>{s.completed}/{s.total} topics marked studied · {s.attempts ? s.accuracy + "% accuracy" : "No attempts"}</span></div><small>{s.attempts} attempts</small></div>) : <p>No published subjects available.</p>}</div>
         <div className="report-detail"><strong>Stronger areas</strong><p>{strongTopics.length ? strongTopics.map(id => topicLabel(id,subjects)).join(" · ") : "No topic has enough repeated attempts at 80% or higher accuracy to identify a stronger area yet."}</p></div>
         <div className="report-detail"><strong>Areas needing attention</strong><p>{weakTopics.length ? weakTopics.map(id => topicLabel(id,subjects)).join(" · ") : "No topic has enough repeated attempts below 50% accuracy to identify a weaker area yet."}</p></div>
         <div className="report-detail"><strong>Preparation observations</strong><p>{monthly.studyDays === 0 && monthly.questionsAttempted === 0 && monthly.revisions === 0 ? "No preparation activity is saved for this month yet. Your report will become useful as you record study sessions, practice answers and revisions." : `You have logged activity across ${monthly.studyDays} days, completed ${monthly.revisions} revisions and attempted ${monthly.questionsAttempted} questions. This is an activity summary, not an exam-readiness score.`}</p></div>
