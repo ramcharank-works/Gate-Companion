@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import { getPyqReferences } from "./pyqReferences";
 
@@ -36,6 +36,7 @@ type Props = {
   onAttemptSaved: () => void;
   onAddMistakeToRevision: (topic: Topic) => Promise<void> | void;
   mixedMode?: boolean;
+  active?: boolean;
 };
 
 function optionParts(option: QuestionOption, index: number) {
@@ -68,7 +69,7 @@ function questionTypeLabel(type: AssessmentQuestion["question_type"]): string {
   return "Short answer";
 }
 
-export default function PracticeCentre({ topic, userId, timezone, onStudySession, onAttemptSaved, onAddMistakeToRevision, mixedMode = false }: Props) {
+export default function PracticeCentre({ topic, userId, timezone, onStudySession, onAttemptSaved, onAddMistakeToRevision, mixedMode = false, active = true }: Props) {
   const [questions, setQuestions] = useState<AssessmentQuestion[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -79,6 +80,8 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
   const [evaluation, setEvaluation] = useState<Evaluation | null>(null);
   const [busy, setBusy] = useState(false);
   const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [elapsedAttemptMilliseconds, setElapsedAttemptMilliseconds] = useState(0);
+  const activeAttemptIdRef = useRef<string | null>(null);
   const [finished, setFinished] = useState(false);
   const [score, setScore] = useState(0);
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
@@ -91,8 +94,20 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
 
   useEffect(() => {
     let alive = true;
+    const abandonUnfinishedAttempt = () => {
+      const unfinishedId = activeAttemptIdRef.current;
+      if (unfinishedId && supabase) {
+        activeAttemptIdRef.current = null;
+        void supabase.rpc("close_assessment_attempt", {
+          p_attempt_id: unfinishedId,
+          p_status: "abandoned",
+        });
+      }
+    };
     setQuestions([]);
     setAttemptId(null);
+    setStartedAt(null);
+    setElapsedAttemptMilliseconds(0);
     setQuestionIndex(0);
     setResponse("");
     setMultiResponse([]);
@@ -103,7 +118,7 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
     setAttemptHistory([]);
     setBookmarkedIds([]);
     setError("");
-    if ((!topic && !mixedMode) || !supabase) return () => { alive = false; };
+    if ((!topic && !mixedMode) || !supabase) return () => { alive = false; abandonUnfinishedAttempt(); };
     setLoading(true);
     void (async () => {
       let questionQuery = supabase.from("assessment_questions")
@@ -138,8 +153,27 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
       else setAttemptHistory((historyResult.data ?? []) as unknown as AttemptHistory[]);
       setLoading(false);
     })();
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+      abandonUnfinishedAttempt();
+    };
   }, [topic?.id, topic?.subtopic_id, userId, mixedMode]);
+
+  useEffect(() => {
+    if (!attemptId) return;
+    const updateActiveSegment = () => {
+      const shouldCount = active && document.visibilityState !== "hidden";
+      if (!shouldCount && startedAt !== null) {
+        setElapsedAttemptMilliseconds(value => value + Math.max(0, Date.now() - startedAt));
+        setStartedAt(null);
+      } else if (shouldCount && startedAt === null) {
+        setStartedAt(Date.now());
+      }
+    };
+    updateActiveSegment();
+    document.addEventListener("visibilitychange", updateActiveSegment);
+    return () => document.removeEventListener("visibilitychange", updateActiveSegment);
+  }, [attemptId, active, startedAt]);
 
   const currentQuestion = questions[questionIndex];
   const topicPyqs = topic && !topic.subtopic_id ? getPyqReferences(topic.name) : [];
@@ -176,8 +210,10 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
       .single();
     if (createError) setError(createError.message);
     else {
+      activeAttemptIdRef.current = data.id;
       setAttemptId(data.id);
-      setStartedAt(Date.now());
+      setElapsedAttemptMilliseconds(0);
+      setStartedAt(active && document.visibilityState !== "hidden" ? Date.now() : null);
       setQuestionIndex(0);
       setEvaluation(null);
       setResponse("");
@@ -258,7 +294,10 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
     });
     if(abandonError)setError(abandonError.message);
     else{
+      activeAttemptIdRef.current = null;
       setAttemptId(null);
+      setStartedAt(null);
+      setElapsedAttemptMilliseconds(0);
       setEvaluation(null);
       setResponse("");
       setMultiResponse([]);
@@ -274,6 +313,8 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
     if (!supabase || !attemptId) return;
     setBusy(true);
     setError("");
+    const elapsedMilliseconds = elapsedAttemptMilliseconds + (startedAt === null ? 0 : Math.max(0, Date.now() - startedAt));
+    const duration = Math.min(480, Math.floor(elapsedMilliseconds / 60000));
     const { error: finishError } = await supabase.rpc("close_assessment_attempt", {
       p_attempt_id: attemptId,
       p_status: "submitted",
@@ -283,26 +324,30 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
       setBusy(false);
       return;
     }
-    const duration = Math.max(1, Math.min(480, Math.ceil(((Date.now() - (startedAt ?? Date.now())) / 60000))));
-    const { data: sessionData, error: sessionError } = await supabase.rpc("record_study_session", {
-      p_task_id: null,
-      p_topic_id: topic?.id ?? null,
-      p_activity_type: "practice",
-      p_duration_minutes: duration,
-      p_notes: topic ? "Completed a topic practice assessment." : "Completed a mixed-topic practice assessment.",
-    });
-    if (sessionError) setError(sessionError.message);
-    else {
-      const sessionId = sessionData?.[0]?.session_id;
-      if (sessionId) {
-        const { data: logged } = await supabase.from("study_sessions")
-          .select("id,task_id,topic_id,activity_type,started_at,ended_at,duration_minutes,status,notes")
-          .eq("id", sessionId).maybeSingle();
-        if (logged) onStudySession(logged as Props["onStudySession"] extends (session: infer T) => void ? T : never);
+    activeAttemptIdRef.current = null;
+    if (duration > 0) {
+      const { data: sessionData, error: sessionError } = await supabase.rpc("record_study_session", {
+        p_task_id: null,
+        p_topic_id: topic?.id ?? null,
+        p_activity_type: "practice",
+        p_duration_minutes: duration,
+        p_notes: "Visible-tab practice attempt time; elapsed time only, not proof of attention.",
+      });
+      if (sessionError) setError(sessionError.message);
+      else {
+        const sessionId = sessionData?.[0]?.session_id;
+        if (sessionId) {
+          const { data: logged } = await supabase.from("study_sessions")
+            .select("id,task_id,topic_id,activity_type,started_at,ended_at,duration_minutes,status,notes")
+            .eq("id", sessionId).maybeSingle();
+          if (logged) onStudySession(logged as Props["onStudySession"] extends (session: infer T) => void ? T : never);
+        }
       }
     }
     setFinished(true);
     setAttemptId(null);
+    setStartedAt(null);
+    setElapsedAttemptMilliseconds(0);
     onAttemptSaved();
     setBusy(false);
   }
@@ -360,7 +405,7 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
           <a className="source-link" href="https://gate2027.iitm.ac.in/download" target="_blank" rel="noreferrer">Open official GATE question-paper archive ↗</a>
         </div>
       ) : !attemptId ? (
-        <div className="practice-start"><p>Questions shown here are reviewed and source-labelled. Each attempt is saved separately from topic coverage.</p><button className="primary-button" type="button" disabled={busy || questions.length===0} onClick={startAttempt}>{busy ? "Starting…" : "Start quick check"}</button></div>
+        <div className="practice-start"><p>Questions shown here are reviewed and source-labelled. Each attempt is saved separately from topic coverage. Practice time counts only while this page is active and visible; it does not verify attention.</p><button className="primary-button" type="button" disabled={busy || questions.length===0} onClick={startAttempt}>{busy ? "Starting…" : "Start quick check"}</button></div>
       ) : currentQuestion ? (
         <div className="practice-question">
           <div className="practice-question-nav" aria-label="Question navigation">
