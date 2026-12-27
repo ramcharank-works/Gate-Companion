@@ -161,6 +161,16 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
 
   useEffect(() => {
     if (!attemptId) return;
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }, [attemptId]);
+
+  useEffect(() => {
+    if (!attemptId) return;
     const updateActiveSegment = () => {
       const shouldCount = active && document.visibilityState !== "hidden" && document.hasFocus();
       if (!shouldCount && startedAt !== null) {
