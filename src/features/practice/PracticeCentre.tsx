@@ -31,6 +31,7 @@ type Evaluation = {
 type Props = {
   topic: Topic | null;
   userId: string;
+  timezone: string;
   onStudySession: (session: { id: string; task_id: string | null; topic_id: string | null; activity_type: "practice"; started_at: string; ended_at: string | null; duration_minutes: number; status: "completed"; notes: string | null }) => void;
   onAttemptSaved: () => void;
   onAddMistakeToRevision: (topic: Topic) => Promise<void> | void;
@@ -67,7 +68,7 @@ function questionTypeLabel(type: AssessmentQuestion["question_type"]): string {
   return "Short answer";
 }
 
-export default function PracticeCentre({ topic, userId, onStudySession, onAttemptSaved, onAddMistakeToRevision, mixedMode = false }: Props) {
+export default function PracticeCentre({ topic, userId, timezone, onStudySession, onAttemptSaved, onAddMistakeToRevision, mixedMode = false }: Props) {
   const [questions, setQuestions] = useState<AssessmentQuestion[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -381,7 +382,7 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
           return <article className="practice-history-row" key={item.id}>
             <span className={item.is_correct ? "history-correct" : "history-incorrect"}>{item.is_correct ? "Correct" : "Incorrect"}</span>
             <span>{relation?.prompt ?? "Question attempt"}</span>
-            <small>{Number(item.marks_awarded).toFixed(2)} / {Number(item.max_marks).toFixed(2)} · {new Date(item.answered_at).toLocaleDateString("en-IN")}</small>
+            <small>{Number(item.marks_awarded).toFixed(2)} / {Number(item.max_marks).toFixed(2)} · {new Intl.DateTimeFormat("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:timezone}).format(new Date(item.answered_at))}</small>
           </article>;
         })}</div> : <p className="muted">Your saved attempts for this topic will appear here.</p>}
       </section>
