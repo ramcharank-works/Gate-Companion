@@ -18,6 +18,7 @@ type AssessmentQuestion = {
   negative_marks: number;
   difficulty: "easy" | "medium" | "hard";
   answer_key_url: string | null;
+  topics?: { name: string; description: string | null; sort_order: number } | { name: string; description: string | null; sort_order: number }[];
 };
 type AttemptHistory = { id: string; response: unknown; is_correct: boolean; marks_awarded: number; max_marks: number; answered_at: string; assessment_questions: { prompt: string } | { prompt: string }[] };
 type Evaluation = {
@@ -105,7 +106,7 @@ export default function PracticeCentre({ topic, userId, onStudySession, onAttemp
     setLoading(true);
     void (async () => {
       let questionQuery = supabase.from("assessment_questions")
-        .select("id,topic_id,subtopic_id,question_type,prompt,options,source_type,source_reference,source_url,answer_key_url,marks,negative_marks,difficulty")
+        .select("id,topic_id,subtopic_id,question_type,prompt,options,source_type,source_reference,source_url,answer_key_url,marks,negative_marks,difficulty,topics!assessment_questions_topic_id_fkey(name,description,sort_order)")
         .eq("review_status", "published")
         .order("created_at");
       if (topic) {
