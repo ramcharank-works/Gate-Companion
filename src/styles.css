@@ -1035,3 +1035,7 @@ input::placeholder, textarea::placeholder { color: #78838f; opacity: 1; }
 .practice-options label.is-correct-option{border-color:#a8f06a99;background:#a8f06a14;color:#f4f6fb}
 .practice-options label.is-correct-option b{color:var(--accent)}
 .practice-options label.is-correct-option input{accent-color:#a8f06a}
+
+.today-welcome{margin:0 0 22px;padding:8px 0 4px}
+.today-welcome h1{font-size:clamp(22px,3vw,30px);line-height:1.15;letter-spacing:-.045em;margin:10px 0 5px}
+.today-welcome p{margin:0;color:var(--muted);font-size:12px;line-height:1.5}
