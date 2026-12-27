@@ -229,7 +229,7 @@ export default function App() {
       }
     };
     const pauseWhenHidden = () => {
-      if (document.visibilityState !== "hidden") return;
+      if (document.visibilityState !== "hidden" && document.hasFocus()) return;
       const elapsed = Math.min(FOCUS_SESSION_SECONDS, getElapsedFocusSeconds(focusElapsedSeconds, focusStartedAt));
       setFocusElapsedSeconds(elapsed);
       setFocusSeconds(Math.max(0, FOCUS_SESSION_SECONDS - elapsed));
@@ -239,9 +239,11 @@ export default function App() {
     tick();
     const interval = window.setInterval(tick, 1000);
     document.addEventListener("visibilitychange", pauseWhenHidden);
+    window.addEventListener("blur", pauseWhenHidden);
     return () => {
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", pauseWhenHidden);
+      window.removeEventListener("blur", pauseWhenHidden);
     };
   }, [focusRunning, focusStartedAt, focusElapsedSeconds]);
 
