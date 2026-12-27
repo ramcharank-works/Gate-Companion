@@ -152,7 +152,7 @@ a{color:inherit;text-decoration:none}
 .weekly-plan-day-heading span{font:9px 'DM Mono',monospace;color:var(--muted)}
 .weekly-plan-task{display:flex;align-items:flex-start;gap:9px;padding:9px 0;border-top:1px solid #ffffff12}
 .weekly-plan-task .task-check{margin-top:1px}
-.weekly-plan-task>div{min-width:0;display:grid;gap:4px}
+.weekly-plan-task>div{min-width:0;display:grid;gap:4px}.weekly-plan-task-copy{flex:1}.weekly-plan-edit{width:max-content;margin-top:3px;padding:2px 0;border:0;background:none;color:var(--accent);font:9px "DM Mono",monospace;text-decoration:underline;text-underline-offset:3px}
 .weekly-plan-task strong{font-size:10px;line-height:1.45}
 .weekly-plan-task small{font-size:9px;color:var(--muted)}
 .weekly-plan-rest{font-size:9px;color:var(--muted);margin:0}
