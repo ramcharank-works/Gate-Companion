@@ -93,7 +93,7 @@ export default function PreparationReports({ userId, timezone, subjects, variant
 
   return <div className="preparation-reports">
     {variant === "weekly" && <section className="report-card" aria-labelledby="weekly-report-title">
-      <div className="section-heading"><div><span className="eyebrow">THIS WEEK · MONDAY TO TODAY</span><h2 id="weekly-report-title">Weekly report</h2></div><span className="section-count">{shortDate(periods.week.start)} – {shortDate(dayBeforeEnd(periods.week.end))}</span></div>
+      <div className="section-heading"><div><span className="eyebrow">LAST COMPLETED WEEK</span><h2 id="weekly-report-title">Weekly report</h2></div><span className="section-count">{shortDate(periods.week.start)} – {shortDate(dayBeforeEnd(periods.week.end))}</span></div>
       {loading ? <p className="muted">Building your report from saved activity…</p> : error ? <p className="form-message error-message" role="alert">{error}</p> : <>
         <div className="report-metrics">
           <article><span>STUDY DAYS</span><strong>{weekly.studyDays}</strong><small>Current streak: {data.streak} day{data.streak === 1 ? "" : "s"}</small></article>
@@ -101,7 +101,7 @@ export default function PreparationReports({ userId, timezone, subjects, variant
           <article><span>QUESTIONS</span><strong>{weekly.questionsAttempted}</strong><small>{weekly.accuracy === null ? "No checked answers yet" : `${weekly.accuracy}% accuracy`}</small></article>
           <article><span>REVISIONS</span><strong>{weekly.revisions}</strong><small>Completed review events</small></article>
         </div>
-        <p className="report-comparison">Compared with the same number of days last week: focus {delta(weekly.focusMinutes,previousWeekly.focusMinutes)} min · questions {delta(weekly.questionsAttempted,previousWeekly.questionsAttempted)} · revisions {delta(weekly.revisions,previousWeekly.revisions)}. {weekly.accuracy === null || previousWeekly.accuracy === null ? "Accuracy comparison needs checked answers in both periods." : `Accuracy ${weekly.accuracy-previousWeekly.accuracy > 0 ? "+" : ""}${weekly.accuracy-previousWeekly.accuracy} percentage points.`}</p>
+        <p className="report-comparison">Compared with the previous completed week: focus {delta(weekly.focusMinutes,previousWeekly.focusMinutes)} min · questions {delta(weekly.questionsAttempted,previousWeekly.questionsAttempted)} · revisions {delta(weekly.revisions,previousWeekly.revisions)}. {weekly.accuracy === null || previousWeekly.accuracy === null ? "Accuracy comparison needs checked answers in both periods." : `Accuracy ${weekly.accuracy-previousWeekly.accuracy > 0 ? "+" : ""}${weekly.accuracy-previousWeekly.accuracy} percentage points.`}</p>
         <div className="report-detail"><strong>Subjects and topics covered</strong><p>{weeklyTopics.length ? weeklyTopics.slice(0,8).join(" · ") : "No topic-linked activity recorded in this period."}</p></div>
         <div className="report-detail"><strong>Areas needing attention</strong><p>{weeklyWeakTopics.length ? weeklyWeakTopics.map(id => topicLabel(id,subjects)).join(" · ") : "Not enough repeated low-accuracy evidence to identify a weaker topic yet."}</p></div>
       </>}
