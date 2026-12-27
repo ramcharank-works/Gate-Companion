@@ -426,6 +426,11 @@ export default function App() {
       setError("Record at least one complete minute before saving a focus session.");
       return false;
     }
+    const elapsedSeconds = getElapsedFocusSeconds(focusElapsedSeconds, focusStartedAt);
+    setFocusRunning(false);
+    setFocusStartedAt(null);
+    setFocusElapsedSeconds(elapsedSeconds);
+    setFocusSeconds(Math.max(0, FOCUS_SESSION_SECONDS - elapsedSeconds));
     setSavingFocusSession(true);
     setError("");
     const task=activeTaskId?tasks.find(item=>item.id===activeTaskId):undefined;
