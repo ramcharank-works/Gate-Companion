@@ -31,7 +31,7 @@ AI-assisted drafting is allowed. AI output cannot approve or publish its own aca
 
 - Student clients can read published prompts and options from `public.assessment_questions`.
 - Answer keys and explanations are stored in `gc_private.assessment_question_keys`, a schema not exposed through the Data API.
-- The authenticated RPC `public.evaluate_assessment_question` verifies ownership of an active attempt, checks that the question is published, records the response, and returns feedback.
+- The authenticated RPC `public.evaluate_assessment_question_v2` verifies ownership of an active attempt, checks that the question is published, records the response, and returns feedback. The legacy `public.evaluate_assessment_question` evaluator is not used by the app and has client EXECUTE revoked.
 - Anonymous users cannot execute the evaluation RPC.
 - Never add answer keys to question JSON, public views, client bundles, or browser-readable tables.
 
@@ -62,6 +62,22 @@ A course can be attached to multiple topics only when the resource is genuinely 
 - Publish only after a human checks the exact academic year and programme.
 - Do not substitute an older regulation for a newer cohort without an explicit warning.
 - If the current curriculum is unavailable, show that no verified mapping is published.
+
+## Time-recording integrity
+
+- The focus timer records elapsed timer time only while the study tab is visible and the browser window is focused. It pauses when the page is hidden or loses focus.
+- The Practice Centre records elapsed attempt time only while the Practice page is active, visible, and focused.
+- Time is stored in whole minutes; partial minutes are not rounded up.
+- Manual task-time entries are student-entered and must be labelled self-reported.
+- Task completion is student-marked. It is not proof of time spent.
+- A timer or visible-tab duration cannot prove attention, comprehension, or learning. Do not describe it as verified study.
+
+## Current live content snapshot
+
+Read-only check against the connected project on 28 December 2026:
+- 640 published original practice questions, five for each of 128 syllabus subtopics. All have private answer keys and explanations.
+- 27 official GATE 2026 answer-entry records remain drafts and are not part of the published in-app question bank.
+- 44 published learning-resource rows across 44 topics use 15 unique URLs; all are supplementary resources, not direct topic-support classification.
 
 ## Progress integrity
 
