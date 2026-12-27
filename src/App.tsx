@@ -193,7 +193,9 @@ export default function App() {
         for (const row of rawTopics.filter((item: { parent_id: string | null }) => item.parent_id === null)) {
           const list = topicsBySubject.get(row.subject_id) ?? [];
           const progress = progressByTopic.get(row.id);
-          list.push({ id: row.id, code: row.code, parent_id: null, node_type: "topic", name: row.name, description: row.description, sort_order: row.sort_order, status: progress?.status ?? "not_started", confidence: progress?.confidence ?? null, subtopics: (childrenByParent.get(row.id) ?? []).sort((a,b) => a.sort_order-b.sort_order), questionCount: (childrenByParent.get(row.id) ?? []).reduce((total, child) => total + (child.questionCount ?? 0), 0) });
+          const subtopics = (childrenByParent.get(row.id) ?? []).sort((a,b) => a.sort_order-b.sort_order);
+          const derivedStatus: TopicStatus = subtopics.length === 0 ? (progress?.status ?? "not_started") : subtopics.every(child => child.status === "completed") ? "completed" : subtopics.some(child => child.status !== "not_started") ? "learning" : "not_started";
+          list.push({ id: row.id, code: row.code, parent_id: null, node_type: "topic", name: row.name, description: row.description, sort_order: row.sort_order, status: derivedStatus, confidence: progress?.confidence ?? null, subtopics, questionCount: subtopics.reduce((total, child) => total + (child.questionCount ?? 0), 0) });
           topicsBySubject.set(row.subject_id, list);
         }
         const hydrated = subjectRows.map((subject: { id: string; name: string; sort_order: number }) => ({
@@ -428,25 +430,43 @@ export default function App() {
     if (!supabase || !session?.user) return;
     setSavingTopic(topic.id);
     setError("");
-    const { error: saveError } = await supabase.from("topic_progress").upsert({
-      user_id: session.user.id,
-      topic_id: topic.id,
-      status: nextStatus,
-      updated_at: new Date().toISOString(),
-    }, { onConflict: "user_id,topic_id" });
+    const childIds = (topic.subtopics ?? []).map(child => child.id);
+    const affectedIds = childIds.length ? childIds : [topic.id];
+    const rows = affectedIds.map(topicId => ({ user_id: session.user.id, topic_id: topicId, status: nextStatus, updated_at: new Date().toISOString() }));
+    const { error: saveError } = await supabase.from("topic_progress").upsert(rows, { onConflict: "user_id,topic_id" });
     if (saveError) {
       setError(saveError.message);
     } else {
-      setSelectedTopic((current) => current?.id === topic.id ? { ...current, status: nextStatus } : current);
-      setPracticeTopic((current) => current?.id === topic.id ? { ...current, status: nextStatus } : current);
-      setSubjects((current) => current.map((subject) => ({
+      setSubjects(current => current.map(subject => ({
         ...subject,
-        topics: subject.topics.map((item) => item.id === topic.id ? { ...item, status: nextStatus } : { ...item, subtopics: (item.subtopics ?? []).map((child) => child.id === topic.id ? { ...child, status: nextStatus } : child) }),
+        topics: subject.topics.map(parent => {
+          if (parent.id === topic.id && childIds.length) {
+            const subtopics = (parent.subtopics ?? []).map(child => ({ ...child, status: nextStatus }));
+            return { ...parent, subtopics, status: subtopics.every(child => child.status === "completed") ? "completed" : subtopics.some(child => child.status !== "not_started") ? "learning" : "not_started" };
+          }
+          if (parent.subtopics?.some(child => child.id === topic.id)) {
+            const subtopics = parent.subtopics.map(child => child.id === topic.id ? { ...child, status: nextStatus } : child);
+            return { ...parent, subtopics, status: subtopics.every(child => child.status === "completed") ? "completed" : subtopics.some(child => child.status !== "not_started") ? "learning" : "not_started" };
+          }
+          return parent;
+        }),
       })));
+      setSelectedTopic(current => {
+        if (!current) return current;
+        if (current.id === topic.id && childIds.length) {
+          const subtopics = (current.subtopics ?? []).map(child => ({ ...child, status: nextStatus }));
+          return { ...current, subtopics, status: subtopics.every(child => child.status === "completed") ? "completed" : subtopics.some(child => child.status !== "not_started") ? "learning" : "not_started" };
+        }
+        if (current.subtopics?.some(child => child.id === topic.id)) {
+          const subtopics = current.subtopics.map(child => child.id === topic.id ? { ...child, status: nextStatus } : child);
+          return { ...current, subtopics, status: subtopics.every(child => child.status === "completed") ? "completed" : subtopics.some(child => child.status !== "not_started") ? "learning" : "not_started" };
+        }
+        return current.id === topic.id ? { ...current, status: nextStatus } : current;
+      });
+      setPracticeTopic(current => current?.id === topic.id ? { ...current, status: nextStatus } : current);
     }
     setSavingTopic(null);
   }
-
   async function updateTopicConfidence(topic: Topic, confidence: number | null) {
     if (!supabase || !session?.user) return;
     setSavingTopic(topic.id);
