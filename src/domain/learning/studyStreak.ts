@@ -28,7 +28,7 @@ export function buildStudyStreakSummary(
   today: string,
 ): StudyStreakSummary {
   const activeDates = [...new Set(
-    activityDays.filter(isQualifyingStudyDay).map((day) => day.activity_date),
+    activityDays.filter((day) => isQualifyingStudyDay(day) && day.activity_date <= today).map((day) => day.activity_date),
   )].sort();
 
   if (activeDates.length === 0) {
