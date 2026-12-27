@@ -66,6 +66,8 @@ export default function PreparationReports({ userId, timezone, subjects, variant
   }, [userId, timezone, periods.previousMonth.start, periods.week.end, today]);
 
   const weekly = summarizeReportPeriod({ sessions: data.sessions, attempts: data.attempts, revisions: data.revisions, period: periods.week, timezone });
+  const weeklyAsOf = dayBeforeEnd(periods.week.end);
+  const weeklyStreak = buildStudyStreakSummary(data.activityDays.filter(day => day.activity_date <= weeklyAsOf), weeklyAsOf).currentStreak;
   const previousWeekly = summarizeReportPeriod({ sessions: data.sessions, attempts: data.attempts, revisions: data.revisions, period: periods.previousWeek, timezone });
   const monthly = summarizeReportPeriod({ sessions: data.sessions, attempts: data.attempts, revisions: data.revisions, period: periods.month, timezone });
   const previousMonthly = summarizeReportPeriod({ sessions: data.sessions, attempts: data.attempts, revisions: data.revisions, period: periods.previousMonth, timezone });
@@ -96,7 +98,7 @@ export default function PreparationReports({ userId, timezone, subjects, variant
       <div className="section-heading"><div><span className="eyebrow">LAST COMPLETED WEEK</span><h2 id="weekly-report-title">Weekly report</h2></div><span className="section-count">{shortDate(periods.week.start)} – {shortDate(dayBeforeEnd(periods.week.end))}</span></div>
       {loading ? <p className="muted">Building your report from saved activity…</p> : error ? <p className="form-message error-message" role="alert">{error}</p> : <>
         <div className="report-metrics">
-          <article><span>STUDY DAYS</span><strong>{weekly.studyDays}</strong><small>Streak at week end: {buildStudyStreakSummary(data.activityDays, dayBeforeEnd(periods.week.end)).currentStreak} day{buildStudyStreakSummary(data.activityDays, dayBeforeEnd(periods.week.end)).currentStreak === 1 ? "" : "s"}</small></article>
+          <article><span>STUDY DAYS</span><strong>{weekly.studyDays}</strong><small>Streak at week end: {weeklyStreak} day{weeklyStreak === 1 ? "" : "s"}</small></article>
           <article><span>FOCUS TIME</span><strong>{weekly.focusMinutes >= 60 ? `${Math.floor(weekly.focusMinutes/60)}h ${weekly.focusMinutes%60}m` : `${weekly.focusMinutes} min`}</strong><small>Completed study sessions</small></article>
           <article><span>QUESTIONS</span><strong>{weekly.questionsAttempted}</strong><small>{weekly.accuracy === null ? "No checked answers yet" : `${weekly.accuracy}% accuracy`}</small></article>
           <article><span>REVISIONS</span><strong>{weekly.revisions}</strong><small>Completed review events</small></article>
