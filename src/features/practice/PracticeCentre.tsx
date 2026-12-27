@@ -162,7 +162,7 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
   useEffect(() => {
     if (!attemptId) return;
     const updateActiveSegment = () => {
-      const shouldCount = active && document.visibilityState !== "hidden";
+      const shouldCount = active && document.visibilityState !== "hidden" && document.hasFocus();
       if (!shouldCount && startedAt !== null) {
         setElapsedAttemptMilliseconds(value => value + Math.max(0, Date.now() - startedAt));
         setStartedAt(null);
@@ -172,7 +172,13 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
     };
     updateActiveSegment();
     document.addEventListener("visibilitychange", updateActiveSegment);
-    return () => document.removeEventListener("visibilitychange", updateActiveSegment);
+    window.addEventListener("blur", updateActiveSegment);
+    window.addEventListener("focus", updateActiveSegment);
+    return () => {
+      document.removeEventListener("visibilitychange", updateActiveSegment);
+      window.removeEventListener("blur", updateActiveSegment);
+      window.removeEventListener("focus", updateActiveSegment);
+    };
   }, [attemptId, active, startedAt]);
 
   const currentQuestion = questions[questionIndex];
