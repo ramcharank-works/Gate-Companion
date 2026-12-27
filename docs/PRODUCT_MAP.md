@@ -68,24 +68,39 @@ Show the source and scope of each metric. Do not imply that time spent, topic co
 
 Implemented in V2:
 - Student authentication, onboarding, and saved preferences.
-- Published, version-labelled syllabus and student topic progress.
-- Explainable daily recommendation.
-- Seven-day plan and manual task planner.
-- Task lifecycle and actual study-session recording.
-- Topic study space and reviewed-resource/prerequisite display. Empty university-subject mapping UI is removed until official data exists.
-- Separate page destinations for Today, Plan, Learn, Practice, Revise, Progress, and Settings, with a fixed seven-item mobile navigation and no sideways dragging.
-- A first-pass, source-linked PYQ index in `src/features/practice/pyqReferences.ts`, with official question-paper and answer-key links for mapped topics.
-- Quality-based spaced revision and review history.
-- Protected assessment-answer evaluation and topic-linked Practice Centre workflow.
-- Performance Insights based on saved student activity.
+- Published, version-labelled GATE syllabus and student topic progress.
+- Explainable daily recommendation, seven-day plan, manual planner, and task editing from Today and Week.
+- Task lifecycle, focus timer, and saved study-session records.
+- Topic study space, learning-resource links, and prerequisite guidance.
+- Separate Today, Plan, Learn, Practice, Revise, Progress, and Settings pages; fixed seven-item mobile navigation.
+- Topic-mapped official GATE paper and answer-key references in `src/features/practice/pyqReferences.ts`.
+- Protected answer evaluation for reviewed in-app questions, quality-based spaced revision, weekly/monthly reports, and performance insights.
 
-Important content limitations:
-- The live database currently contains zero assessment questions and zero question attempts. The PYQ index is a source-reference layer, not an in-app question bank or a claim of complete topic coverage.
-- Do not call a reference a scored question. In-app questions must not be published until a human reviewer verifies the question, answer, explanation, source, and topic mapping.
-- Multi-select answer evaluation treats selected options as an unordered set while preserving duplicate-value detection; answer keys remain in the private database schema.
-- There are 45 published resource rows for 45 topics, but only 11 unique course/syllabus URLs. Several topic rows reuse broad courses. Verify topic-level fit and link availability; `published` is not proof of a quality review.
-- College-course mappings must remain unpublished until supported by a current official curriculum source.
-- A syllabus topic marked studied is not proof of mastery.
+### Live content snapshot — 28 December 2026
+
+Read-only checks against the connected Supabase project found:
+- **640 published original practice questions**: 386 single-choice, 128 multi-select, and 126 numeric.
+- All 640 published original questions have private answer keys with explanations and are mapped to **128 subtopics**, exactly five questions per mapped subtopic.
+- **27 official GATE 2026 answer-entry records remain drafts** (9 single-choice, 5 multi-select, 13 numeric). They are not part of the published practice bank and must not be advertised as published interactive PYQs.
+- The source-linked official PYQ index is separate from the in-app question bank. It points to official papers/keys; it is not itself an interactive question.
+- **44 published learning-resource rows** span 44 syllabus topics but use **15 unique URLs**. All 44 are currently classified as supplementary; there are no resources currently classified as direct topic support. Resource coverage must not be described as complete or topic-specific merely because a row is published.
+
+### Time and progress evidence
+
+- Focus timer records elapsed timer time while the study tab is visible; it pauses when the tab becomes hidden. It saves only complete minutes. It cannot prove that the student was attentive or actively learning.
+- Manually logged task time is student-entered and must be treated as self-reported.
+- Task completion is also self-marked. It is not proof of time spent or topic mastery.
+- Submitted question attempts and saved revision events are separate evidence types.
+- Syllabus coverage, confidence, recorded time, question accuracy, and revision history must remain separate. Do not collapse them into an unsupported mastery or exam-readiness score.
+
+### Known limitations
+
+- The 640-question bank is original practice content, not 640 official PYQs. Keep the source label visible on every question.
+- The 27 official GATE 2026 answer-entry records are drafts; their source references remain separate from the published original question bank.
+- The 128-subtopic question coverage is not full coverage of the entire current syllabus hierarchy.
+- Learning resources currently provide supplementary support only. General Aptitude and some specialist topics need stronger verified teaching resources.
+- College-course mappings must remain unpublished unless supported by a current official curriculum source.
+- A topic marked studied, a task marked complete, or a timer record does not prove mastery.
 - The product does not claim predicted GATE rank or exam readiness.
 
 ## 6. Navigation model (implemented as separate pages)
