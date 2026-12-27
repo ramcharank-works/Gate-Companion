@@ -1031,3 +1031,7 @@ input::placeholder, textarea::placeholder { color: #78838f; opacity: 1; }
 .report-subject span,.report-subject>small{font-size:10px;color:var(--muted);line-height:1.5}
 .report-subject>small{white-space:nowrap}
 @media(max-width:650px){.report-card{padding:16px}.report-card .section-heading{align-items:flex-start;flex-direction:column;gap:8px}.report-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.report-metrics article{padding:12px}.report-metrics article>strong{font-size:21px}.report-subject{align-items:flex-start}.report-subject>small{white-space:normal;text-align:right}}
+
+.practice-options label.is-correct-option{border-color:#a8f06a99;background:#a8f06a14;color:#f4f6fb}
+.practice-options label.is-correct-option b{color:var(--accent)}
+.practice-options label.is-correct-option input{accent-color:#a8f06a}
