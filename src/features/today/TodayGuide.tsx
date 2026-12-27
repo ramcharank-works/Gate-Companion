@@ -27,7 +27,7 @@ type Props = {
   onOpenTopic: (topic: Topic) => void;
   onStartTask: (taskId: string) => void;
   onAddRecommendation: (topic: Topic, minutes: number, reason: string, scheduledDate: string, title: string) => void;
-  onShortenTask: (taskId: string, minutes: number) => void;
+  onShortenTask: (taskId: string, minutes: number) => Promise<boolean>;
   onDeferTask: (taskId: string) => void;
   onGoToPractice: () => void;
 };
@@ -39,6 +39,7 @@ function GuideAction({ label, children }: { label: string; children: ReactNode }
 export default function TodayGuide({ subjects, revisions, tasks, prerequisites, weakTopicIds, today, dailyMinutes, timezone, onOpenTopic, onStartTask, onAddRecommendation, onShortenTask, onDeferTask, onGoToPractice }: Props) {
   const [excludedTopicIds,setExcludedTopicIds]=useState<string[]>([]);
   const [excludedTaskIds,setExcludedTaskIds]=useState<string[]>([]);
+  const [actionMessage,setActionMessage]=useState("");
   const allTopics = subjects.flatMap((subject) => subject.topics.map((topic) => ({ ...topic, subjectName: subject.name })));
   const recommendation = recommendToday({
     today,
@@ -99,7 +100,7 @@ export default function TodayGuide({ subjects, revisions, tasks, prerequisites, 
             {recommendation.kind === "planned-task" ? recommendation.taskStatus === "paused" ? "Resume task" : recommendation.taskStatus === "in_progress" ? "Continue task" : "Start planned task" : recommendation.kind === "practice" ? "Open Practice Centre" : reviewAction ? "Add review to today" : recommendation.kind === "continue-topic" ? "Continue topic" : "Add to today's plan"} <span aria-hidden="true">↗</span>
           </button>
           {recommendation.kind === "planned-task" ? <>
-            <button type="button" onClick={()=>onShortenTask(recommendation.taskId,15)}>Shorten to 15 min</button>
+            <button type="button" onClick={async()=>{setActionMessage("");const saved=await onShortenTask(recommendation.taskId,15);setActionMessage(saved?"Your task is now planned for 15 minutes, accounting for time already logged.":"The task could not be updated.");}}>Shorten to 15 min</button>
             <button type="button" onClick={()=>{onDeferTask(recommendation.taskId);setExcludedTaskIds(current=>[...current,recommendation.taskId]);}}>Tomorrow</button>
             <button type="button" onClick={()=>setExcludedTaskIds(current=>[...current,recommendation.taskId])}>Skip today</button>
           </> : sourceTopic ? <>
@@ -110,6 +111,7 @@ export default function TodayGuide({ subjects, revisions, tasks, prerequisites, 
             <button type="button" onClick={()=>setExcludedTopicIds(current=>[...current,sourceTopic.id])}>Skip</button>
           </> : null}
         </div>
+        {actionMessage && <p className="today-guide-footnote" role="status">{actionMessage}</p>}
       </div>
       <div className="today-guide-details">
         <GuideAction label="TODAY'S COMMITMENTS">
