@@ -736,6 +736,8 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
   const visibleTasks=tasks.filter(t=>t.status!=="cancelled"&&(plannerTab==="completed"?t.status==="completed":t.status!=="completed"&&(plannerTab==="overdue"?t.scheduled_date<today:plannerTab==="upcoming"?t.scheduled_date>today:t.scheduled_date===today)));
   const todayTasks=tasks.filter(t=>t.scheduled_date===today&&t.status!=="cancelled");
   const plannedMinutes=todayTasks.reduce((n,t)=>n+(t.estimated_minutes??0),0);
+  const dailyBudget=profile?.daily_available_minutes??120;
+  const overBudgetDays=useMemo(()=>{const totals=new Map<string,number>();for(const task of tasks){if(task.status==="cancelled")continue;totals.set(task.scheduled_date,(totals.get(task.scheduled_date)??0)+(task.estimated_minutes??0));}return [...totals.entries()].filter(([,minutes])=>minutes>dailyBudget).sort(([a],[b])=>a.localeCompare(b));},[tasks,dailyBudget]);
   const completedMinutes=todayTasks.reduce((n,t)=>n+(t.actual_minutes??0),0);
   const dailyPercent=plannedMinutes?Math.min(100,Math.round(completedMinutes/plannedMinutes*100)):0;
   const title = mode === "signup" ? "Create your account" : mode === "reset" ? "Reset your password" : "Welcome back";
@@ -904,7 +906,8 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
           <div className="page-view" data-page="plan">
           <section className="planner-section" id="planner">
             <div className="section-heading"><div><span className="eyebrow">TURN PLANS INTO ACTION</span><h2>Study Planner</h2></div><span className="section-count">{tasks.filter(task=>task.status!=="cancelled").length} active tasks</span></div>
-            <div className="planner-summary"><div className="planner-summary-top"><div><span className="eyebrow">STUDY TIME LOGGED TODAY</span><strong>{completedMinutes} <small>/ {plannedMinutes} min</small></strong></div><span className="planner-percent">{dailyPercent}%</span></div><div className="progress-track"><span style={{width:`${dailyPercent}%`}}/></div><p>{plannedMinutes?Math.max(0,plannedMinutes-completedMinutes)+" minutes remaining from today's plan":"Add your first task to build today's plan."}</p></div>
+            {overBudgetDays.length>0&&<div className="form-message error-message" role="status"><strong>Some days exceed your daily time budget.</strong><p>{overBudgetDays.slice(0,5).map(([date,minutes])=>formatDateOnly(date)+" · "+minutes+" / "+dailyBudget+" min").join(" · ")}</p>Adjust or move tasks to bring each day within your available time.</div>}
+             <div className="planner-summary"><div className="planner-summary-top"><div><span className="eyebrow">STUDY TIME LOGGED TODAY</span><strong>{completedMinutes} <small>/ {plannedMinutes} min</small></strong></div><span className="planner-percent">{dailyPercent}%</span></div><div className="progress-track"><span style={{width:`${dailyPercent}%`}}/></div><p>{plannedMinutes?Math.max(0,plannedMinutes-completedMinutes)+" minutes remaining from today's plan":"Add your first task to build today's plan."}</p></div>
             <form id="planner-form" className="task-form" onSubmit={saveTask}>
               <div className="task-form-heading"><strong>{editingTaskId?"Edit study task":"Quick add a task"}</strong><span>5–480 minutes</span></div>
               <label>Task title<input value={taskTitle} onChange={e=>setTaskTitle(e.target.value)} placeholder="e.g. Practise linked list problems" maxLength={120} required/></label>
