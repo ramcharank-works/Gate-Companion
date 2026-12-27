@@ -9,6 +9,7 @@ const TopicSupport = lazy(() => import("./features/topics/TopicSupport"));
 const RGUKTCurriculum = lazy(() => import("./features/topics/RGUKTCurriculum"));
 import { buildSevenDayPlan } from "./domain/planning/sevenDayPlan";
 import { transitionTask } from "./domain/planning/taskLifecycle";
+import { FOCUS_SESSION_SECONDS, getElapsedFocusSeconds, getRecordableFocusMinutes, getRemainingFocusSeconds } from "./domain/learning/focusTimer";
 
 type AuthMode = "login" | "signup" | "reset";
 type TopicStatus = "not_started" | "learning" | "completed";
@@ -66,8 +67,10 @@ export default function App() {
   const [taskMinutes,setTaskMinutes]=useState("45");
   const [editingTaskId,setEditingTaskId]=useState<string|null>(null);
   const [selectedTopic, setSelectedTopic] = useState<Topic | null>(null);
-  const [focusSeconds, setFocusSeconds] = useState(25 * 60);
+  const [focusSeconds, setFocusSeconds] = useState(FOCUS_SESSION_SECONDS);
+  const [focusElapsedSeconds, setFocusElapsedSeconds] = useState(0);
   const [focusRunning, setFocusRunning] = useState(false);
+  const [savingFocusSession, setSavingFocusSession] = useState(false);
   const [revisionItems, setRevisionItems] = useState<RevisionItem[]>([]);
   const [revisionEvents, setRevisionEvents] = useState<RevisionEvent[]>([]);
   const [studySessions, setStudySessions] = useState<StudySession[]>([]);
@@ -214,19 +217,32 @@ export default function App() {
   }, [session?.user.id]);
 
   useEffect(() => {
-    if (!focusRunning) return;
-    const interval = window.setInterval(() => {
-      setFocusSeconds((remaining) => {
-        if (remaining <= 1) {
-          window.clearInterval(interval);
-          setFocusRunning(false);
-          return 0;
-        }
-        return remaining - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(interval);
-  }, [focusRunning]);
+    if (!focusRunning || !focusStartedAt) return;
+    const tick = () => {
+      const remaining = getRemainingFocusSeconds(focusElapsedSeconds, focusStartedAt);
+      setFocusSeconds(remaining);
+      if (remaining === 0) {
+        setFocusElapsedSeconds(FOCUS_SESSION_SECONDS);
+        setFocusStartedAt(null);
+        setFocusRunning(false);
+      }
+    };
+    const pauseWhenHidden = () => {
+      if (document.visibilityState !== "hidden") return;
+      const elapsed = Math.min(FOCUS_SESSION_SECONDS, getElapsedFocusSeconds(focusElapsedSeconds, focusStartedAt));
+      setFocusElapsedSeconds(elapsed);
+      setFocusSeconds(Math.max(0, FOCUS_SESSION_SECONDS - elapsed));
+      setFocusStartedAt(null);
+      setFocusRunning(false);
+    };
+    tick();
+    const interval = window.setInterval(tick, 1000);
+    document.addEventListener("visibilitychange", pauseWhenHidden);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", pauseWhenHidden);
+    };
+  }, [focusRunning, focusStartedAt, focusElapsedSeconds]);
 
   useEffect(() => {
     if (!session?.user || !supabase) { setTasks([]); return; }
@@ -348,12 +364,25 @@ export default function App() {
     setSelectedTopic(topic);
     setActiveTaskId(taskId);
     setFocusStartedAt(null);
+    setFocusElapsedSeconds(0);
     setFocusRunning(false);
-    setFocusSeconds(25 * 60);
+    setFocusSeconds(FOCUS_SESSION_SECONDS);
   }
 
-  function closeTopicStudy() {
+  async function closeTopicStudy() {
+    const elapsed = getElapsedFocusSeconds(focusElapsedSeconds, focusStartedAt);
+    const minutes = Math.floor(elapsed / 60);
+    if (minutes > 0) {
+      const saved = await saveFocusSession();
+      if (!saved) return;
+    } else if (elapsed > 0) {
+      const discard = window.confirm("Less than one full minute has elapsed. Close the study space without recording this partial minute?");
+      if (!discard) return;
+    }
     setFocusRunning(false);
+    setFocusStartedAt(null);
+    setFocusElapsedSeconds(0);
+    setFocusSeconds(FOCUS_SESSION_SECONDS);
     setSelectedTopic(null);
     setActivePage(studyReturnPage);
   }
@@ -377,19 +406,28 @@ export default function App() {
     else setQuestionAttempts((data??[]) as QuestionAttempt[]);
   }
 
-  async function saveFocusSession(activityType:"learning"|"practice"|"revision"="learning") {
-    if(!supabase||!session?.user||!selectedTopic)return;
-    const elapsedSeconds=25*60-focusSeconds;
-    const durationMinutes=Math.max(1,Math.ceil(elapsedSeconds/60));
+  async function saveFocusSession(activityType:"learning"|"practice"|"revision"="learning"): Promise<boolean> {
+    if(!supabase||!session?.user||!selectedTopic||savingFocusSession)return false;
+    const durationMinutes=getRecordableFocusMinutes(focusElapsedSeconds,focusStartedAt);
+    if(durationMinutes<1){
+      setError("Record at least one complete minute before saving a focus session.");
+      return false;
+    }
+    setSavingFocusSession(true);
+    setError("");
     const task=activeTaskId?tasks.find(item=>item.id===activeTaskId):undefined;
     const {data,error:saveError}=await supabase.rpc("record_study_session",{
       p_task_id:task?.id??null,
       p_topic_id:selectedTopic.id,
       p_activity_type:activityType,
       p_duration_minutes:durationMinutes,
-      p_notes:null,
+      p_notes:"Focus timer record; elapsed time only, not proof of attention.",
     });
-    if(saveError){setError(saveError.message);return;}
+    if(saveError){
+      setError(saveError.message);
+      setSavingFocusSession(false);
+      return false;
+    }
     const sessionId=data?.[0]?.session_id;
     if(sessionId){
       const {data:logged}=await supabase.from("study_sessions")
@@ -406,12 +444,41 @@ export default function App() {
     }
     setFocusRunning(false);
     setFocusStartedAt(null);
-    setFocusSeconds(25*60);
+    setFocusElapsedSeconds(0);
+    setFocusSeconds(FOCUS_SESSION_SECONDS);
+    setSavingFocusSession(false);
+    return true;
   }
 
-  function addTopicToPlanner() {
+  function toggleFocusTimer() {
+    if (focusRunning && focusStartedAt) {
+      const elapsed = Math.min(FOCUS_SESSION_SECONDS, getElapsedFocusSeconds(focusElapsedSeconds, focusStartedAt));
+      setFocusElapsedSeconds(elapsed);
+      setFocusSeconds(Math.max(0, FOCUS_SESSION_SECONDS - elapsed));
+      setFocusStartedAt(null);
+      setFocusRunning(false);
+      return;
+    }
+    if (focusSeconds > 0) {
+      setFocusStartedAt(new Date().toISOString());
+      setFocusRunning(true);
+    }
+  }
+
+  async function addTopicToPlanner() {
     if (!selectedTopic) return;
+    const elapsed = getElapsedFocusSeconds(focusElapsedSeconds, focusStartedAt);
+    if (Math.floor(elapsed / 60) > 0) {
+      const saved = await saveFocusSession();
+      if (!saved) return;
+    } else if (elapsed > 0) {
+      const discard = window.confirm("Less than one full minute has elapsed. Continue without recording this partial minute?");
+      if (!discard) return;
+    }
     setFocusRunning(false);
+    setFocusStartedAt(null);
+    setFocusElapsedSeconds(0);
+    setFocusSeconds(FOCUS_SESSION_SECONDS);
     setTaskTitle(`Study: ${selectedTopic.name}`);
     setTaskTopic(selectedTopic.id);
     setTaskDate(dateInTimezone(new Date().toISOString(),profile?.timezone??"Asia/Kolkata"));
@@ -937,8 +1004,9 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
                 </div>
                 <Suspense fallback={<p className="muted">Loading learning support…</p>}><TopicSupport topicId={selectedTopic.id} topicName={selectedTopic.name} onOpenTopic={(topicId)=>{const topic=subjects.flatMap(subject=>subject.topics).find(item=>item.id===topicId);if(topic)openTopicStudy(topic);}} /></Suspense>
                 <div className="focus-panel">
-                  <div><span className="eyebrow">25-MINUTE FOCUS SESSION</span><strong className={focusSeconds===0?"focus-finished":""}>{focusSeconds===0?"Session complete":formatFocusTime(focusSeconds)}</strong><small>{focusSeconds===0?"Nice work. Take a short break before the next session.":"One focused block. No pressure to finish the whole topic."}</small></div>
-                  <div className="focus-actions"><button className="primary-button" type="button" disabled={focusSeconds===0} onClick={() => { if (!focusRunning && !focusStartedAt) setFocusStartedAt(new Date().toISOString()); setFocusRunning(!focusRunning); }}>{focusRunning?"Pause":focusSeconds===0?"Session complete":focusStartedAt?"Resume focus":"Start focus"}</button><button className="secondary-button" type="button" onClick={() => { setFocusRunning(false); setFocusSeconds(25*60); setFocusStartedAt(null); }}>Reset</button>{focusStartedAt&&focusSeconds<25*60&&<button className="secondary-button" type="button" onClick={()=>saveFocusSession()}>Log {Math.max(1,Math.ceil((25*60-focusSeconds)/60))} min</button>}</div>
+                  <div><span className="eyebrow">25-MINUTE FOCUS TIMER</span><strong className={focusSeconds===0?"focus-finished":""}>{focusSeconds===0?"Focus block finished":formatFocusTime(focusSeconds)}</strong><small>{focusSeconds===0?"You can save the recorded time or take a break.":"A short focus block. The timer pauses when this tab is hidden."}</small></div>
+                  <div className="focus-actions"><button className="primary-button" type="button" disabled={focusSeconds===0||savingFocusSession} onClick={toggleFocusTimer}>{focusRunning?"Pause":focusSeconds===0?"Focus block finished":focusElapsedSeconds>0?"Resume focus":"Start focus"}</button><button className="secondary-button" type="button" disabled={savingFocusSession} onClick={() => { setFocusRunning(false); setFocusSeconds(FOCUS_SESSION_SECONDS); setFocusStartedAt(null); setFocusElapsedSeconds(0); }}>Reset</button>{getRecordableFocusMinutes(focusElapsedSeconds,focusStartedAt)>0&&<button className="secondary-button" type="button" disabled={savingFocusSession} onClick={()=>void saveFocusSession()}>{savingFocusSession?"Saving…":`Log ${getRecordableFocusMinutes(focusElapsedSeconds,focusStartedAt)} min`}</button>}</div>
+                  <p className="study-confidence-note">Saved minutes are elapsed timer time, not proof of attention. Only complete minutes are recorded. Closing this space saves full minutes automatically.</p>
                 </div>
                 <div className="study-modal-footer"><label>Topic coverage<select value={selectedTopic.status} disabled={savingTopic===selectedTopic.id} onChange={(event) => updateTopicStatus(selectedTopic,event.target.value as TopicStatus)}><option value="not_started">Not started</option><option value="learning">Learning</option><option value="completed">Studied</option></select></label><label>Self-reported confidence<select value={selectedTopic.confidence == null ? "" : String(selectedTopic.confidence)} disabled={savingTopic===selectedTopic.id} onChange={(event) => updateTopicConfidence(selectedTopic,event.target.value ? Number(event.target.value) : null)}><option value="">Not rated</option><option value="1">1 · Not confident yet</option><option value="2">2 · A little confident</option><option value="3">3 · Somewhat confident</option><option value="4">4 · Confident</option><option value="5">5 · Very confident</option></select></label><button className="primary-button" type="button" onClick={addTopicToPlanner}>Add a 25-min task to planner</button></div><p className="study-confidence-note">Confidence is your own reflection, not a test result or mastery score.</p>
               </section>
