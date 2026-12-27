@@ -25,17 +25,17 @@ export function getReportPeriods(today: string): { week: ReportPeriod; previousW
   const [y,m,d] = today.split("-").map(Number);
   const weekday = new Date(Date.UTC(y,m-1,d)).getUTCDay();
   const weekStart = addDays(today, -((weekday + 6) % 7));
-  const [wy,wm,wd] = weekStart.split("-").map(Number);
-  const elapsedDays = Math.max(1, Math.floor((Date.UTC(y,m-1,d)-Date.UTC(wy,wm-1,wd))/86400000)+1);
-  const previousWeekStart = addDays(weekStart,-7);
+  const completedWeekEnd = weekStart;
+  const completedWeekStart = addDays(completedWeekEnd,-7);
+  const previousWeekStart = addDays(completedWeekStart,-7);
   const previousMonthStart = m === 1 ? `${y-1}-12-01` : `${y}-${String(m-1).padStart(2,"0")}-01`;
   const monthStart = `${y}-${String(m).padStart(2,"0")}-01`;
   const previousMonthDays = new Date(Date.UTC(y,m-1,0)).getUTCDate();
   const comparableDays = Math.min(d, previousMonthDays);
   const previousMonthEnd = addDays(previousMonthStart, comparableDays);
   return {
-    week: { start: weekStart, end: addDays(today,1) },
-    previousWeek: { start: previousWeekStart, end: addDays(previousWeekStart,elapsedDays) },
+    week: { start: completedWeekStart, end: completedWeekEnd },
+    previousWeek: { start: previousWeekStart, end: completedWeekStart },
     month: { start: monthStart, end: addDays(today,1) },
     previousMonth: { start: previousMonthStart, end: previousMonthEnd },
   };
