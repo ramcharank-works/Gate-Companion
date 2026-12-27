@@ -27,7 +27,7 @@ type Props = {
   onOpenTopic: (topic: Topic) => void;
   onStartTask: (taskId: string) => void;
   onAddRecommendation: (topic: Topic, minutes: number, reason: string, scheduledDate: string, title: string) => void;
-  onShortenTask: (taskId: string, minutes: number) => Promise<boolean>;
+  onShortenTask: (taskId: string, minutes: number) => Promise<number | null>;
   onDeferTask: (taskId: string) => void;
   onGoToPractice: () => void;
 };
@@ -100,7 +100,7 @@ export default function TodayGuide({ subjects, revisions, tasks, prerequisites, 
             {recommendation.kind === "planned-task" ? recommendation.taskStatus === "paused" ? "Resume task" : recommendation.taskStatus === "in_progress" ? "Continue task" : "Start planned task" : recommendation.kind === "practice" ? "Open Practice Centre" : reviewAction ? "Add review to today" : recommendation.kind === "continue-topic" ? "Continue topic" : "Add to today's plan"} <span aria-hidden="true">↗</span>
           </button>
           {recommendation.kind === "planned-task" ? <>
-            <button type="button" onClick={async()=>{setActionMessage("");const saved=await onShortenTask(recommendation.taskId,15);setActionMessage(saved?"Your task is now planned for 15 minutes, accounting for time already logged.":"The task could not be updated.");}}>Shorten to 15 min</button>
+            <button type="button" onClick={async()=>{setActionMessage("");const savedMinutes=await onShortenTask(recommendation.taskId,15);setActionMessage(savedMinutes===null?"The task could not be updated.":savedMinutes===15?"Your task is now planned for 15 minutes.":"You have already logged "+savedMinutes+" minutes, so the planned duration cannot be reduced below that.");}}>Shorten to 15 min</button>
             <button type="button" onClick={()=>{onDeferTask(recommendation.taskId);setExcludedTaskIds(current=>[...current,recommendation.taskId]);}}>Tomorrow</button>
             <button type="button" onClick={()=>setExcludedTaskIds(current=>[...current,recommendation.taskId])}>Skip today</button>
           </> : sourceTopic ? <>
