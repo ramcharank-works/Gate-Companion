@@ -23,7 +23,7 @@ export default async function handler(request: Request): Promise<Response> {
 
   const supabaseUrl = env("SUPABASE_URL") ?? env("VITE_SUPABASE_URL");
   const supabaseKey = env("SUPABASE_ANON_KEY") ?? env("VITE_SUPABASE_ANON_KEY");
-  const gatewayCredential = env("AI_GATEWAY_API_KEY") ?? request.headers.get("x-vercel-oidc-token");
+  const gatewayCredential = env("AI_GATEWAY_API_KEY") ?? env("VERCEL_OIDC_TOKEN") ?? request.headers.get("x-vercel-oidc-token");
   const model = env("AI_MENTOR_MODEL");
   if (!supabaseUrl || !supabaseKey) return json({ error: "The mentor's secure account connection is not configured yet." }, 503);
   if (env("AI_MENTOR_ENABLED") !== "true" || env("AI_MENTOR_GUARDIAN_CONSENT_READY") !== "true" || env("AI_MENTOR_ZDR_READY") !== "true") return json({ error: "AI tutoring is disabled until guardian-consent and privacy safeguards are approved." }, 503);
@@ -112,7 +112,6 @@ export default async function handler(request: Request): Promise<Response> {
         messages: [{ role: "system", content: system }, ...messages],
         temperature: 0.25,
         max_completion_tokens: 700,
-        store: false,
         providerOptions: { gateway: { zeroDataRetention: true, disallowPromptTraining: true } },
         stream: false,
       }),
