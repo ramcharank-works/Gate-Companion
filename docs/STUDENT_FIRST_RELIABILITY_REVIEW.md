@@ -22,7 +22,7 @@ The current V2 architecture already connects Today, Plan, Learn, Practice, Revis
 
 The previous frontend could request a reset email but did not handle Supabase's `PASSWORD_RECOVERY` event or call `auth.updateUser({ password })`. A student could receive the email without having a screen to finish the reset.
 
-**Change:** add a recovery mode, handle the recovery auth event, collect a new password, and submit it through Supabase Auth. The recovery screen takes precedence over onboarding and the dashboard while the recovery session is active.
+**Change:** add a recovery mode, handle the recovery auth event, collect a new password, and submit it through Supabase Auth. Reset emails return to the current app origin. The exact preview and production origins must be included in Supabase Auth's redirect URL allowlist; this project setting has not been changed. The recovery screen takes precedence over onboarding and the dashboard while the recovery session is active.
 
 ### Render-error recovery
 
