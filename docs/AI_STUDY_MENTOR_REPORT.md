@@ -1,116 +1,112 @@
 # Gate Companion — AI Study Mentor Implementation & Quality Report
 
 **Working branch:** `v2/reliability-pass`  
-**Scope:** all three AI-guidance phases in one integrated implementation  
-**Status:** application code and migration prepared; provider activation and live end-to-end validation remain gated on environment configuration and migration application.
+**Scope:** all three guidance phases integrated into the existing V2 product  
+**Release status:** local diagnosis and adaptive planning are implemented; the external AI tutor is deliberately locked behind privacy, ZDR, and guardian-consent gates.
 
 ## Executive summary
 
-The mentor is not a generic chatbot. It combines three separate capabilities:
+Gate Companion now has a Mentor workspace that combines:
 
-1. **Concept tutor:** an authenticated, server-side AI explanation service with a GATE CS teaching prompt, short conversation context, no chat-history persistence, bounded input/output, and a free-tier model default.
-2. **Learning diagnosis:** deterministic analysis of recent saved checked-question attempts and due revisions. It requires a minimum evidence sample before showing a weak-topic signal and keeps self-reported coverage separate from checked performance.
-3. **Adaptive next steps:** deterministic, explainable prioritisation of due revision, repeated difficulty, active learning and new coverage. It respects the student's configured daily minutes, avoids duplicating active same-day topic tasks, and only writes a task after the student explicitly selects “Add to plan”.
+1. **Concept tutor:** a server-side AI route is prepared, but cannot run until all privacy and consent gates are satisfied.
+2. **Learning diagnosis:** deterministic analysis of the student's own recent saved evidence, performed in the browser using data already loaded under the student's authenticated session.
+3. **Adaptive next steps:** deterministic, explainable prioritisation that respects existing commitments, prerequisites, due revision and the student's daily time budget.
 
-## What was implemented
+The AI model does not decide progress, mastery, exam readiness, or planner mutations. The student remains in control.
 
-### Phase 1 — AI concept tutor
-- New Mentor workspace destination with “Teach me”, “Analyse my progress” and “Plan my study” modes.
-- Guided prompts for first-principles explanations, worked examples and misconception checks.
-- Vercel Edge API route at `/api/mentor`; model credentials stay server-side.
-- Supabase Auth token verification before inference.
-- Cross-origin request rejection when an Origin header is present.
-- Strict message-role/length/count validation; no client-supplied system messages.
-- Model output capped at 700 tokens; conversation context limited to eight messages.
-- AI model selection is intentionally unset. The free NVIDIA trial model was rejected for student production use because its provider may retain prompts and outputs for product improvement and its listing warns against production use. An OpenAI model must be selected explicitly after cost, data handling and guardian-consent review.
-- No student chat transcript is written to Supabase.
-- AI answers are explicitly labelled as non-official and fallible.
+## Phase 1 — AI concept tutor (implemented, not activated)
 
-### Phase 2 — evidence-based learning diagnosis
-- Uses up to 200 recent saved question attempts already loaded for the signed-in student, deduplicating repeated attempts by question and keeping the latest answer.
-- Weak-topic signal requires at least three checked answers, at least two incorrect answers, and accuracy below 60%.
-- Shows exact numerator/denominator and observed accuracy; no unsupported mastery, rank, or readiness score.
-- Due revisions are identified from the student's timezone-aware due dates.
-- Student-reported syllabus status remains separate from checked-answer evidence.
-- Topics outside the active syllabus are ignored.
+- Mentor interface with teaching, question-review and general study-strategy modes.
+- Server-side Vercel Edge endpoint; no provider key in browser code.
+- Authenticated Supabase session validation.
+- Cross-origin request rejection, strict message validation, bounded history and output.
+- Basic email/phone pattern rejection and an explicit warning not to send personal details.
+- The AI prompt receives only the conversation text. It receives no student profile, syllabus progress, question attempts, revision history or planner data.
+- Chat messages are not stored in Supabase or Gate Companion.
+- The route requests both Vercel AI Gateway **Zero Data Retention** and **Disallow Prompt Training**. It verifies the response metadata confirms ZDR; otherwise it discards the response. It fails closed if no eligible provider exists.
+- The route requires a per-student verified guardian-consent record and three server-side activation flags. These are false in Preview and Production.
 
-### Phase 3 — adaptive next steps
-- Priority order: due revision → repeated practice difficulty → continue a topic marked learning → start new coverage → retrieval check on topics marked studied.
-- Existing same-day tasks prevent duplicate topic recommendations. Pending work and completed actual minutes reduce the remaining daily study budget; in-progress/paused work uses estimated remaining minutes. Reviewed prerequisite relationships can elevate unfinished foundations.
-- Generates at most three proposed actions.
-- Total proposed time never exceeds the student's configured daily budget (capped at 600 minutes for safety).
-- Leaves unallocated time rather than filling every minute.
-- Proposed actions are not saved automatically. The student explicitly chooses “Add to plan”; the existing task lifecycle and planner remain the source of truth.
+**Why it is locked:** this is a student-facing product and may serve users under 18. OpenAI's Services Agreement requires parent/guardian consent for minors. Vercel's AI Gateway ZDR and no-training filters are separate controls; ZDR eligibility on Hobby/Pro-trial requires purchased AI Gateway credits or Token Pass. No credits or paid upgrade were purchased. The guardian-verification workflow is not implemented. Enabling the chat before those conditions exist would be an avoidable privacy and compliance risk.
 
-## Security and privacy design
+## Phase 2 — evidence-based learning diagnosis
+
+- Uses up to 200 recent saved question attempts already loaded for the signed-in student.
+- Deduplicates repeat attempts by question and keeps the latest answer.
+- Weak-topic signal requires at least three unique checked questions, at least two incorrect, and accuracy below 60%.
+- Shows the exact numerator, denominator and observed accuracy.
+- Due revision uses scheduled revision records only; completed revision items are excluded.
+- Self-reported syllabus status remains separate from assessed question evidence.
+- Completed topics are not described as mastered; they can still receive a retrieval-check suggestion.
+- Orphan attempts outside the active syllabus are ignored.
+
+## Phase 3 — adaptive next steps
+
+- Priority order: due revision → repeated practice difficulty → unfinished strong prerequisite → continue a topic marked learning → new coverage → retrieval check for topics marked studied.
+- Existing same-day tasks prevent duplicate topic recommendations.
+- Pending task estimates and completed actual minutes reduce available daily time; paused/in-progress work uses estimated remaining time.
+- At most three suggestions are created, each capped at 60 minutes.
+- Total suggestions never exceed the remaining daily budget.
+- Unallocated time is left open rather than filling the calendar artificially.
+- A recommendation is only saved when the student explicitly selects **Add to plan**; the existing planner remains the source of truth.
+
+## Security and privacy
+
 - No service-role key is used by the new route.
-- The route verifies the bearer token with Supabase Auth and calls the quota RPC with the same student token; Row Level Security and `auth.uid()` scope the quota counter.
-- The quota and guardian-consent tables have RLS enabled and no direct browser-role table privileges.
-- The quota RPC is security-definer, has a fixed search path, checks `auth.uid()`, and allows at most 12 requests per account per UTC day.
-- A separate security-definer RPC checks for a verified guardian-consent record for the signed-in student. No consent records or verification flow are created by this implementation; the AI route stays blocked until a trusted guardian-verification process exists.
-- Only aggregate usage counters are stored. No prompts, answers, chat history or AI-generated learning profile are persisted.
-- The AI route only returns text; it cannot mutate syllabus, topic progress, question attempts, revision records or study plans.
-- No student profile, syllabus progress, practice attempts, revision history or planner data is sent to the AI provider. Only short conversation text is sent after activation and consent checks.
-- Email and phone-number patterns are rejected before sending; the interface also warns students not to include private information.
-- The user can continue using all non-AI learning tools when AI is unavailable.
+- Supabase Auth validates the bearer token; consent and quota RPCs receive that same user token.
+- Usage and guardian-consent tables have RLS enabled and no direct browser-role privileges.
+- The quota RPC allows at most 12 requests per account per UTC day.
+- The guardian-consent RPC checks for a verified record belonging to the signed-in user. No consent records are created by this implementation; a trusted guardian-verification flow must exist before the flag can be enabled.
+- No prompt, chat transcript, answer, or student learning profile is persisted by Gate Companion.
+- No student progress data is sent to an AI provider.
+- AI Gateway standard synchronous requests delete prompt/response content after completion and retain request metadata for billing/observability. Provider routing is constrained by both ZDR and no-training filters; provider-specific exceptions still need review.
+- The route checks the response's ZDR confirmation and discards any response that does not confirm it.
 
 ## Model and cost policy
-- No AI model is configured by default. The server accepts only an explicitly selected `openai/*` model after review.
-- The free NVIDIA trial model was rejected because its provider may retain prompts and responses for product improvement and its model page warns against production use. The Vercel deployment authenticates with project OIDC; local non-Vercel development requires a server-only gateway key.
-- Vercel AI Gateway documentation currently describes a free-credit tier and lower per-model rate limits; non-free models require paid credits. The app does not silently switch to a paid model.
-- Model changes require an explicit server environment setting; no premium fallback is configured.
-- The account quota is a second application-level guard, not a substitute for a Vercel Gateway project budget.
-- Never put `AI_GATEWAY_API_KEY` in a `VITE_*` variable or browser code.
+
+- No model is configured by default.
+- A model must be selected explicitly after checking that at least one provider can serve it under both ZDR and no-training restrictions.
+- No paid model fallback is configured.
+- The account quota is an additional application guard, not a replacement for AI Gateway spend budgets.
+- On Hobby or Pro-trial teams, Vercel documents that ZDR requires purchased AI Gateway credits or an active Token Pass; free credits alone do not qualify. No purchase was made.
 
 ## Required environment configuration
-AI is deliberately disabled in Preview and Production. Do not set the enable flags until a real guardian-verification flow, privacy notice and provider review are complete. When those gates are satisfied, set these as Vercel project environment variables:
-- `SUPABASE_URL`: existing Supabase project URL.
-- `SUPABASE_ANON_KEY`: existing public anon/publishable key (not service role).
-- `AI_MENTOR_MODEL`: required, explicit `openai/*` model selection after pricing and provider data controls are reviewed.
-- `AI_MENTOR_ENABLED=true` and `AI_MENTOR_GUARDIAN_CONSENT_READY=true`: must remain false until the full consent workflow is implemented and verified.
 
-On Vercel, the route uses the platform-provided `x-vercel-oidc-token` header to authenticate with AI Gateway, so a long-lived gateway API key is not required. For local development outside Vercel, set `AI_GATEWAY_API_KEY` as a server-only secret. The existing frontend still uses `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`; the server Supabase variables are separate runtime settings populated with the same public project URL/anon key.
+The feature is deliberately disabled in Preview and Production. These must remain false until the guardian-verification flow and ZDR eligibility are verified:
+
+- `AI_MENTOR_ENABLED=false`
+- `AI_MENTOR_GUARDIAN_CONSENT_READY=false`
+- `AI_MENTOR_ZDR_READY=false`
+- `VITE_AI_MENTOR_ENABLED=false`
+- `AI_MENTOR_MODEL=` (empty until a model/provider is approved)
+
+The server uses Vercel OIDC for AI Gateway authentication. Local development outside Vercel requires a server-only AI Gateway key. Supabase server variables use the public anon key only, never a service-role key.
 
 ## Database migration
-Prepared:
+
+Prepared but not applied:
+
 `supabase/migrations/20261228190000_ai_mentor_usage_quota.sql`
 
 Read-only verification:
+
 `supabase/tests/ai_mentor_usage_quota.sql`
 
-The migration is not applied to the live Supabase project. The API intentionally returns a setup-required response until the quota RPC exists. This prevents an unmetered AI endpoint from becoming active accidentally.
+The migration adds an account-scoped usage counter and a private guardian-consent record/check. It is not applied to the live Supabase project. There is no guardian-consent verification flow yet.
 
-## Automated checks added
-Eight domain tests cover:
-- minimum sample size for weak-topic signals;
-- not labelling tiny samples as weakness;
-- revision priority;
-- no duplicate same-day task recommendation;
-- daily budget bounds;
-- future revision exclusion;
-- no mastery inference from completed status;
-- ignoring orphan attempts outside the active syllabus.
+## Automated checks
 
-## Resource discovery and grounding boundary
+The mentor domain suite covers latest-answer deduplication, weak-topic thresholds, due-revision priority, completed-revision exclusion, duplicate-task avoidance, time-budget commitments, completed actual minutes, 60-minute session caps, prerequisite ordering, and syllabus orphan handling. Full repository build results are tracked separately in CI.
 
-The server performs a best-effort lookup of up to eight published learning-resource rows for topic names matching the current question, with the student's recommended topics as fallback. The UI displays the source title/provider and marks supplementary material clearly. The model sees only the metadata (title, description, provider and coverage scope), not the linked course transcript or lecture content. Therefore it must not claim it consulted those full resources. Full-document RAG is intentionally not claimed or implemented; it would require a reviewed content corpus, extraction/licensing checks, chunk provenance and retrieval evaluation.
+## Remaining release gates
 
-## Resource discovery and grounding boundary
-
-The server performs a best-effort lookup of up to eight published learning-resource rows for topic names matching the current question, with the student's recommended topics as fallback. The UI displays the source title/provider and marks supplementary material clearly. The model sees only the metadata (title, description, provider and coverage scope), not the linked course transcript or lecture content. Therefore it must not claim it consulted those full resources. Full-document RAG is intentionally not claimed or implemented; it would require a reviewed content corpus, extraction/licensing checks, chunk provenance and retrieval evaluation.
-
-## Remaining activation and validation gates
-These are external configuration or live integration gates, not hidden completed work:
-1. Apply the quota and consent-schema migration to a dedicated non-production Supabase environment after review.
-2. Implement and independently verify the parent/guardian permission flow; create consent records only through a trusted server-side verification process.
-3. Review OpenAI API terms, data controls, age-appropriate safeguards, privacy notice and applicable Indian child-protection/privacy requirements.
-4. Choose an explicitly priced OpenAI model and configure a spend budget; do not use free trial models that retain prompts for model improvement.
-5. Set the two server activation flags only after steps 1–4 are complete.
-6. Verify invalid/expired auth, consent denial, quota exhaustion, rate-limit responses and provider failure in Preview.
-7. Verify that no student progress data or chat transcript is persisted and that one account cannot consume another account's quota.
-8. Run authenticated browser journeys on phone and desktop, including the existing planner/task flows.
-9. Review generated explanations against human-checked GATE CS reference material before broad student release.
+1. Apply the additive migration to a dedicated non-production Supabase environment after review.
+2. Implement a trusted parent/guardian permission process and only create consent records after verification.
+3. Confirm the Vercel team's ZDR eligibility. On Hobby/Pro trial this requires purchased AI Gateway credits or Token Pass; any spend needs explicit approval.
+4. Select a model with at least one provider eligible under both ZDR and no-training filters.
+5. Run an authenticated Preview test and verify the response includes `gateway.enabledZeroDataRetention=true`; confirm no non-ZDR fallback is possible.
+6. Verify consent denial, expired auth, quota exhaustion, provider failure and rate limits.
+7. Complete authenticated mobile/desktop journeys and human review of AI explanations against trusted GATE CS material.
 
 ## Release decision
 
-**Not production-ready yet.** The tutor UI and server route are present but deliberately locked. AI cannot respond until the consent schema, a real guardian-verification workflow, provider privacy review and explicit server activation are completed. The diagnosis and adaptive planner work locally without AI. No production deployment, production configuration change, live database migration, or student-record mutation is performed by this implementation pass.
+**Not production-ready yet.** Phase 2 and Phase 3 work locally. Phase 1 is implemented as a guarded route and UI, but remains unavailable until the guardian-consent workflow, ZDR eligibility and provider review are complete. No production deployment, live database migration, student-record mutation, paid credit purchase or production environment change was made.

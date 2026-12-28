@@ -26,8 +26,8 @@ export default async function handler(request: Request): Promise<Response> {
   const gatewayCredential = env("AI_GATEWAY_API_KEY") ?? request.headers.get("x-vercel-oidc-token");
   const model = env("AI_MENTOR_MODEL");
   if (!supabaseUrl || !supabaseKey) return json({ error: "The mentor's secure account connection is not configured yet." }, 503);
-  if (env("AI_MENTOR_ENABLED") !== "true" || env("AI_MENTOR_GUARDIAN_CONSENT_READY") !== "true") return json({ error: "AI tutoring is disabled until guardian-consent and privacy safeguards are approved." }, 503);
-  if (!model || !model.startsWith("openai/")) return json({ error: "An approved OpenAI model must be configured before AI tutoring can be enabled." }, 503);
+  if (env("AI_MENTOR_ENABLED") !== "true" || env("AI_MENTOR_GUARDIAN_CONSENT_READY") !== "true" || env("AI_MENTOR_ZDR_READY") !== "true") return json({ error: "AI tutoring is disabled until guardian-consent and privacy safeguards are approved." }, 503);
+  if (!model) return json({ error: "An explicitly approved model must be configured before AI tutoring can be enabled." }, 503);
   if (!gatewayCredential) return json({ error: "The AI provider credential is unavailable. The local study diagnosis and adaptive planner still work." }, 503);
 
   let rawBody = "";
@@ -113,16 +113,21 @@ export default async function handler(request: Request): Promise<Response> {
         temperature: 0.25,
         max_completion_tokens: 700,
         store: false,
+        providerOptions: { gateway: { zeroDataRetention: true, disallowPromptTraining: true } },
         stream: false,
       }),
       signal: AbortSignal.timeout(25000),
     });
   } catch { return json({ error: "The AI service could not be reached. Try again shortly." }, 502); }
   if (!gatewayResponse.ok) {
+    const gatewayError = await gatewayResponse.json().catch(() => null) as { type?: string; error?: string } | null;
     if (gatewayResponse.status === 429) return json({ error: "The AI provider is temporarily rate-limited. Please try again shortly." }, 429);
+    if (gatewayResponse.status === 403 || gatewayError?.type === "permission_denied") return json({ error: "This Vercel team is not currently eligible for Zero Data Retention. No AI response was returned." }, 503);
+    if (gatewayResponse.status === 400) return json({ error: "No provider is currently available for this model with both zero-data-retention and no-training safeguards. No AI response was returned." }, 503);
     return json({ error: "The AI service returned an error. Your study progress was not changed." }, 502);
   }
-  const result = await gatewayResponse.json().catch(() => null) as { choices?: { message?: { content?: unknown } }[] } | null;
+  const result = await gatewayResponse.json().catch(() => null) as { choices?: { message?: { content?: unknown } }[]; gateway?: { enabledZeroDataRetention?: boolean } } | null;
+  if (result?.gateway?.enabledZeroDataRetention !== true) return json({ error: "The response did not confirm Zero Data Retention, so it was discarded." }, 502);
   const reply = result?.choices?.[0]?.message?.content;
   if (typeof reply !== "string" || !reply.trim()) return json({ error: "The AI service returned an unreadable response." }, 502);
   return json({ reply: reply.trim().slice(0, 7000), remainingPolicy: "Daily limit: 12 requests per student account (UTC)." });

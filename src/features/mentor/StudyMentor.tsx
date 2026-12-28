@@ -137,7 +137,7 @@ export default function StudyMentor(props: Props) {
           <textarea id="mentor-question" value={draft} onChange={event => setDraft(event.target.value)} maxLength={1600} rows={3} placeholder="e.g. Explain deadlock detection with a small example…" disabled={busy} />
           <div><small>{draft.length}/1600 · Avoid sharing personal or account information.</small><button type="submit" className="primary-button" disabled={busy || !draft.trim()}>{busy ? "Thinking…" : "Ask mentor"}</button></div>
         </form>
-        <p className="mentor-disclaimer">Your question is sent to an external AI provider. Standard OpenAI API abuse-monitoring logs may retain prompts and responses for up to 30 days; API content is not used to train models by default. Do not include your name, contact details, account information or other private data. Parent/guardian permission is required for users under 18.</p>
+        <p className="mentor-disclaimer">When enabled, requests are routed only to providers with zero-data-retention and no-prompt-training commitments. Vercel retains request metadata for billing and observability, not prompt or response content. Do not include personal or private details. Parent/guardian permission is required for users under 18.</p>
         </>}
       </section>
     </section>
