@@ -72,6 +72,7 @@ function questionTypeLabel(type: AssessmentQuestion["question_type"]): string {
 
 export default function PracticeCentre({ topic, userId, timezone, onStudySession, onAttemptSaved, onAddMistakeToRevision, mixedMode = false, active = true }: Props) {
   const [questions, setQuestions] = useState<AssessmentQuestion[]>([]);
+  const [attemptQuestions, setAttemptQuestions] = useState<AssessmentQuestion[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [attemptId, setAttemptId] = useState<string | null>(null);
@@ -107,6 +108,7 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
       }
     };
     setQuestions([]);
+    setAttemptQuestions([]);
     setAttemptId(null);
     setStartedAt(null);
     setElapsedAttemptMilliseconds(0);
@@ -195,7 +197,8 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
 
   const reviewSets = buildPracticeReviewSets(questions, attemptHistory, bookmarkedIds);
   const practiceQuestions = reviewFilter === "incorrect" ? reviewSets.incorrect : reviewFilter === "bookmarked" ? reviewSets.bookmarked : reviewSets.all;
-  const currentQuestion = practiceQuestions[questionIndex];
+  const activeQuestions = attemptId || finished ? attemptQuestions : practiceQuestions;
+  const currentQuestion = activeQuestions[questionIndex];
   const topicPyqs = topic && !topic.subtopic_id ? getPyqReferences(topic.name) : [];
   const currentOptions = useMemo(() => (currentQuestion?.options ?? []).map(optionParts), [currentQuestion]);
 
@@ -232,6 +235,7 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
     else {
       activeAttemptIdRef.current = data.id;
       setAttemptId(data.id);
+      setAttemptQuestions(practiceQuestions);
       setElapsedAttemptMilliseconds(0);
       setStartedAt(active && document.visibilityState !== "hidden" ? Date.now() : null);
       setQuestionIndex(0);
@@ -284,7 +288,7 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
   }
 
   function selectQuestion(index: number) {
-    const question = questions[index];
+    const question = activeQuestions[index];
     if (!question) return;
     const saved = responsesByQuestion[question.id];
     setQuestionIndex(index);
@@ -316,6 +320,7 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
     else{
       activeAttemptIdRef.current = null;
       setAttemptId(null);
+      setAttemptQuestions([]);
       setStartedAt(null);
       setElapsedAttemptMilliseconds(0);
       setEvaluation(null);
@@ -385,7 +390,7 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
   }
 
   function nextQuestion() {
-    if (questionIndex + 1 >= practiceQuestions.length) {
+    if (questionIndex + 1 >= activeQuestions.length) {
       void finishAttempt();
       return;
     }
@@ -429,7 +434,7 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
       </section>}
       {loading ? <p className="muted">Loading reviewed checks…</p> : error && <p className="form-message error-message" role="alert">{error}</p>}
       {finished ? (
-        <div className="practice-result"><strong>{score.toFixed(2)} / {practiceQuestions.reduce((total, question) => total + Number(question.marks ?? 1), 0).toFixed(2)} marks</strong><p>Official GATE marking is applied to each checked answer, including MCQ negative marks. This is practice evidence, not a definitive mastery score.</p><button className="secondary-button" type="button" onClick={()=>{setFinished(false);setAttemptId(null);setQuestionIndex(0);setEvaluation(null);setScore(0);setResponsesByQuestion({});setEvaluationsByQuestion({});setAnsweredQuestionIds([]);setResponse("");setMultiResponse([]);}}>Try again</button></div>
+        <div className="practice-result"><strong>{score.toFixed(2)} / {attemptQuestions.reduce((total, question) => total + Number(question.marks ?? 1), 0).toFixed(2)} marks</strong><p>Official GATE marking is applied to each checked answer, including MCQ negative marks. This is practice evidence, not a definitive mastery score.</p><button className="secondary-button" type="button" onClick={()=>{setFinished(false);setAttemptId(null);setAttemptQuestions([]);setQuestionIndex(0);setEvaluation(null);setScore(0);setResponsesByQuestion({});setEvaluationsByQuestion({});setAnsweredQuestionIds([]);setResponse("");setMultiResponse([]);}}>Try again</button></div>
       ) : questions.length === 0 && !loading ? (
         <div className="practice-empty">
           <h3>No in-app question set is published yet</h3>
@@ -450,15 +455,15 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
       ) : currentQuestion ? (
         <div className="practice-question">
           <div className="practice-question-nav" aria-label="Question navigation">
-             {practiceQuestions.map((question,index)=><button key={question.id} type="button" className={index===questionIndex?"current":answeredQuestionIds.includes(question.id)?"answered":""} aria-current={index===questionIndex?"step":undefined} aria-label={`Question ${index+1}${answeredQuestionIds.includes(question.id)?" answered":""}`} disabled={busy} onClick={()=>selectQuestion(index)}>{index+1}{answeredQuestionIds.includes(question.id)?" ✓":""}</button>)}
+             {activeQuestions.map((question,index)=><button key={question.id} type="button" className={index===questionIndex?"current":answeredQuestionIds.includes(question.id)?"answered":""} aria-current={index===questionIndex?"step":undefined} aria-label={`Question ${index+1}${answeredQuestionIds.includes(question.id)?" answered":""}`} disabled={busy} onClick={()=>selectQuestion(index)}>{index+1}{answeredQuestionIds.includes(question.id)?" ✓":""}</button>)}
            </div>
-           <div className="practice-question-meta"><span>Question {questionIndex+1} of {practiceQuestions.length} · {questionTypeLabel(currentQuestion.question_type)} · {currentQuestion.difficulty.toUpperCase()}</span><span>{currentQuestion.source_type === "official_pyq" ? "Official PYQ" : currentQuestion.source_type === "original" ? "Original practice" : "Curated practice"}{currentQuestion.source_type === "official_pyq" && currentQuestion.source_reference ? " · "+currentQuestion.source_reference : ""} · {currentQuestion.marks} mark{currentQuestion.marks === 1 ? "" : "s"}{currentQuestion.question_type === "single_choice" && currentQuestion.negative_marks > 0 ? " · −" + currentQuestion.negative_marks + " for wrong answer" : ""}</span></div>
+           <div className="practice-question-meta"><span>Question {questionIndex+1} of {activeQuestions.length} · {questionTypeLabel(currentQuestion.question_type)} · {currentQuestion.difficulty.toUpperCase()}</span><span>{currentQuestion.source_type === "official_pyq" ? "Official PYQ" : currentQuestion.source_type === "original" ? "Original practice" : "Curated practice"}{currentQuestion.source_type === "official_pyq" && currentQuestion.source_reference ? " · "+currentQuestion.source_reference : ""} · {currentQuestion.marks} mark{currentQuestion.marks === 1 ? "" : "s"}{currentQuestion.question_type === "single_choice" && currentQuestion.negative_marks > 0 ? " · −" + currentQuestion.negative_marks + " for wrong answer" : ""}</span></div>
           <div className="practice-question-tools"><button className="secondary-button" type="button" disabled={savingBookmark} onClick={() => void toggleBookmark(currentQuestion.id)}>{bookmarkedIds.includes(currentQuestion.id) ? "Bookmarked ✓" : "Bookmark question"}</button></div><p className="practice-question-prompt">{currentQuestion.prompt}</p>{currentQuestion.source_type === "official_pyq" && <p className="muted">The original question stays in the official paper. Open it, solve it, then record the option or numerical answer here.</p>}{currentQuestion.source_url && <a className="source-link" href={currentQuestion.source_url} target="_blank" rel="noreferrer">Open original question in official PDF ↗</a>}
           {currentQuestion.question_type === "single_choice" && <div className="practice-options">{currentOptions.map(option=><label key={option.value} className={evaluation && correctOptionValues(evaluation.correct_answer).includes(option.value) ? "is-correct-option" : ""}><input type="radio" name="practice-answer" value={option.value} checked={response===option.value} disabled={!!evaluation} onChange={()=>updateSingleResponse(option.value)}/><span><b>{option.value}.</b> {option.label}</span></label>)}</div>}
           {currentQuestion.question_type === "multi_select" && <div className="practice-options">{currentOptions.map(option=><label key={option.value} className={evaluation && correctOptionValues(evaluation.correct_answer).includes(option.value) ? "is-correct-option" : ""}><input type="checkbox" checked={multiResponse.includes(option.value)} disabled={!!evaluation} onChange={event=>updateMultiResponse(event.target.checked?[...multiResponse,option.value]:multiResponse.filter(value=>value!==option.value))}/><span><b>{option.value}.</b> {option.label}</span></label>)}</div>}
           {(currentQuestion.question_type === "numeric" || currentQuestion.question_type === "short_text") && <label className="practice-answer-input">{currentQuestion.question_type==="numeric"?"Your numerical answer":"Your answer"}<input value={response} disabled={!!evaluation} onChange={event=>updateSingleResponse(event.target.value)} placeholder={currentQuestion.question_type==="numeric"?"Enter a number":"Enter your answer"}/></label>}
           {evaluation && <div className={evaluation.is_correct?"practice-feedback correct":"practice-feedback incorrect"}><strong>{evaluation.is_correct?"Correct":"Not quite"} · {evaluation.marks_awarded > 0 ? "+" : ""}{Number(evaluation.marks_awarded).toFixed(2)} / {Number(evaluation.max_marks).toFixed(2)} marks</strong><p>Correct answer: {currentQuestion.question_type === "single_choice" || currentQuestion.question_type === "multi_select" ? correctOptionValues(evaluation.correct_answer).map(value => { const option = currentOptions.find(item => item.value === value); return option ? value + " — " + option.label : value; }).join(", ") : formatAnswer(evaluation.correct_answer)}</p><p>{evaluation.explanation}</p>{!evaluation.is_correct && <button className="secondary-button" type="button" disabled={mistakeAdded} onClick={() => void addMistakeToRevision()}>{mistakeAdded ? "Topic added to revision" : "Add this topic to revision"}</button>}{currentQuestion.answer_key_url && <a className="source-link" href={currentQuestion.answer_key_url} target="_blank" rel="noreferrer">Open official answer key ↗</a>}</div>}
-          <><div className="practice-question-actions"><button className="secondary-button" type="button" disabled={busy} onClick={abandonAttempt}>Exit check</button>{!evaluation?<button className="primary-button" type="button" disabled={busy} onClick={submitAnswer}>{busy?"Checking…":"Check answer"}</button>:<button className="primary-button" type="button" disabled={busy} onClick={nextQuestion}>{questionIndex+1===practiceQuestions.length?"Finish check":"Next question"}</button>}</div></>
+          <><div className="practice-question-actions"><button className="secondary-button" type="button" disabled={busy} onClick={abandonAttempt}>Exit check</button>{!evaluation?<button className="primary-button" type="button" disabled={busy} onClick={submitAnswer}>{busy?"Checking…":"Check answer"}</button>:<button className="primary-button" type="button" disabled={busy} onClick={nextQuestion}>{questionIndex+1===activeQuestions.length?"Finish check":"Next question"}</button>}</div></>
         </div>
       ) : null}
       <section className="practice-history" aria-label="Recent practice attempts">
