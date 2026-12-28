@@ -20,7 +20,7 @@ type AssessmentQuestion = {
   answer_key_url: string | null;
   topics?: { name: string; description: string | null; sort_order: number } | { name: string; description: string | null; sort_order: number }[];
 };
-type AttemptHistory = { id: string; response: unknown; is_correct: boolean; marks_awarded: number; max_marks: number; answered_at: string; assessment_questions: { prompt: string } | { prompt: string }[] };
+type AttemptHistory = { id: string; question_id: string; response: unknown; is_correct: boolean; marks_awarded: number; max_marks: number; answered_at: string; assessment_questions: { prompt: string } | { prompt: string }[] };
 type Evaluation = {
   is_correct: boolean;
   correct_answer: unknown;
@@ -86,6 +86,7 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
   const [score, setScore] = useState(0);
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
   const [attemptHistory, setAttemptHistory] = useState<AttemptHistory[]>([]);
+  const [reviewFilter, setReviewFilter] = useState<"all" | "incorrect" | "bookmarked">("all");
   const [savingBookmark, setSavingBookmark] = useState(false);
   const [mistakeAdded, setMistakeAdded] = useState(false);
   const [responsesByQuestion, setResponsesByQuestion] = useState<Record<string, string | string[]>>({});
@@ -134,10 +135,10 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
       if (queryError) setError(queryError.message);
       else setQuestions((data ?? []) as AssessmentQuestion[]);
       let historyQuery = supabase.from("question_attempts")
-        .select("id,response,is_correct,marks_awarded,max_marks,answered_at,assessment_questions!inner(prompt,topic_id,subtopic_id)")
+        .select("id,question_id,response,is_correct,marks_awarded,max_marks,answered_at,assessment_questions!inner(prompt,topic_id,subtopic_id)")
         .eq("user_id", userId)
         .order("answered_at", { ascending: false })
-        .limit(10);
+        .limit(100);
       if (topic) {
         historyQuery = historyQuery.eq("assessment_questions.topic_id", topic.id);
         if (topic.subtopic_id) historyQuery = historyQuery.eq("assessment_questions.subtopic_id", topic.subtopic_id);
@@ -191,7 +192,13 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
     };
   }, [attemptId, active, startedAt]);
 
-  const currentQuestion = questions[questionIndex];
+  const latestAttemptByQuestion = new Map<string, AttemptHistory>();
+  for (const item of [...attemptHistory].sort((a, b) => b.answered_at.localeCompare(a.answered_at))) {
+    if (!latestAttemptByQuestion.has(item.question_id)) latestAttemptByQuestion.set(item.question_id, item);
+  }
+  const incorrectQuestionIds = new Set([...latestAttemptByQuestion.values()].filter(item => !item.is_correct).map(item => item.question_id));
+  const practiceQuestions = questions.filter(question => reviewFilter === "incorrect" ? incorrectQuestionIds.has(question.id) : reviewFilter === "bookmarked" ? bookmarkedIds.includes(question.id) : true);
+  const currentQuestion = practiceQuestions[questionIndex];
   const topicPyqs = topic && !topic.subtopic_id ? getPyqReferences(topic.name) : [];
   const currentOptions = useMemo(() => (currentQuestion?.options ?? []).map(optionParts), [currentQuestion]);
 
@@ -217,7 +224,7 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
   }
 
   async function startAttempt() {
-    if (!supabase || (!topic && !mixedMode) || !userId || questions.length === 0) return;
+    if (!supabase || (!topic && !mixedMode) || !userId || practiceQuestions.length === 0) return;
     setBusy(true);
     setError("");
     const { data, error: createError } = await supabase.from("assessment_attempts")
@@ -369,7 +376,7 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
   }
 
   function nextQuestion() {
-    if (questionIndex + 1 >= questions.length) {
+    if (questionIndex + 1 >= practiceQuestions.length) {
       void finishAttempt();
       return;
     }
@@ -384,7 +391,7 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
     <div className="practice-workspace">
       <div className="practice-workspace-heading">
         <div><span className="eyebrow">{topic ? "TOPIC PRACTICE" : "MIXED PRACTICE"}</span><h3>{topic?.name ?? "Mixed practice"}</h3></div>
-        <span className="practice-source-label">{questions.length} reviewed check{questions.length === 1 ? "" : "s"}</span>
+        <span className="practice-source-label">{practiceQuestions.length} reviewed check{practiceQuestions.length === 1 ? "" : "s"}</span>
       </div>
       {topic && <section className="pyq-library" aria-label="Official GATE paper source references">
         <div className="pyq-library-heading">
@@ -421,19 +428,28 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
           <a className="source-link" href="https://gate2027.iitm.ac.in/download" target="_blank" rel="noreferrer">Open official GATE question-paper archive ↗</a>
         </div>
       ) : !attemptId ? (
-        <div className="practice-start"><p>Questions shown here are reviewed and source-labelled. Each attempt is saved separately from topic coverage. Practice time counts only while this page is active and visible; it does not verify attention.</p><button className="primary-button" type="button" disabled={busy || questions.length===0} onClick={startAttempt}>{busy ? "Starting…" : "Start quick check"}</button></div>
+        <div className="practice-start">
+          <p>Questions shown here are reviewed and source-labelled. Each attempt is saved separately from topic coverage. Practice time counts only while this page is active and visible; it does not verify attention.</p>
+          <div className="practice-question-tools" aria-label="Choose a practice set">
+            <button className={reviewFilter === "all" ? "primary-button" : "secondary-button"} type="button" onClick={() => setReviewFilter("all")}>All questions ({questions.length})</button>
+            <button className={reviewFilter === "incorrect" ? "primary-button" : "secondary-button"} type="button" onClick={() => setReviewFilter("incorrect")}>Review mistakes ({incorrectQuestionIds.size})</button>
+            <button className={reviewFilter === "bookmarked" ? "primary-button" : "secondary-button"} type="button" onClick={() => setReviewFilter("bookmarked")}>Bookmarked ({questions.filter(question => bookmarkedIds.includes(question.id)).length})</button>
+          </div>
+          {practiceQuestions.length === 0 && reviewFilter !== "all" ? <p className="muted" role="status">{reviewFilter === "incorrect" ? "No previously incorrect questions in this set. New mistakes will appear here after you check answers." : "No bookmarked questions in this set yet. Bookmark a question to save it for later."}</p> : null}
+          <button className="primary-button" type="button" disabled={busy || practiceQuestions.length===0} onClick={startAttempt}>{busy ? "Starting…" : reviewFilter === "incorrect" ? "Review mistakes" : reviewFilter === "bookmarked" ? "Practise bookmarks" : "Start quick check"}</button>
+        </div>
       ) : currentQuestion ? (
         <div className="practice-question">
           <div className="practice-question-nav" aria-label="Question navigation">
-             {questions.map((question,index)=><button key={question.id} type="button" className={index===questionIndex?"current":answeredQuestionIds.includes(question.id)?"answered":""} aria-current={index===questionIndex?"step":undefined} aria-label={`Question ${index+1}${answeredQuestionIds.includes(question.id)?" answered":""}`} disabled={busy} onClick={()=>selectQuestion(index)}>{index+1}{answeredQuestionIds.includes(question.id)?" ✓":""}</button>)}
+             {practiceQuestions.map((question,index)=><button key={question.id} type="button" className={index===questionIndex?"current":answeredQuestionIds.includes(question.id)?"answered":""} aria-current={index===questionIndex?"step":undefined} aria-label={`Question ${index+1}${answeredQuestionIds.includes(question.id)?" answered":""}`} disabled={busy} onClick={()=>selectQuestion(index)}>{index+1}{answeredQuestionIds.includes(question.id)?" ✓":""}</button>)}
            </div>
-           <div className="practice-question-meta"><span>Question {questionIndex+1} of {questions.length} · {questionTypeLabel(currentQuestion.question_type)} · {currentQuestion.difficulty.toUpperCase()}</span><span>{currentQuestion.source_type === "official_pyq" ? "Official PYQ" : currentQuestion.source_type === "original" ? "Original practice" : "Curated practice"}{currentQuestion.source_type === "official_pyq" && currentQuestion.source_reference ? " · "+currentQuestion.source_reference : ""} · {currentQuestion.marks} mark{currentQuestion.marks === 1 ? "" : "s"}{currentQuestion.question_type === "single_choice" && currentQuestion.negative_marks > 0 ? " · −" + currentQuestion.negative_marks + " for wrong answer" : ""}</span></div>
+           <div className="practice-question-meta"><span>Question {questionIndex+1} of {practiceQuestions.length} · {questionTypeLabel(currentQuestion.question_type)} · {currentQuestion.difficulty.toUpperCase()}</span><span>{currentQuestion.source_type === "official_pyq" ? "Official PYQ" : currentQuestion.source_type === "original" ? "Original practice" : "Curated practice"}{currentQuestion.source_type === "official_pyq" && currentQuestion.source_reference ? " · "+currentQuestion.source_reference : ""} · {currentQuestion.marks} mark{currentQuestion.marks === 1 ? "" : "s"}{currentQuestion.question_type === "single_choice" && currentQuestion.negative_marks > 0 ? " · −" + currentQuestion.negative_marks + " for wrong answer" : ""}</span></div>
           <div className="practice-question-tools"><button className="secondary-button" type="button" disabled={savingBookmark} onClick={() => void toggleBookmark(currentQuestion.id)}>{bookmarkedIds.includes(currentQuestion.id) ? "Bookmarked ✓" : "Bookmark question"}</button></div><p className="practice-question-prompt">{currentQuestion.prompt}</p>{currentQuestion.source_type === "official_pyq" && <p className="muted">The original question stays in the official paper. Open it, solve it, then record the option or numerical answer here.</p>}{currentQuestion.source_url && <a className="source-link" href={currentQuestion.source_url} target="_blank" rel="noreferrer">Open original question in official PDF ↗</a>}
           {currentQuestion.question_type === "single_choice" && <div className="practice-options">{currentOptions.map(option=><label key={option.value} className={evaluation && correctOptionValues(evaluation.correct_answer).includes(option.value) ? "is-correct-option" : ""}><input type="radio" name="practice-answer" value={option.value} checked={response===option.value} disabled={!!evaluation} onChange={()=>updateSingleResponse(option.value)}/><span><b>{option.value}.</b> {option.label}</span></label>)}</div>}
           {currentQuestion.question_type === "multi_select" && <div className="practice-options">{currentOptions.map(option=><label key={option.value} className={evaluation && correctOptionValues(evaluation.correct_answer).includes(option.value) ? "is-correct-option" : ""}><input type="checkbox" checked={multiResponse.includes(option.value)} disabled={!!evaluation} onChange={event=>updateMultiResponse(event.target.checked?[...multiResponse,option.value]:multiResponse.filter(value=>value!==option.value))}/><span><b>{option.value}.</b> {option.label}</span></label>)}</div>}
           {(currentQuestion.question_type === "numeric" || currentQuestion.question_type === "short_text") && <label className="practice-answer-input">{currentQuestion.question_type==="numeric"?"Your numerical answer":"Your answer"}<input value={response} disabled={!!evaluation} onChange={event=>updateSingleResponse(event.target.value)} placeholder={currentQuestion.question_type==="numeric"?"Enter a number":"Enter your answer"}/></label>}
           {evaluation && <div className={evaluation.is_correct?"practice-feedback correct":"practice-feedback incorrect"}><strong>{evaluation.is_correct?"Correct":"Not quite"} · {evaluation.marks_awarded > 0 ? "+" : ""}{Number(evaluation.marks_awarded).toFixed(2)} / {Number(evaluation.max_marks).toFixed(2)} marks</strong><p>Correct answer: {currentQuestion.question_type === "single_choice" || currentQuestion.question_type === "multi_select" ? correctOptionValues(evaluation.correct_answer).map(value => { const option = currentOptions.find(item => item.value === value); return option ? value + " — " + option.label : value; }).join(", ") : formatAnswer(evaluation.correct_answer)}</p><p>{evaluation.explanation}</p>{!evaluation.is_correct && <button className="secondary-button" type="button" disabled={mistakeAdded} onClick={() => void addMistakeToRevision()}>{mistakeAdded ? "Topic added to revision" : "Add this topic to revision"}</button>}{currentQuestion.answer_key_url && <a className="source-link" href={currentQuestion.answer_key_url} target="_blank" rel="noreferrer">Open official answer key ↗</a>}</div>}
-          <><div className="practice-question-actions"><button className="secondary-button" type="button" disabled={busy} onClick={abandonAttempt}>Exit check</button>{!evaluation?<button className="primary-button" type="button" disabled={busy} onClick={submitAnswer}>{busy?"Checking…":"Check answer"}</button>:<button className="primary-button" type="button" disabled={busy} onClick={nextQuestion}>{questionIndex+1===questions.length?"Finish check":"Next question"}</button>}</div></>
+          <><div className="practice-question-actions"><button className="secondary-button" type="button" disabled={busy} onClick={abandonAttempt}>Exit check</button>{!evaluation?<button className="primary-button" type="button" disabled={busy} onClick={submitAnswer}>{busy?"Checking…":"Check answer"}</button>:<button className="primary-button" type="button" disabled={busy} onClick={nextQuestion}>{questionIndex+1===practiceQuestions.length?"Finish check":"Next question"}</button>}</div></>
         </div>
       ) : null}
       <section className="practice-history" aria-label="Recent practice attempts">
