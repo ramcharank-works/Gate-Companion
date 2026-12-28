@@ -22,9 +22,9 @@ export default async function handler(request: Request): Promise<Response> {
 
   const supabaseUrl = env("SUPABASE_URL") ?? env("VITE_SUPABASE_URL");
   const supabaseKey = env("SUPABASE_ANON_KEY") ?? env("VITE_SUPABASE_ANON_KEY");
-  const gatewayKey = env("AI_GATEWAY_API_KEY");
+  const gatewayCredential = env("AI_GATEWAY_API_KEY") ?? request.headers.get("x-vercel-oidc-token");
   if (!supabaseUrl || !supabaseKey) return json({ error: "The mentor's secure account connection is not configured yet." }, 503);
-  if (!gatewayKey) return json({ error: "The AI provider is not connected yet. The study diagnosis and adaptive planner still work without AI." }, 503);
+  if (!gatewayCredential) return json({ error: "The AI provider credential is unavailable. The study diagnosis and adaptive planner still work without AI." }, 503);
 
   let rawBody = "";
   try { rawBody = await request.text(); } catch { return json({ error: "Could not read the request." }, 400); }
@@ -91,7 +91,7 @@ export default async function handler(request: Request): Promise<Response> {
   try {
     gatewayResponse = await fetch("https://ai-gateway.vercel.sh/v1/chat/completions", {
       method: "POST",
-      headers: { Authorization: `Bearer ${gatewayKey}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${gatewayCredential}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         model,
         messages: [{ role: "system", content: system }, ...messages],

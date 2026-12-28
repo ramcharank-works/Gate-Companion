@@ -54,7 +54,7 @@ The mentor is not a generic chatbot. It combines three separate capabilities:
 - The user can continue using all non-AI learning tools when AI is unavailable.
 
 ## Model and cost policy
-- The default catalogue model is the zero-token-price free-tier NVIDIA Nemotron model, but provider availability and per-model rate limits can change.
+- The default catalogue model is the zero-token-price free-tier NVIDIA Nemotron model, but provider availability and per-model rate limits can change. The Vercel deployment authenticates with project OIDC; local non-Vercel development requires a server-only gateway key.
 - Vercel AI Gateway documentation currently describes a free-credit tier and lower per-model rate limits; non-free models require paid credits. The app does not silently switch to a paid model.
 - Model changes require an explicit server environment setting; no premium fallback is configured.
 - The account quota is a second application-level guard, not a substitute for a Vercel Gateway project budget.
@@ -64,10 +64,9 @@ The mentor is not a generic chatbot. It combines three separate capabilities:
 Set these as Vercel project environment variables for Preview first:
 - `SUPABASE_URL`: existing Supabase project URL.
 - `SUPABASE_ANON_KEY`: existing public anon/publishable key (not service role).
-- `AI_GATEWAY_API_KEY`: server-only AI Gateway key.
 - `AI_MENTOR_MODEL`: optional; default is `nvidia/nemotron-3.5-lightning-free`.
 
-The existing frontend still uses `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. The server variables are separate runtime configuration and should be populated with the same public Supabase URL/anon key, plus the server-only AI Gateway credential.
+On Vercel, the route uses the platform-provided `x-vercel-oidc-token` header to authenticate with AI Gateway, so a long-lived gateway API key is not required. For local development outside Vercel, set `AI_GATEWAY_API_KEY` as a server-only secret. The existing frontend still uses `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`; the server Supabase variables are separate runtime settings populated with the same public project URL/anon key.
 
 ## Database migration
 Prepared:
