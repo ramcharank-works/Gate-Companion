@@ -669,14 +669,16 @@ input::placeholder, textarea::placeholder { color: #78838f; opacity: 1; }
 #overview > .page-view[data-page="practice"],
 #overview > .page-view[data-page="revise"],
 #overview > .page-view[data-page="progress"],
-#overview > .page-view[data-page="settings"] { display: none; }
+#overview > .page-view[data-page="settings"],
+#overview > .page-view[data-page="mentor"] { display: none; }
 #overview[data-active-page="today"] > .page-view[data-page="today"],
 #overview[data-active-page="plan"] > .page-view[data-page="plan"],
 #overview[data-active-page="learn"] > .page-view[data-page="learn"],
 #overview[data-active-page="practice"] > .page-view[data-page="practice"],
 #overview[data-active-page="revise"] > .page-view[data-page="revise"],
 #overview[data-active-page="progress"] > .page-view[data-page="progress"],
-#overview[data-active-page="settings"] > .page-view[data-page="settings"] { display: block; }
+#overview[data-active-page="settings"] > .page-view[data-page="settings"],
+#overview[data-active-page="mentor"] > .page-view[data-page="mentor"] { display: block; }
 #overview > .workspace-nav { overflow: visible; }
 .workspace-nav button {
   appearance: none; min-width: 0; min-height: 44px; border: 1px solid transparent;
@@ -696,7 +698,7 @@ input::placeholder, textarea::placeholder { color: #78838f; opacity: 1; }
 @media (max-width: 760px) {
   #overview > .workspace-nav {
     position: fixed; inset: auto 0 0; z-index: 40;
-    display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+    display: grid; grid-template-columns: repeat(8, minmax(0, 1fr));
     align-items: stretch; gap: 2px; width: 100%; max-width: none;
     margin: 0; padding: 7px 7px calc(7px + env(safe-area-inset-bottom));
     overflow: visible; background: #181d24f5;

@@ -7,6 +7,7 @@ import PreparationReports from "./features/progress/PreparationReports";
 const PracticeCentre = lazy(() => import("./features/practice/PracticeCentre"));
 const TopicSupport = lazy(() => import("./features/topics/TopicSupport"));
 const RGUKTCurriculum = lazy(() => import("./features/topics/RGUKTCurriculum"));
+const StudyMentor = lazy(() => import("./features/mentor/StudyMentor"));
 import { buildSevenDayPlan } from "./domain/planning/sevenDayPlan";
 import { transitionTask } from "./domain/planning/taskLifecycle";
 import { FOCUS_SESSION_SECONDS, getElapsedFocusSeconds, getRecordableFocusMinutes, getRemainingFocusSeconds } from "./domain/learning/focusTimer";
@@ -20,7 +21,7 @@ type ExamBranch = { id: string; code: string; name: string };
 type StudyTask = { id:string; title:string; topic_id:string|null; plan_id:string|null; scheduled_date:string; estimated_minutes:number|null; status:"pending"|"in_progress"|"paused"|"completed"|"cancelled"; completed_at:string|null; started_at:string|null; actual_minutes:number|null; origin:"manual"|"recommendation"|"weekly_plan"; generation_key:string|null; recommendation_reason:string|null; is_pinned:boolean; is_user_edited:boolean; updated_at:string };
 type StudyPlan = { id:string; title:string; start_date:string|null; target_date:string|null; status:"active"|"paused"|"completed"|"archived" };
 type PlannerTab = "today"|"overdue"|"upcoming"|"completed";
-type WorkspacePage = "today" | "plan" | "learn" | "practice" | "revise" | "progress" | "settings";
+type WorkspacePage = "today" | "plan" | "learn" | "practice" | "revise" | "progress" | "settings" | "mentor";
 type RevisionItem = { id:string; topic_id:string; due_at:string; interval_days:number; last_reviewed_at:string|null; review_count:number; status:"scheduled"|"completed" };
 type RevisionEvent = { id:string; revision_item_id:string|null; topic_id:string; reviewed_at:string; quality:"again"|"hard"|"good"|"easy"; duration_minutes:number|null; notes:string|null };
 type StudySession = { id:string; task_id:string|null; topic_id:string|null; activity_type:"learning"|"practice"|"revision"|"lecture"|"other"; started_at:string; ended_at:string|null; duration_minutes:number; status:"completed"|"interrupted"; notes:string|null };
@@ -904,7 +905,7 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
         <section className="dashboard-panel" id="overview" data-active-page={activePage}>
           <nav className="workspace-nav" aria-label="Preparation pages">
             {([
-              ["today","Today"],["plan","Plan"],["learn","Learn"],["practice","Practice"],["revise","Revise"],["progress","Progress"],["settings","Settings"],
+              ["today","Today"],["plan","Plan"],["learn","Learn"],["practice","Practice"],["revise","Revise"],["progress","Progress"],["settings","Settings"],["mentor","Mentor"],
             ] as [WorkspacePage,string][]).map(([page,label]) => (
               <button key={page} type="button" className={activePage===page?"active":""} aria-current={activePage===page?"page":undefined} onClick={()=>setActivePage(page)}>{label}</button>
             ))}
@@ -917,6 +918,32 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
           </div>
           <TodayGuide subjects={subjects} revisions={revisionItems} tasks={tasks} prerequisites={topicPrerequisites.map(item=>({topicId:item.topic_id,prerequisiteTopicId:item.prerequisite_topic_id,relationshipType:item.relationship_type}))} weakTopicIds={Array.from(questionAttempts.slice(0,20).reduce((map,attempt)=>{const questionRelation=attempt.assessment_questions;const topicId=Array.isArray(questionRelation)?questionRelation[0]?.topic_id:questionRelation?.topic_id;if(!topicId)return map;const current=map.get(topicId)??{total:0,correct:0};current.total+=1;if(attempt.is_correct)current.correct+=1;map.set(topicId,current);return map;},new Map<string,{total:number;correct:number}>())).filter(([,stats])=>stats.total>=2&&stats.correct/stats.total<0.5).map(([topicId])=>topicId)} today={today} dailyMinutes={profile?.daily_available_minutes ?? 120} timezone={profile?.timezone ?? "Asia/Kolkata"} onOpenTopic={openTopicStudy} onStartTask={(taskId)=>{const task=tasks.find(item=>item.id===taskId);if(!task)return;if(task.status==="in_progress"){const topic=subjects.flatMap(subject=>subject.topics).find(item=>item.id===task.topic_id);if(topic)openTopicStudy(topic,task.id);else{setActiveTaskId(task.id);setActivePage("plan");}}else void setTaskLifecycle(task,task.status==="paused"?"resume":"start");}} onAddRecommendation={addRecommendationTask} onShortenTask={shortenTask} onDeferTask={(taskId)=>{const task=tasks.find(item=>item.id===taskId);if(task)moveTaskToTomorrow(task);}} onEditTask={(taskId)=>{const task=tasks.find(item=>item.id===taskId);if(task)beginEditTask(task);}} onGoToPractice={()=>setActivePage("practice")} />
            <StudyStreak timezone={profile?.timezone ?? "Asia/Kolkata"} />
+          </div>
+          <div className="page-view" data-page="mentor">
+            <Suspense fallback={<p className="muted">Loading your study mentor…</p>}>
+              <StudyMentor
+                accessToken={session.access_token}
+                examYear={profile?.exam_year ?? 2029}
+                syllabusVersion={syllabusVersionLabel ?? "Published syllabus"}
+                dailyMinutes={profile?.daily_available_minutes ?? 120}
+                timezone={profile?.timezone ?? "Asia/Kolkata"}
+                today={today}
+                topics={subjects.flatMap(subject => subject.topics.flatMap(topic => [
+                  { id: topic.id, name: topic.name, subjectName: subject.name, status: topic.status, confidence: topic.confidence },
+                  ...(topic.subtopics ?? []).map(child => ({ id: child.id, name: child.name, subjectName: subject.name, status: child.status, confidence: child.confidence })),
+                ]))}
+                attempts={questionAttempts.flatMap(attempt => {
+                  const relation = attempt.assessment_questions;
+                  const topicId = Array.isArray(relation) ? relation[0]?.topic_id : relation?.topic_id;
+                  return topicId ? [{ topicId, isCorrect: attempt.is_correct, answeredAt: attempt.answered_at }] : [];
+                })}
+                revisions={revisionItems.map(item => ({ topicId: item.topic_id, dueDate: dateInTimezone(item.due_at, profile?.timezone ?? "Asia/Kolkata"), reviewCount: item.review_count }))}
+                tasks={tasks.map(task => ({ topicId: task.topic_id, title: task.title, scheduledDate: task.scheduled_date, status: task.status, estimatedMinutes: task.estimated_minutes }))}
+                studySessions={studySessions.map(item => ({ activityType: item.activity_type, durationMinutes: item.duration_minutes, date: dateInTimezone(item.started_at, profile?.timezone ?? "Asia/Kolkata") }))}
+                onOpenTopic={(topicId) => { const topic = subjects.flatMap(subject => subject.topics).find(item => item.id === topicId); if (topic) openTopicStudy(topic); }}
+                onAddTask={(topicId, minutes, reason, date, title) => { const topic = subjects.flatMap(subject => subject.topics).find(item => item.id === topicId); if (topic) void addRecommendationTask(topic, minutes, reason, date, title); }}
+              />
+            </Suspense>
           </div>
           <div className="page-view" data-page="plan">
           <section className="weekly-plan" id="roadmap">
