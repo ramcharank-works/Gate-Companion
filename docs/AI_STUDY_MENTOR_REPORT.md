@@ -49,7 +49,8 @@ The mentor is not a generic chatbot. It combines three separate capabilities:
 - The quota RPC is security-definer, has a fixed search path, checks `auth.uid()`, and allows at most 12 requests per account per UTC day.
 - Only aggregate usage counters are stored. No prompts, answers, chat history or AI-generated learning profile are persisted.
 - The AI route only returns text; it cannot mutate syllabus, topic progress, question attempts, revision records or study plans.
-- The supplied learning snapshot is bounded and explicitly treated as untrusted context by the model prompt.
+- The supplied learning snapshot is field-whitelisted, length-bounded and explicitly treated as untrusted context by the model prompt.
+- Related resource lookup uses the student JWT and existing published-resource read policy; it uses no service-role key. Only HTTPS links from published rows are returned.
 - The user can continue using all non-AI learning tools when AI is unavailable.
 
 ## Model and cost policy
@@ -87,6 +88,10 @@ Eight domain tests cover:
 - future revision exclusion;
 - no mastery inference from completed status;
 - ignoring orphan attempts outside the active syllabus.
+
+## Resource discovery and grounding boundary
+
+The server performs a best-effort lookup of up to eight published learning-resource rows for topic names matching the current question, with the student's recommended topics as fallback. The UI displays the source title/provider and marks supplementary material clearly. The model sees only the metadata (title, description, provider and coverage scope), not the linked course transcript or lecture content. Therefore it must not claim it consulted those full resources. Full-document RAG is intentionally not claimed or implemented; it would require a reviewed content corpus, extraction/licensing checks, chunk provenance and retrieval evaluation.
 
 ## Remaining activation and validation gates
 These are external configuration or live integration gates, not hidden completed work:
