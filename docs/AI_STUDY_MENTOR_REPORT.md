@@ -99,7 +99,7 @@ Latest verified CI run: **82/82 tests passed, 0 failed**. TypeScript project bui
 
 The mentor domain suite covers latest-answer deduplication, weak-topic thresholds, due-revision priority, completed-revision exclusion, duplicate-task avoidance, time-budget commitments, completed actual minutes, 60-minute session caps, prerequisite ordering, and syllabus orphan handling.
 
-A protected Preview URL could not be inspected through the public web fetcher, so a real authenticated browser journey, student onboarding/persistence, cross-account RLS isolation, and guardian-consent workflow remain unverified. The Preview deployment being READY is a build/deployment result, not proof of those user journeys.
+I could not complete an authenticated browser journey in this environment, so student onboarding/persistence, cross-account RLS isolation, and the guardian-consent workflow remain unverified. The Preview deployment being READY is a build/deployment result, not proof of those user journeys.
 
 ## Remaining release gates
 
