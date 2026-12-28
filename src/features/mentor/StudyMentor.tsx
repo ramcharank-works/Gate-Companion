@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { buildStudyDiagnosis, type MentorAttempt, type MentorRevision, type MentorTask, type MentorTopic } from "../../domain/learning/studyMentor";
 
-type Message = { role: "user" | "assistant"; content: string };
+type Message = { role: "user" | "assistant"; content: string; sources?: { title: string; url: string; provider?: string; topicName?: string; coverageScope?: string }[] };
 type Props = {
   accessToken: string;
   examYear: number;
@@ -45,8 +45,9 @@ export default function StudyMentor(props: Props) {
     timezone: props.timezone,
     today: props.today,
     topicCount: props.topics.length,
+    topicCatalog: props.topics.slice(0, 50).map(topic => ({ id: topic.id, name: topic.name, subject: topic.subjectName })),
     topics: diagnosis.nextActions.slice(0, 12).map(item => ({
-      name: item.topic.name, subject: item.topic.subjectName, status: item.topic.status,
+      id: item.topic.id, name: item.topic.name, subject: item.topic.subjectName, status: item.topic.status,
       confidence: item.topic.confidence, recentCheckedAnswers: item.attempts,
       recentCorrectAnswers: item.correct, accuracy: item.accuracy,
       revisionDue: item.dueRevision, recommendationReason: item.reason,
@@ -83,7 +84,8 @@ export default function StudyMentor(props: Props) {
         return;
       }
       if (typeof payload.reply !== "string" || !payload.reply.trim()) throw new Error("The mentor returned an empty response. Please try again.");
-      setMessages(current => [...current, { role: "assistant", content: payload.reply.slice(0, 7000) }].slice(-12));
+      const sources = Array.isArray(payload.sources) ? payload.sources.filter((source: unknown) => source && typeof source === "object" && typeof (source as { title?: unknown }).title === "string" && typeof (source as { url?: unknown }).url === "string" && (source as { url: string }).url.startsWith("https://")).slice(0, 6) : [];
+      setMessages(current => [...current, { role: "assistant" as const, content: payload.reply.slice(0, 7000), sources }].slice(-12));
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Connection failed. Please try again.");
     } finally {
@@ -136,14 +138,14 @@ export default function StudyMentor(props: Props) {
 
       <section className="mentor-chat" aria-labelledby="mentor-chat-title">
         <div className="section-heading"><div><span className="eyebrow">PHASE 1 · AI CONCEPT TUTOR</span><h2 id="mentor-chat-title">Ask your mentor</h2></div><span className="section-count">Private session · Not saved</span></div>
-        <p className="section-help">Ask for a beginner-friendly explanation, a worked example, a misconception check or a guided study session. The mentor receives a small snapshot of your learning data, not your account credentials.</p>
+        <p className="section-help">Ask for a beginner-friendly explanation, a worked example, a misconception check or a guided study session. The mentor receives a limited learning snapshot and can surface reviewed resource links, not your account credentials or chat history.</p>
         <div className="mentor-mode-switch" role="group" aria-label="Mentor mode">
           <button type="button" className={mode === "tutor" ? "active" : ""} onClick={() => setMode("tutor")}>Teach me</button>
           <button type="button" className={mode === "diagnose" ? "active" : ""} onClick={() => setMode("diagnose")}>Analyse my progress</button>
           <button type="button" className={mode === "plan" ? "active" : ""} onClick={() => setMode("plan")}>Plan my study</button>
         </div>
         <div className="mentor-chat-window" aria-live="polite">
-          {messages.length === 0 ? <div className="mentor-chat-welcome"><span className="mentor-spark">✳</span><strong>Let's make a difficult topic clearer.</strong><p>Try one of these starting points:</p><div className="mentor-quick-prompts">{quickPrompts.map(prompt => <button type="button" key={prompt} disabled={busy} onClick={() => void sendMessage(undefined, prompt)}>{prompt}</button>)}</div></div> : messages.map((message, index) => <article className={`mentor-message ${message.role}`} key={index}><span>{message.role === "assistant" ? "MENTOR" : "YOU"}</span><p>{message.content}</p></article>)}
+          {messages.length === 0 ? <div className="mentor-chat-welcome"><span className="mentor-spark">✳</span><strong>Let's make a difficult topic clearer.</strong><p>Try one of these starting points:</p><div className="mentor-quick-prompts">{quickPrompts.map(prompt => <button type="button" key={prompt} disabled={busy} onClick={() => void sendMessage(undefined, prompt)}>{prompt}</button>)}</div></div> : messages.map((message, index) => <article className={`mentor-message ${message.role}`} key={index}><span>{message.role === "assistant" ? "MENTOR" : "YOU"}</span><p>{message.content}</p>{message.sources?.length ? <div className="mentor-message-sources"><strong>Related reviewed resources</strong>{message.sources.map(source => <a key={source.url} href={source.url} target="_blank" rel="noreferrer"><span>{source.title}</span><small>{source.provider ?? source.topicName ?? "Learning resource"}{source.coverageScope === "supplementary" ? " · Additional learning" : " · Topic support"}</small></a>)}</div> : null}</article>)}
           {busy && <div className="mentor-thinking" role="status">Thinking through your question…</div>}
         </div>
         {notice && <p className="form-message error-message" role="alert">{notice}</p>}

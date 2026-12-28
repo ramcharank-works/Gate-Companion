@@ -92,6 +92,10 @@ Eight domain tests cover:
 
 The server performs a best-effort lookup of up to eight published learning-resource rows for topic names matching the current question, with the student's recommended topics as fallback. The UI displays the source title/provider and marks supplementary material clearly. The model sees only the metadata (title, description, provider and coverage scope), not the linked course transcript or lecture content. Therefore it must not claim it consulted those full resources. Full-document RAG is intentionally not claimed or implemented; it would require a reviewed content corpus, extraction/licensing checks, chunk provenance and retrieval evaluation.
 
+## Resource discovery and grounding boundary
+
+The server performs a best-effort lookup of up to eight published learning-resource rows for topic names matching the current question, with the student's recommended topics as fallback. The UI displays the source title/provider and marks supplementary material clearly. The model sees only the metadata (title, description, provider and coverage scope), not the linked course transcript or lecture content. Therefore it must not claim it consulted those full resources. Full-document RAG is intentionally not claimed or implemented; it would require a reviewed content corpus, extraction/licensing checks, chunk provenance and retrieval evaluation.
+
 ## Remaining activation and validation gates
 These are external configuration or live integration gates, not hidden completed work:
 1. Apply the quota migration to the intended Supabase environment after reviewing it.
