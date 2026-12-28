@@ -935,10 +935,11 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
                 attempts={questionAttempts.flatMap(attempt => {
                   const relation = attempt.assessment_questions;
                   const topicId = Array.isArray(relation) ? relation[0]?.topic_id : relation?.topic_id;
-                  return topicId ? [{ topicId, isCorrect: attempt.is_correct, answeredAt: attempt.answered_at }] : [];
+                  return topicId ? [{ questionId: attempt.question_id, topicId, isCorrect: attempt.is_correct, answeredAt: attempt.answered_at }] : [];
                 })}
-                revisions={revisionItems.map(item => ({ topicId: item.topic_id, dueDate: dateInTimezone(item.due_at, profile?.timezone ?? "Asia/Kolkata"), reviewCount: item.review_count }))}
-                tasks={tasks.map(task => ({ topicId: task.topic_id, title: task.title, scheduledDate: task.scheduled_date, status: task.status, estimatedMinutes: task.estimated_minutes }))}
+                revisions={revisionItems.map(item => ({ topicId: item.topic_id, dueDate: dateInTimezone(item.due_at, profile?.timezone ?? "Asia/Kolkata"), reviewCount: item.review_count, status: item.status }))}
+                tasks={tasks.map(task => ({ topicId: task.topic_id, title: task.title, scheduledDate: task.scheduled_date, status: task.status, estimatedMinutes: task.estimated_minutes, actualMinutes: task.actual_minutes }))}
+                prerequisites={topicPrerequisites.map(item => ({ topicId: item.topic_id, prerequisiteTopicId: item.prerequisite_topic_id, relationshipType: item.relationship_type }))}
                 studySessions={studySessions.map(item => ({ activityType: item.activity_type, durationMinutes: item.duration_minutes, date: dateInTimezone(item.started_at, profile?.timezone ?? "Asia/Kolkata") }))}
                 onOpenTopic={(topicId) => { const topic = subjects.flatMap(subject => subject.topics).find(item => item.id === topicId); if (topic) openTopicStudy(topic); }}
                 onAddTask={(topicId, minutes, reason, date, title) => { const topic = subjects.flatMap(subject => subject.topics).find(item => item.id === topicId); if (topic) void addRecommendationTask(topic, minutes, reason, date, title); }}

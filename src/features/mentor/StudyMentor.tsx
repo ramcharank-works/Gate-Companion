@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { buildStudyDiagnosis, type MentorAttempt, type MentorRevision, type MentorTask, type MentorTopic } from "../../domain/learning/studyMentor";
+import { buildStudyDiagnosis, type MentorAttempt, type MentorPrerequisite, type MentorRevision, type MentorTask, type MentorTopic } from "../../domain/learning/studyMentor";
 
 type Message = { role: "user" | "assistant"; content: string; sources?: { title: string; url: string; provider?: string; topicName?: string; coverageScope?: string }[] };
 type Props = {
@@ -13,6 +13,7 @@ type Props = {
   attempts: MentorAttempt[];
   revisions: MentorRevision[];
   tasks: MentorTask[];
+  prerequisites: MentorPrerequisite[];
   studySessions: { activityType: string; durationMinutes: number; date: string }[];
   onOpenTopic: (topicId: string) => void;
   onAddTask: (topicId: string, minutes: number, reason: string, date: string, title: string) => void;
@@ -31,7 +32,8 @@ export default function StudyMentor(props: Props) {
     attempts: props.attempts,
     revisions: props.revisions,
     tasks: props.tasks,
-  }), [props.today, props.dailyMinutes, props.topics, props.attempts, props.revisions, props.tasks]);
+    prerequisites: props.prerequisites,
+  }), [props.today, props.dailyMinutes, props.topics, props.attempts, props.revisions, props.tasks, props.prerequisites]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -41,7 +43,7 @@ export default function StudyMentor(props: Props) {
   const context = useMemo(() => ({
     examYear: props.examYear,
     syllabusVersion: props.syllabusVersion,
-    dailyAvailableMinutes: props.dailyMinutes,
+    dailyAvailableMinutes: diagnosis.availableMinutes,
     timezone: props.timezone,
     today: props.today,
     topicCount: props.topics.length,
@@ -61,7 +63,7 @@ export default function StudyMentor(props: Props) {
     recentStudyMinutes: props.studySessions.slice(0, 30).reduce((sum, item) => sum + item.durationMinutes, 0),
     proposedPlan: diagnosis.plan.map(item => ({ topic: topicName(item.topicId), minutes: item.minutes, reason: item.reason })),
     evidenceNote: "Only recent saved checked attempts, saved revision dates, and student-reported topic status are represented. This is not a mastery or exam-rank prediction.",
-  }), [props.examYear, props.syllabusVersion, props.dailyMinutes, props.timezone, props.today, props.topics.length, props.tasks, props.studySessions, diagnosis]);
+  }), [props.examYear, props.syllabusVersion, props.dailyMinutes, props.timezone, props.today, props.topics, props.tasks, props.studySessions, diagnosis]);
   async function sendMessage(event?: FormEvent, preset?: string) {
     event?.preventDefault();
     const text = (preset ?? draft).trim();
@@ -102,11 +104,11 @@ export default function StudyMentor(props: Props) {
 
       <section className="mentor-diagnosis" aria-labelledby="diagnosis-title">
         <div className="section-heading"><div><span className="eyebrow">PHASE 2 · LEARNING DIAGNOSIS</span><h2 id="diagnosis-title">What your recent activity suggests</h2></div><span className="section-count">{diagnosis.checkedAnswers} checked answers analysed</span></div>
-        <p className="section-help">This diagnosis uses up to 200 recent saved attempts, saved revision dates and your own syllabus status. Small samples are not treated as proof of mastery.</p>
+        <p className="section-help">This diagnosis uses up to 200 recent saved attempts, counts only the latest answer per question, and checks scheduled revision dates. Small samples are not treated as proof of mastery.</p>
         <div className="mentor-metrics">
           <article><span>WEAK TOPICS</span><strong>{diagnosis.weakTopics.length}</strong><small>At least 3 recent attempts and 2 incorrect answers</small></article>
           <article><span>REVISION DUE</span><strong>{diagnosis.dueTopics.length}</strong><small>Saved reviews due today or earlier</small></article>
-          <article><span>STUDY BUDGET</span><strong>{props.dailyMinutes} min</strong><small>Your current daily availability setting</small></article>
+          <article><span>AVAILABLE TODAY</span><strong>{diagnosis.availableMinutes} min</strong><small>After existing commitments and completed work</small></article>
         </div>
         <div className="mentor-evidence-list">
           {diagnosis.weakTopics.length ? diagnosis.weakTopics.slice(0, 4).map(item => (
@@ -121,7 +123,7 @@ export default function StudyMentor(props: Props) {
       </section>
 
       <section className="mentor-plan" aria-labelledby="adaptive-plan-title">
-        <div className="section-heading"><div><span className="eyebrow">PHASE 3 · ADAPTIVE NEXT STEPS</span><h2 id="adaptive-plan-title">A realistic next session plan</h2></div><span className="section-count">Up to {props.dailyMinutes} min</span></div>
+        <div className="section-heading"><div><span className="eyebrow">PHASE 3 · ADAPTIVE NEXT STEPS</span><h2 id="adaptive-plan-title">A realistic next session plan</h2></div><span className="section-count">Up to {diagnosis.availableMinutes} min</span></div>
         <p className="section-help">Priority order: due revision, repeated practice difficulty, continuing an active topic, then new coverage. Existing tasks are not duplicated. Nothing is saved until you choose to add it.</p>
         {diagnosis.plan.length ? <div className="mentor-plan-list">{diagnosis.plan.map((item, index) => (
           <article key={item.topicId}>

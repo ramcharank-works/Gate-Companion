@@ -27,7 +27,7 @@ The mentor is not a generic chatbot. It combines three separate capabilities:
 - AI answers are explicitly labelled as non-official and fallible.
 
 ### Phase 2 — evidence-based learning diagnosis
-- Uses up to 200 recent saved question attempts already loaded for the signed-in student.
+- Uses up to 200 recent saved question attempts already loaded for the signed-in student, deduplicating repeated attempts by question and keeping the latest answer.
 - Weak-topic signal requires at least three checked answers, at least two incorrect answers, and accuracy below 60%.
 - Shows exact numerator/denominator and observed accuracy; no unsupported mastery, rank, or readiness score.
 - Due revisions are identified from the student's timezone-aware due dates.
@@ -36,7 +36,7 @@ The mentor is not a generic chatbot. It combines three separate capabilities:
 
 ### Phase 3 — adaptive next steps
 - Priority order: due revision → repeated practice difficulty → continue a topic marked learning → start new coverage → retrieval check on topics marked studied.
-- Existing active same-day tasks prevent duplicate topic recommendations.
+- Existing same-day tasks prevent duplicate topic recommendations. Pending work and completed actual minutes reduce the remaining daily study budget; in-progress/paused work uses estimated remaining minutes. Reviewed prerequisite relationships can elevate unfinished foundations.
 - Generates at most three proposed actions.
 - Total proposed time never exceeds the student's configured daily budget (capped at 600 minutes for safety).
 - Leaves unallocated time rather than filling every minute.
