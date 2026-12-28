@@ -364,11 +364,16 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
         }
       }
     }
-    const { data: refreshedHistory, error: historyRefreshError } = await supabase.from("question_attempts")
+    let refreshedHistoryQuery = supabase.from("question_attempts")
       .select("id,question_id,response,is_correct,marks_awarded,max_marks,answered_at,assessment_questions!inner(prompt,topic_id,subtopic_id)")
       .eq("user_id", userId)
       .order("answered_at", { ascending: false })
       .limit(100);
+    if (topic) {
+      refreshedHistoryQuery = refreshedHistoryQuery.eq("assessment_questions.topic_id", topic.id);
+      if (topic.subtopic_id) refreshedHistoryQuery = refreshedHistoryQuery.eq("assessment_questions.subtopic_id", topic.subtopic_id);
+    }
+    const { data: refreshedHistory, error: historyRefreshError } = await refreshedHistoryQuery;
     if (historyRefreshError) setError("Your attempt was submitted, but recent history could not refresh. Reopen Practice Centre to reload it.");
     else setAttemptHistory((refreshedHistory ?? []) as unknown as AttemptHistory[]);
     setFinished(true);
