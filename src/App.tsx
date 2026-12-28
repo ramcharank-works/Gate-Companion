@@ -868,7 +868,7 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
         </section>
       ) : checkingSession ? (
         <section className="auth-panel"><p className="muted">Checking your session…</p></section>
-      ) : session && (!profile || !profile.branch_id || profile.exam_year == null || profile.daily_available_minutes == null) ? (
+      ) : session && mode !== "update-password" && (!profile || !profile.branch_id || profile.exam_year == null || profile.daily_available_minutes == null) ? (
         <section className="onboarding-panel">
           <span className="eyebrow"><span className="status-dot" /> YOUR PREPARATION STARTS HERE</span>
           <h1>Let's set up<br /><span>your GATE plan.</span></h1>
