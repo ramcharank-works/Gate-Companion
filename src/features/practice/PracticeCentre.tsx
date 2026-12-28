@@ -367,6 +367,13 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
         }
       }
     }
+    const { data: refreshedHistory, error: historyRefreshError } = await supabase.from("question_attempts")
+      .select("id,question_id,response,is_correct,marks_awarded,max_marks,answered_at,assessment_questions!inner(prompt,topic_id,subtopic_id)")
+      .eq("user_id", userId)
+      .order("answered_at", { ascending: false })
+      .limit(100);
+    if (historyRefreshError) setError("Your attempt was submitted, but recent history could not refresh. Reopen Practice Centre to reload it.");
+    else setAttemptHistory((refreshedHistory ?? []) as unknown as AttemptHistory[]);
     setFinished(true);
     setAttemptId(null);
     setStartedAt(null);
@@ -420,7 +427,7 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
       </section>}
       {loading ? <p className="muted">Loading reviewed checks…</p> : error && <p className="form-message error-message" role="alert">{error}</p>}
       {finished ? (
-        <div className="practice-result"><strong>{score.toFixed(2)} / {questions.reduce((total, question) => total + Number(question.marks ?? 1), 0).toFixed(2)} marks</strong><p>Official GATE marking is applied to each checked answer, including MCQ negative marks. This is practice evidence, not a definitive mastery score.</p><button className="secondary-button" type="button" onClick={()=>{setFinished(false);setAttemptId(null);setQuestionIndex(0);setEvaluation(null);setScore(0);setResponsesByQuestion({});setEvaluationsByQuestion({});setAnsweredQuestionIds([]);setResponse("");setMultiResponse([]);}}>Try again</button></div>
+        <div className="practice-result"><strong>{score.toFixed(2)} / {practiceQuestions.reduce((total, question) => total + Number(question.marks ?? 1), 0).toFixed(2)} marks</strong><p>Official GATE marking is applied to each checked answer, including MCQ negative marks. This is practice evidence, not a definitive mastery score.</p><button className="secondary-button" type="button" onClick={()=>{setFinished(false);setAttemptId(null);setQuestionIndex(0);setEvaluation(null);setScore(0);setResponsesByQuestion({});setEvaluationsByQuestion({});setAnsweredQuestionIds([]);setResponse("");setMultiResponse([]);}}>Try again</button></div>
       ) : questions.length === 0 && !loading ? (
         <div className="practice-empty">
           <h3>No in-app question set is published yet</h3>
