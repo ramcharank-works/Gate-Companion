@@ -63,7 +63,7 @@ A resource row is not the same as a complete lesson. Students need a clear, chec
 
 ### 3. Practice needs a stronger exam-preparation loop
 
-The Practice Centre now includes focused sets for all published questions, the student's bookmarked questions, and questions whose latest saved answer was incorrect. A later correct answer clears that question from the mistake queue. The selection logic has dedicated automated tests. The queue is based on the most recent 100 attempts loaded for the current practice scope, so it is a focused recent-review aid rather than a permanent archive.
+The Practice Centre now includes focused sets for all published questions, the student's bookmarked questions, and questions whose latest saved answer was incorrect. A later correct answer clears that question from the mistake queue. The selection logic has dedicated automated tests. The queue is based on the most recent 100 attempts loaded for the current practice scope, so it is a focused recent-review aid rather than a permanent archive. The exact question set is frozen when an attempt starts, so refreshing the mistake queue after submission cannot change that attempt's navigation or score denominator.
 
 The current Practice Centre also supports reviewed quick checks, saved attempts, answer feedback, bookmarks and official paper references. The live content snapshot reports 640 published original practice questions; these are not 640 official PYQs. The official GATE 2026 answer-entry records mentioned in the verification report remain drafts.
 
