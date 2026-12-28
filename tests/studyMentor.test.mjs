@@ -79,3 +79,8 @@ test("orphan attempts outside the current syllabus are ignored", () => {
   const result = buildStudyDiagnosis({ ...base, attempts: [attempt("q1","removed",false,"2026-12-28")] });
   assert.equal(result.checkedAnswers, 0);
 });
+
+test("one suggested study session never exceeds 60 minutes", () => {
+  const result = buildStudyDiagnosis({ ...base, dailyMinutes: 600 });
+  assert.ok(result.plan.every(item => item.minutes <= 60));
+});

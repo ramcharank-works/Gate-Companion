@@ -22,7 +22,7 @@ The mentor is not a generic chatbot. It combines three separate capabilities:
 - Cross-origin request rejection when an Origin header is present.
 - Strict message-role/length/count validation; no client-supplied system messages.
 - Model output capped at 700 tokens; conversation context limited to eight messages.
-- Default model: `nvidia/nemotron-3.5-lightning-free`, selected from the live AI Gateway model catalogue at implementation time. It is configurable with `AI_MENTOR_MODEL`.
+- AI model selection is intentionally unset. The free NVIDIA trial model was rejected for student production use because its provider may retain prompts and outputs for product improvement and its listing warns against production use. An OpenAI model must be selected explicitly after cost, data handling and guardian-consent review.
 - No student chat transcript is written to Supabase.
 - AI answers are explicitly labelled as non-official and fallible.
 
@@ -45,26 +45,29 @@ The mentor is not a generic chatbot. It combines three separate capabilities:
 ## Security and privacy design
 - No service-role key is used by the new route.
 - The route verifies the bearer token with Supabase Auth and calls the quota RPC with the same student token; Row Level Security and `auth.uid()` scope the quota counter.
-- The quota table has RLS enabled and no direct browser-role table privileges.
+- The quota and guardian-consent tables have RLS enabled and no direct browser-role table privileges.
 - The quota RPC is security-definer, has a fixed search path, checks `auth.uid()`, and allows at most 12 requests per account per UTC day.
+- A separate security-definer RPC checks for a verified guardian-consent record for the signed-in student. No consent records or verification flow are created by this implementation; the AI route stays blocked until a trusted guardian-verification process exists.
 - Only aggregate usage counters are stored. No prompts, answers, chat history or AI-generated learning profile are persisted.
 - The AI route only returns text; it cannot mutate syllabus, topic progress, question attempts, revision records or study plans.
-- The supplied learning snapshot is field-whitelisted, length-bounded and explicitly treated as untrusted context by the model prompt.
-- Related resource lookup uses the student JWT and existing published-resource read policy; it uses no service-role key. Only HTTPS links from published rows are returned.
+- No student profile, syllabus progress, practice attempts, revision history or planner data is sent to the AI provider. Only short conversation text is sent after activation and consent checks.
+- Email and phone-number patterns are rejected before sending; the interface also warns students not to include private information.
 - The user can continue using all non-AI learning tools when AI is unavailable.
 
 ## Model and cost policy
-- The default catalogue model is the zero-token-price free-tier NVIDIA Nemotron model, but provider availability and per-model rate limits can change. The Vercel deployment authenticates with project OIDC; local non-Vercel development requires a server-only gateway key.
+- No AI model is configured by default. The server accepts only an explicitly selected `openai/*` model after review.
+- The free NVIDIA trial model was rejected because its provider may retain prompts and responses for product improvement and its model page warns against production use. The Vercel deployment authenticates with project OIDC; local non-Vercel development requires a server-only gateway key.
 - Vercel AI Gateway documentation currently describes a free-credit tier and lower per-model rate limits; non-free models require paid credits. The app does not silently switch to a paid model.
 - Model changes require an explicit server environment setting; no premium fallback is configured.
 - The account quota is a second application-level guard, not a substitute for a Vercel Gateway project budget.
 - Never put `AI_GATEWAY_API_KEY` in a `VITE_*` variable or browser code.
 
 ## Required environment configuration
-Set these as Vercel project environment variables for Preview first:
+AI is deliberately disabled in Preview and Production. Do not set the enable flags until a real guardian-verification flow, privacy notice and provider review are complete. When those gates are satisfied, set these as Vercel project environment variables:
 - `SUPABASE_URL`: existing Supabase project URL.
 - `SUPABASE_ANON_KEY`: existing public anon/publishable key (not service role).
-- `AI_MENTOR_MODEL`: optional; default is `nvidia/nemotron-3.5-lightning-free`.
+- `AI_MENTOR_MODEL`: required, explicit `openai/*` model selection after pricing and provider data controls are reviewed.
+- `AI_MENTOR_ENABLED=true` and `AI_MENTOR_GUARDIAN_CONSENT_READY=true`: must remain false until the full consent workflow is implemented and verified.
 
 On Vercel, the route uses the platform-provided `x-vercel-oidc-token` header to authenticate with AI Gateway, so a long-lived gateway API key is not required. For local development outside Vercel, set `AI_GATEWAY_API_KEY` as a server-only secret. The existing frontend still uses `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`; the server Supabase variables are separate runtime settings populated with the same public project URL/anon key.
 
@@ -98,14 +101,16 @@ The server performs a best-effort lookup of up to eight published learning-resou
 
 ## Remaining activation and validation gates
 These are external configuration or live integration gates, not hidden completed work:
-1. Apply the quota migration to the intended Supabase environment after reviewing it.
-2. Add server-only environment variables to Vercel Preview.
-3. Confirm a free-tier AI Gateway request succeeds without switching to a paid model.
-4. Verify invalid/expired auth, quota exhaustion, rate-limit responses and provider failure in Preview.
-5. Verify that no chat text is persisted and that one account cannot consume another account's quota.
-6. Run authenticated browser journeys on phone and desktop, including the existing planner/task flows.
-7. Review generated explanations against human-checked GATE CS reference material before broad student release.
+1. Apply the quota and consent-schema migration to a dedicated non-production Supabase environment after review.
+2. Implement and independently verify the parent/guardian permission flow; create consent records only through a trusted server-side verification process.
+3. Review OpenAI API terms, data controls, age-appropriate safeguards, privacy notice and applicable Indian child-protection/privacy requirements.
+4. Choose an explicitly priced OpenAI model and configure a spend budget; do not use free trial models that retain prompts for model improvement.
+5. Set the two server activation flags only after steps 1–4 are complete.
+6. Verify invalid/expired auth, consent denial, quota exhaustion, rate-limit responses and provider failure in Preview.
+7. Verify that no student progress data or chat transcript is persisted and that one account cannot consume another account's quota.
+8. Run authenticated browser journeys on phone and desktop, including the existing planner/task flows.
+9. Review generated explanations against human-checked GATE CS reference material before broad student release.
 
 ## Release decision
 
-**Not production-ready yet.** The integrated code path is prepared for Preview, but AI cannot respond until the quota migration and server environment are configured. No production deployment, production configuration change, live database migration, or student-record mutation is performed by this implementation pass.
+**Not production-ready yet.** The tutor UI and server route are present but deliberately locked. AI cannot respond until the consent schema, a real guardian-verification workflow, provider privacy review and explicit server activation are completed. The diagnosis and adaptive planner work locally without AI. No production deployment, production configuration change, live database migration, or student-record mutation is performed by this implementation pass.

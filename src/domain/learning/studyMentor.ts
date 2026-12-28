@@ -84,7 +84,7 @@ export function buildStudyDiagnosis(input: MentorInputs): StudyDiagnosis {
   const dailyTarget = clamp(Math.floor(input.dailyMinutes || 0), 0, 600);
   const availableMinutes = Math.max(0, dailyTarget - committedMinutes);
   const selected = nextActions.slice(0, Math.min(3, nextActions.length));
-  const perAction = selected.length ? Math.max(5, Math.floor((availableMinutes / selected.length) / 5) * 5) : 0;
+  const perAction = selected.length ? Math.min(60, Math.max(5, Math.floor((availableMinutes / selected.length) / 5) * 5)) : 0;
   let remainingMinutes = availableMinutes;
   const plan: AdaptiveStudyAction[] = [];
   for (const item of selected) {

@@ -1105,3 +1105,8 @@ input::placeholder, textarea::placeholder { color: #78838f; opacity: 1; }
 .mentor-compose small,.mentor-disclaimer{font-size:9px;color:var(--muted);line-height:1.6}
 .mentor-disclaimer{margin:12px 0 0}
 @media(max-width:650px){.mentor-metrics{grid-template-columns:1fr}.mentor-evidence-list>article{grid-template-columns:1fr auto}.mentor-evidence-list>article>div{grid-column:1/-1}.mentor-plan-list>article{grid-template-columns:25px minmax(0,1fr)}.mentor-plan-actions{grid-column:2}.mentor-message{max-width:100%}}
+
+.mentor-ai-locked{display:grid;gap:10px;padding:18px;border:1px solid #ffffff24;border-radius:10px;background:#ffffff08}
+.mentor-ai-locked strong{font-size:13px;color:var(--accent)}
+.mentor-ai-locked p{font-size:11px;line-height:1.7;color:#d5ddeb;margin:0}
+.mentor-ai-locked small{font-size:9px;line-height:1.6;color:var(--muted)}
