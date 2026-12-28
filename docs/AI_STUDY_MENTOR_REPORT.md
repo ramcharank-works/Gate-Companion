@@ -95,7 +95,11 @@ The migration adds an account-scoped usage counter and a private guardian-consen
 
 ## Automated checks
 
-The mentor domain suite covers latest-answer deduplication, weak-topic thresholds, due-revision priority, completed-revision exclusion, duplicate-task avoidance, time-budget commitments, completed actual minutes, 60-minute session caps, prerequisite ordering, and syllabus orphan handling. Full repository build results are tracked separately in CI.
+Latest verified CI run: **82/82 tests passed, 0 failed**. TypeScript project build and Vite production build passed. The Vercel Preview deployment for this branch reached **READY**: https://gate-companion-git-v2-reliability-pass-ramcharank-works.vercel.app/.
+
+The mentor domain suite covers latest-answer deduplication, weak-topic thresholds, due-revision priority, completed-revision exclusion, duplicate-task avoidance, time-budget commitments, completed actual minutes, 60-minute session caps, prerequisite ordering, and syllabus orphan handling.
+
+A protected Preview URL could not be inspected through the public web fetcher, so a real authenticated browser journey, student onboarding/persistence, cross-account RLS isolation, and guardian-consent workflow remain unverified. The Preview deployment being READY is a build/deployment result, not proof of those user journeys.
 
 ## Remaining release gates
 
