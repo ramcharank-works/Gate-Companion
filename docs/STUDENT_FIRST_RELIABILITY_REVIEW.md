@@ -57,7 +57,9 @@ The 28 December 2026 verification snapshot reports 44 published resource rows, 1
 
 A resource row is not the same as a complete lesson. Students need a clear, checked explanation or course for the topic they are studying, not a long list of repeated generic links.
 
-**Needed:** build a verified resource catalogue topic by topic. Each entry should have a working URL, source/owner, language, free/paid status, coverage scope, last-checked date and a short explanation of what the student will learn. Prioritise foundational and frequently used GATE CSE topics. Never label supplementary material as complete topic coverage.
+**Change prepared in this pass:** a reviewable Supabase migration maps eight verified free MIT OpenCourseWare/NPTEL courses to 90 official GATE CS topic nodes. A read-only database check confirmed all 90 topic IDs exist and are in official GATE scope; 22 topic-resource pairs already exist and will be re-verified/upgraded, while 68 missing pairs will be inserted. The MIT algorithms course remains explicitly supplementary; the other mapped courses are labelled direct support only for their stated overlap. A companion SQL test checks that all 90 mappings are published, correctly scoped, non-duplicated and attached to official topics.
+
+**Important:** this migration has been added to the reliability branch but has NOT been applied to the live Supabase database. The existing 44 resource rows and all student data remain unchanged until the migration is reviewed and applied. Continue expanding the catalogue topic by topic, with a working URL, source/owner, language, free/paid status, coverage scope, last-checked date and a short explanation of what the student will learn. Never label supplementary material as complete topic coverage.
 
 ### 3. Practice needs a stronger exam-preparation loop
 
