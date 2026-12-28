@@ -11,7 +11,7 @@ import { buildSevenDayPlan } from "./domain/planning/sevenDayPlan";
 import { transitionTask } from "./domain/planning/taskLifecycle";
 import { FOCUS_SESSION_SECONDS, getElapsedFocusSeconds, getRecordableFocusMinutes, getRemainingFocusSeconds } from "./domain/learning/focusTimer";
 
-type AuthMode = "login" | "signup" | "reset";
+type AuthMode = "login" | "signup" | "reset" | "update-password";
 type TopicStatus = "not_started" | "learning" | "completed";
 type Topic = { id: string; name: string; description: string | null; sort_order: number; status: TopicStatus; confidence: number | null; code?: string | null; parent_id?: string | null; node_type?: "topic" | "subtopic"; subtopics?: Topic[]; subtopic_id?: string | null; questionCount?: number };
 type Subject = { id: string; name: string; sort_order: number; topics: Topic[] };
@@ -97,8 +97,14 @@ export default function App() {
       setSession(data.session);
       setCheckingSession(false);
     });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
       setSession(nextSession);
+      if (event === "PASSWORD_RECOVERY") {
+        setMode("update-password");
+        setPassword("");
+        setError("");
+        setMessage("");
+      }
     });
     return () => {
       alive = false;
@@ -292,7 +298,14 @@ export default function App() {
     setError("");
     setMessage("");
     try {
-      if (mode === "signup") {
+      if (mode === "update-password") {
+        if (password.length < 8) throw new Error("Use at least 8 characters for your new password.");
+        const { error: updateError } = await supabase.auth.updateUser({ password });
+        if (updateError) throw updateError;
+        setPassword("");
+        setMode("login");
+        setMessage("Your password has been updated. You can continue your preparation.");
+      } else if (mode === "signup") {
         const { data, error: authError } = await supabase.auth.signUp({
           email: email.trim(),
           password,
@@ -832,8 +845,8 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
   const overBudgetDays=useMemo(()=>{const totals=new Map<string,number>();for(const task of tasks){if(task.status==="cancelled")continue;totals.set(task.scheduled_date,(totals.get(task.scheduled_date)??0)+(task.estimated_minutes??0));}return [...totals.entries()].filter(([,minutes])=>minutes>dailyBudget).sort(([a],[b])=>a.localeCompare(b));},[tasks,dailyBudget]);
   const completedMinutes=todayTasks.reduce((n,t)=>n+(t.actual_minutes??0),0);
   const dailyPercent=plannedMinutes?Math.min(100,Math.round(completedMinutes/plannedMinutes*100)):0;
-  const title = mode === "signup" ? "Create your account" : mode === "reset" ? "Reset your password" : "Welcome back";
-  const submitLabel = mode === "signup" ? "Create account" : mode === "reset" ? "Send reset link" : "Sign in";
+  const title = mode === "signup" ? "Create your account" : mode === "reset" ? "Reset your password" : mode === "update-password" ? "Choose a new password" : "Welcome back";
+  const submitLabel = mode === "signup" ? "Create account" : mode === "reset" ? "Send reset link" : mode === "update-password" ? "Update password" : "Sign in";
 
   return (
     <main className="app-shell">
@@ -887,7 +900,7 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
             <button className="primary-button" type="submit" disabled={savingProfile || branches.length === 0}>{savingProfile ? "Saving your setup…" : "Build my preparation space"}</button>
           </form>
         </section>
-      ) : session ? (
+      ) : session && mode !== "update-password" ? (
         <section className="dashboard-panel" id="overview" data-active-page={activePage}>
           <nav className="workspace-nav" aria-label="Preparation pages">
             {([
@@ -1049,11 +1062,11 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
             <div className="auth-points"><span>01 · Know your syllabus</span><span>02 · Plan your preparation</span><span>03 · Track real progress</span></div>
           </div>
           <div className="auth-panel">
-            <div className="auth-panel-heading"><span className="eyebrow">STUDENT ACCOUNT</span><h2>{title}</h2><p>{mode === "signup" ? "Start building a preparation routine that works for you." : mode === "reset" ? "Enter your account email and we'll send a reset link." : "Continue your preparation from where you left off."}</p></div>
+            <div className="auth-panel-heading"><span className="eyebrow">STUDENT ACCOUNT</span><h2>{title}</h2><p>{mode === "signup" ? "Start building a preparation routine that works for you." : mode === "reset" ? "Enter your account email and we'll send a reset link." : mode === "update-password" ? "Choose a new password for your Gate Companion account." : "Continue your preparation from where you left off."}</p></div>
             <form onSubmit={handleSubmit} className="auth-form">
               {mode === "signup" && <label><span>Your name</span><input autoComplete="name" value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder="Enter your name" required maxLength={80} /></label>}
-              <label><span>Email address</span><input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required /></label>
-              {mode !== "reset" && <label><span>Password</span><input type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" minLength={8} required /></label>}
+              {mode !== "update-password" && <label><span>Email address</span><input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required /></label>}
+              {mode !== "reset" && <label><span>{mode === "update-password" ? "New password" : "Password"}</span><input type="password" autoComplete={mode === "signup" || mode === "update-password" ? "new-password" : "current-password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" minLength={8} required /></label>}
               {error && <p className="form-message error-message" role="alert">{error}</p>}
               {message && <p className="form-message success-message" role="status">{message}</p>}
               <button className="primary-button" type="submit" disabled={busy}>{busy ? "Please wait…" : submitLabel}</button>
