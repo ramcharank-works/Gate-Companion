@@ -320,7 +320,7 @@ export default function App() {
         if (authError) throw authError;
         setMessage("Signed in successfully.");
       } else {
-        const { error: authError } = await supabase.auth.resetPasswordForEmail(email.trim());
+        const { error: authError } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin });
         if (authError) throw authError;
         setMessage("If an account exists for that email, a password-reset link has been sent.");
       }
