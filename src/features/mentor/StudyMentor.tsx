@@ -1,8 +1,9 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { buildStudyDiagnosis, type MentorAttempt, type MentorPrerequisite, type MentorRevision, type MentorTask, type MentorTopic } from "../../domain/learning/studyMentor";
 
-type Message = { role: "user" | "assistant"; content: string; sources?: { title: string; url: string; provider?: string; topicName?: string; coverageScope?: string }[] };
+type Message = { role: "user" | "assistant"; content: string };
 type Props = {
+  aiEnabled: boolean;
   accessToken: string;
   examYear: number;
   syllabusVersion: string;
@@ -67,7 +68,7 @@ export default function StudyMentor(props: Props) {
   async function sendMessage(event?: FormEvent, preset?: string) {
     event?.preventDefault();
     const text = (preset ?? draft).trim();
-    if (!text || busy) return;
+    if (!text || busy || !props.aiEnabled) return;
     const nextMessages = [...messages, { role: "user" as const, content: text }].slice(-10);
     setMessages(nextMessages);
     setDraft("");
@@ -77,7 +78,7 @@ export default function StudyMentor(props: Props) {
       const response = await fetch("/api/mentor", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${props.accessToken}` },
-        body: JSON.stringify({ mode, messages: nextMessages.slice(-8), context }),
+        body: JSON.stringify({ mode, messages: nextMessages.slice(-8) }),
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
@@ -86,8 +87,7 @@ export default function StudyMentor(props: Props) {
         return;
       }
       if (typeof payload.reply !== "string" || !payload.reply.trim()) throw new Error("The mentor returned an empty response. Please try again.");
-      const sources = Array.isArray(payload.sources) ? payload.sources.filter((source: unknown) => source && typeof source === "object" && typeof (source as { title?: unknown }).title === "string" && typeof (source as { url?: unknown }).url === "string" && (source as { url: string }).url.startsWith("https://")).slice(0, 6) : [];
-      setMessages(current => [...current, { role: "assistant" as const, content: payload.reply.slice(0, 7000), sources }].slice(-12));
+      setMessages(current => [...current, { role: "assistant" as const, content: payload.reply.slice(0, 7000) }].slice(-12));
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Connection failed. Please try again.");
     } finally {
@@ -139,15 +139,20 @@ export default function StudyMentor(props: Props) {
       </section>
 
       <section className="mentor-chat" aria-labelledby="mentor-chat-title">
-        <div className="section-heading"><div><span className="eyebrow">PHASE 1 · AI CONCEPT TUTOR</span><h2 id="mentor-chat-title">Ask your mentor</h2></div><span className="section-count">Private session · Not saved</span></div>
+        <div className="section-heading"><div><span className="eyebrow">PHASE 1 · AI CONCEPT TUTOR</span><h2 id="mentor-chat-title">Ask your mentor</h2></div><span className="section-count">{props.aiEnabled ? "External AI · Not saved in Gate Companion" : "AI tutor locked · Privacy setup pending"}</span></div>
         <p className="section-help">Ask for a beginner-friendly explanation, a worked example, a misconception check or a guided study session. The mentor receives a limited learning snapshot and can surface reviewed resource links, not your account credentials or chat history.</p>
+        {!props.aiEnabled ? <div className="mentor-ai-locked" role="status">
+          <strong>AI tutor is safely locked for now.</strong>
+          <p>The learning diagnosis and adaptive planner above work locally. External AI will only be enabled after a verified parent/guardian permission process, an approved provider privacy configuration and per-student consent checks are in place.</p>
+          <small>No study progress, practice history or student profile is sent to an AI provider by this mentor.</small>
+        </div> : <>
         <div className="mentor-mode-switch" role="group" aria-label="Mentor mode">
           <button type="button" className={mode === "tutor" ? "active" : ""} onClick={() => setMode("tutor")}>Teach me</button>
           <button type="button" className={mode === "diagnose" ? "active" : ""} onClick={() => setMode("diagnose")}>Analyse my progress</button>
           <button type="button" className={mode === "plan" ? "active" : ""} onClick={() => setMode("plan")}>Plan my study</button>
         </div>
         <div className="mentor-chat-window" aria-live="polite">
-          {messages.length === 0 ? <div className="mentor-chat-welcome"><span className="mentor-spark">✳</span><strong>Let's make a difficult topic clearer.</strong><p>Try one of these starting points:</p><div className="mentor-quick-prompts">{quickPrompts.map(prompt => <button type="button" key={prompt} disabled={busy} onClick={() => void sendMessage(undefined, prompt)}>{prompt}</button>)}</div></div> : messages.map((message, index) => <article className={`mentor-message ${message.role}`} key={index}><span>{message.role === "assistant" ? "MENTOR" : "YOU"}</span><p>{message.content}</p>{message.sources?.length ? <div className="mentor-message-sources"><strong>Related reviewed resources</strong>{message.sources.map(source => <a key={source.url} href={source.url} target="_blank" rel="noreferrer"><span>{source.title}</span><small>{source.provider ?? source.topicName ?? "Learning resource"}{source.coverageScope === "supplementary" ? " · Additional learning" : " · Topic support"}</small></a>)}</div> : null}</article>)}
+          {messages.length === 0 ? <div className="mentor-chat-welcome"><span className="mentor-spark">✳</span><strong>Let's make a difficult topic clearer.</strong><p>Try one of these starting points:</p><div className="mentor-quick-prompts">{quickPrompts.map(prompt => <button type="button" key={prompt} disabled={busy} onClick={() => void sendMessage(undefined, prompt)}>{prompt}</button>)}</div></div> : messages.map((message, index) => <article className={`mentor-message ${message.role}`} key={index}><span>{message.role === "assistant" ? "MENTOR" : "YOU"}</span><p>{message.content}</p></article>)}
           {busy && <div className="mentor-thinking" role="status">Thinking through your question…</div>}
         </div>
         {notice && <p className="form-message error-message" role="alert">{notice}</p>}
@@ -156,7 +161,8 @@ export default function StudyMentor(props: Props) {
           <textarea id="mentor-question" value={draft} onChange={event => setDraft(event.target.value)} maxLength={1600} rows={3} placeholder="e.g. Explain deadlock detection with a small example…" disabled={busy} />
           <div><small>{draft.length}/1600 · Avoid sharing personal or account information.</small><button type="submit" className="primary-button" disabled={busy || !draft.trim()}>{busy ? "Thinking…" : "Ask mentor"}</button></div>
         </form>
-        <p className="mentor-disclaimer">AI can make mistakes. Verify important formulas, definitions and exam claims against reviewed learning resources and official GATE material. AI explanations are not official GATE answers.</p>
+        <p className="mentor-disclaimer">Your question is sent to an external AI provider. Standard OpenAI API abuse-monitoring logs may retain prompts and responses for up to 30 days; API content is not used to train models by default. Do not include your name, contact details, account information or other private data. Parent/guardian permission is required for users under 18.</p>
+        </>}
       </section>
     </section>
   );

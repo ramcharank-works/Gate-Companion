@@ -922,6 +922,7 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
           <div className="page-view" data-page="mentor">
             <Suspense fallback={<p className="muted">Loading your study mentor…</p>}>
               <StudyMentor
+                aiEnabled={import.meta.env.VITE_AI_MENTOR_ENABLED === "true"}
                 accessToken={session.access_token}
                 examYear={profile?.exam_year ?? 2029}
                 syllabusVersion={syllabusVersionLabel ?? "Published syllabus"}

@@ -5,6 +5,7 @@ declare
   v_function boolean;
   v_anon_execute boolean;
   v_authenticated_execute boolean;
+  v_consent_function boolean;
 begin
   select c.relrowsecurity into v_rls
   from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -22,8 +23,15 @@ begin
   select has_function_privilege('authenticated', 'public.consume_ai_mentor_quota()', 'EXECUTE') into v_authenticated_execute;
   if v_anon_execute then raise exception 'Anonymous role must not execute quota RPC'; end if;
   if not v_authenticated_execute then raise exception 'Authenticated role must execute quota RPC'; end if;
-  if has_table_privilege('authenticated', 'public.ai_mentor_usage', 'SELECT,INSERT,UPDATE,DELETE') then
+  select exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='has_verified_ai_mentor_guardian_consent' and pg_get_function_identity_arguments(p.oid)='') into v_consent_function;
+  if not v_consent_function then raise exception 'Guardian consent RPC is missing'; end if;
+  if has_function_privilege('anon','public.has_verified_ai_mentor_guardian_consent()','EXECUTE') then raise exception 'Anonymous role must not execute guardian consent RPC'; end if;
+  if not has_function_privilege('authenticated','public.has_verified_ai_mentor_guardian_consent()','EXECUTE') then raise exception 'Authenticated role must execute guardian consent RPC'; end if;
+  if has_table_privilege('authenticated', 'public.ai_mentor_usage', 'SELECT') or has_table_privilege('authenticated', 'public.ai_mentor_usage', 'INSERT') or has_table_privilege('authenticated', 'public.ai_mentor_usage', 'UPDATE') or has_table_privilege('authenticated', 'public.ai_mentor_usage', 'DELETE') then
     raise exception 'Authenticated clients must not directly access usage counters';
+  end if;
+  if has_table_privilege('authenticated', 'public.ai_mentor_guardian_consents', 'SELECT') or has_table_privilege('authenticated', 'public.ai_mentor_guardian_consents', 'INSERT') or has_table_privilege('authenticated', 'public.ai_mentor_guardian_consents', 'UPDATE') or has_table_privilege('authenticated', 'public.ai_mentor_guardian_consents', 'DELETE') then
+    raise exception 'Authenticated clients must not directly access guardian consent records';
   end if;
 end;
 $$;
