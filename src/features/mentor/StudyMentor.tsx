@@ -41,30 +41,6 @@ export default function StudyMentor(props: Props) {
   const [mode, setMode] = useState<"tutor" | "diagnose" | "plan">("tutor");
   const [notice, setNotice] = useState("");
   const topicName = (id: string) => props.topics.find(topic => topic.id === id)?.name ?? "Syllabus topic";
-  const context = useMemo(() => ({
-    examYear: props.examYear,
-    syllabusVersion: props.syllabusVersion,
-    dailyAvailableMinutes: diagnosis.availableMinutes,
-    timezone: props.timezone,
-    today: props.today,
-    topicCount: props.topics.length,
-    topicCatalog: props.topics.slice(0, 50).map(topic => ({ id: topic.id, name: topic.name, subject: topic.subjectName })),
-    topics: diagnosis.nextActions.slice(0, 12).map(item => ({
-      id: item.topic.id, name: item.topic.name, subject: item.topic.subjectName, status: item.topic.status,
-      confidence: item.topic.confidence, recentCheckedAnswers: item.attempts,
-      recentCorrectAnswers: item.correct, accuracy: item.accuracy,
-      revisionDue: item.dueRevision, recommendationReason: item.reason,
-    })),
-    weakTopics: diagnosis.weakTopics.slice(0, 8).map(item => ({
-      name: item.topic.name, subject: item.topic.subjectName,
-      correct: item.correct, attempts: item.attempts, accuracy: item.accuracy,
-    })),
-    dueRevisions: diagnosis.dueTopics.slice(0, 8).map(item => item.topic.name),
-    recentTaskCount: props.tasks.slice(0, 10).length,
-    recentStudyMinutes: props.studySessions.slice(0, 30).reduce((sum, item) => sum + item.durationMinutes, 0),
-    proposedPlan: diagnosis.plan.map(item => ({ topic: topicName(item.topicId), minutes: item.minutes, reason: item.reason })),
-    evidenceNote: "Only recent saved checked attempts, saved revision dates, and student-reported topic status are represented. This is not a mastery or exam-rank prediction.",
-  }), [props.examYear, props.syllabusVersion, props.dailyMinutes, props.timezone, props.today, props.topics, props.tasks, props.studySessions, diagnosis]);
   async function sendMessage(event?: FormEvent, preset?: string) {
     event?.preventDefault();
     const text = (preset ?? draft).trim();
@@ -140,7 +116,7 @@ export default function StudyMentor(props: Props) {
 
       <section className="mentor-chat" aria-labelledby="mentor-chat-title">
         <div className="section-heading"><div><span className="eyebrow">PHASE 1 · AI CONCEPT TUTOR</span><h2 id="mentor-chat-title">Ask your mentor</h2></div><span className="section-count">{props.aiEnabled ? "External AI · Not saved in Gate Companion" : "AI tutor locked · Privacy setup pending"}</span></div>
-        <p className="section-help">Ask for a beginner-friendly explanation, a worked example, a misconception check or a guided study session. The mentor receives a limited learning snapshot and can surface reviewed resource links, not your account credentials or chat history.</p>
+        <p className="section-help">Ask for a beginner-friendly explanation, a worked example, a misconception check or a guided study session. The mentor can explain computer-science concepts. It does not send your saved progress, practice history or profile to the AI provider.</p>
         {!props.aiEnabled ? <div className="mentor-ai-locked" role="status">
           <strong>AI tutor is safely locked for now.</strong>
           <p>The learning diagnosis and adaptive planner above work locally. External AI will only be enabled after a verified parent/guardian permission process, an approved provider privacy configuration and per-student consent checks are in place.</p>
@@ -148,8 +124,8 @@ export default function StudyMentor(props: Props) {
         </div> : <>
         <div className="mentor-mode-switch" role="group" aria-label="Mentor mode">
           <button type="button" className={mode === "tutor" ? "active" : ""} onClick={() => setMode("tutor")}>Teach me</button>
-          <button type="button" className={mode === "diagnose" ? "active" : ""} onClick={() => setMode("diagnose")}>Analyse my progress</button>
-          <button type="button" className={mode === "plan" ? "active" : ""} onClick={() => setMode("plan")}>Plan my study</button>
+          <button type="button" className={mode === "diagnose" ? "active" : ""} onClick={() => setMode("diagnose")}>Review a question</button>
+          <button type="button" className={mode === "plan" ? "active" : ""} onClick={() => setMode("plan")}>Study strategy</button>
         </div>
         <div className="mentor-chat-window" aria-live="polite">
           {messages.length === 0 ? <div className="mentor-chat-welcome"><span className="mentor-spark">✳</span><strong>Let's make a difficult topic clearer.</strong><p>Try one of these starting points:</p><div className="mentor-quick-prompts">{quickPrompts.map(prompt => <button type="button" key={prompt} disabled={busy} onClick={() => void sendMessage(undefined, prompt)}>{prompt}</button>)}</div></div> : messages.map((message, index) => <article className={`mentor-message ${message.role}`} key={index}><span>{message.role === "assistant" ? "MENTOR" : "YOU"}</span><p>{message.content}</p></article>)}
