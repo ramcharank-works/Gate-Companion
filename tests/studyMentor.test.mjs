@@ -17,7 +17,7 @@ test("weak-topic signal uses unique checked questions and reports sample size", 
   assert.equal(result.weakTopics[0].accuracy, 1 / 3);
 });
 test("repeat attempts on one question count only its latest answer", () => {
-  const result = buildStudyDiagnosis({ ...base, attempts: [attempt("q1","os",false,"2026-12-28"),attempt("q1","os",true,"2026-12-27"),attempt("q2","os",false,"2026-12-26"),attempt("q3","os",false,"2026-12-25")] });
+  const result = buildStudyDiagnosis({ ...base, attempts: [attempt("q1","os",true,"2026-12-28"),attempt("q1","os",false,"2026-12-27"),attempt("q2","os",false,"2026-12-26"),attempt("q3","os",true,"2026-12-25")] });
   assert.equal(result.checkedAnswers, 3);
   assert.equal(result.weakTopics.length, 0);
 });
