@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import { getPyqReferences } from "./pyqReferences";
+import { buildPracticeReviewSets } from "../../domain/practice/practiceReviewSets";
 
 type Topic = { id: string; name: string; description: string | null; sort_order: number; status:"not_started"|"learning"|"completed"; confidence:number|null; subtopic_id?: string | null };
 type QuestionOption = string | { label?: string; value: string };
@@ -192,12 +193,8 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
     };
   }, [attemptId, active, startedAt]);
 
-  const latestAttemptByQuestion = new Map<string, AttemptHistory>();
-  for (const item of [...attemptHistory].sort((a, b) => b.answered_at.localeCompare(a.answered_at))) {
-    if (!latestAttemptByQuestion.has(item.question_id)) latestAttemptByQuestion.set(item.question_id, item);
-  }
-  const incorrectQuestionIds = new Set([...latestAttemptByQuestion.values()].filter(item => !item.is_correct).map(item => item.question_id));
-  const practiceQuestions = questions.filter(question => reviewFilter === "incorrect" ? incorrectQuestionIds.has(question.id) : reviewFilter === "bookmarked" ? bookmarkedIds.includes(question.id) : true);
+  const reviewSets = buildPracticeReviewSets(questions, attemptHistory, bookmarkedIds);
+  const practiceQuestions = reviewFilter === "incorrect" ? reviewSets.incorrect : reviewFilter === "bookmarked" ? reviewSets.bookmarked : reviewSets.all;
   const currentQuestion = practiceQuestions[questionIndex];
   const topicPyqs = topic && !topic.subtopic_id ? getPyqReferences(topic.name) : [];
   const currentOptions = useMemo(() => (currentQuestion?.options ?? []).map(optionParts), [currentQuestion]);
@@ -439,7 +436,7 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
           <p>Questions shown here are reviewed and source-labelled. Each attempt is saved separately from topic coverage. Practice time counts only while this page is active and visible; it does not verify attention.</p>
           <div className="practice-question-tools" aria-label="Choose a practice set">
             <button className={reviewFilter === "all" ? "primary-button" : "secondary-button"} type="button" onClick={() => setReviewFilter("all")}>All questions ({questions.length})</button>
-            <button className={reviewFilter === "incorrect" ? "primary-button" : "secondary-button"} type="button" onClick={() => setReviewFilter("incorrect")}>Review mistakes ({incorrectQuestionIds.size})</button>
+            <button className={reviewFilter === "incorrect" ? "primary-button" : "secondary-button"} type="button" onClick={() => setReviewFilter("incorrect")}>Review mistakes ({reviewSets.incorrect.length})</button>
             <button className={reviewFilter === "bookmarked" ? "primary-button" : "secondary-button"} type="button" onClick={() => setReviewFilter("bookmarked")}>Bookmarked ({questions.filter(question => bookmarkedIds.includes(question.id)).length})</button>
           </div>
           {practiceQuestions.length === 0 && reviewFilter !== "all" ? <p className="muted" role="status">{reviewFilter === "incorrect" ? "No previously incorrect questions in this set. New mistakes will appear here after you check answers." : "No bookmarked questions in this set yet. Bookmark a question to save it for later."}</p> : null}
