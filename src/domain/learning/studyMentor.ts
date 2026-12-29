@@ -5,9 +5,9 @@ export interface MentorRevision { topicId: string; dueDate: string; reviewCount:
 export interface MentorTask { topicId: string | null; title: string; scheduledDate: string; status: string; estimatedMinutes: number | null; actualMinutes: number | null }
 export interface MentorPrerequisite { topicId: string; prerequisiteTopicId: string; relationshipType: "strong" | "recommended" }
 export interface MentorInputs { today: string; dailyMinutes: number; topics: MentorTopic[]; attempts: MentorAttempt[]; revisions: MentorRevision[]; tasks: MentorTask[]; prerequisites: MentorPrerequisite[] }
-export interface TopicEvidence { topic: MentorTopic; attempts: number; correct: number; accuracy: number | null; dueRevision: boolean; foundation: boolean; priority: number; reason: string }
+export interface TopicEvidence { topic: MentorTopic; attempts: number; correct: number; accuracy: number | null; questionEvidence: { questionId: string; isCorrect: boolean; answeredAt: string }[]; dueRevision: boolean; foundation: boolean; priority: number; reason: string }
 export interface AdaptiveStudyAction { topicId: string; title: string; minutes: number; reason: string }
-export interface StudyDiagnosis { evidenceWindow: number; checkedAnswers: number; weakTopics: TopicEvidence[]; dueTopics: TopicEvidence[]; nextActions: TopicEvidence[]; plan: AdaptiveStudyAction[]; committedMinutes: number; availableMinutes: number; remainingMinutes: number }
+export interface StudyDiagnosis { evidenceWindow: number; checkedAnswers: number; weakTopics: TopicEvidence[]; dueTopics: TopicEvidence[]; nextActions: TopicEvidence[]; plan: AdaptiveStudyAction[]; committedMinutes: number; availableMinutes: number; bufferMinutes: number; remainingMinutes: number }
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
 export function buildStudyDiagnosis(input: MentorInputs): StudyDiagnosis {
@@ -19,11 +19,12 @@ export function buildStudyDiagnosis(input: MentorInputs): StudyDiagnosis {
     const previous = latestByQuestion.get(key);
     if (!previous || Date.parse(attempt.answeredAt) > Date.parse(previous.answeredAt)) latestByQuestion.set(key, attempt);
   }
-  const attemptStats = new Map<string, { total: number; correct: number }>();
+  const attemptStats = new Map<string, { total: number; correct: number; questionEvidence: { questionId: string; isCorrect: boolean; answeredAt: string }[] }>();
   for (const attempt of latestByQuestion.values()) {
-    const stats = attemptStats.get(attempt.topicId) ?? { total: 0, correct: 0 };
+    const stats = attemptStats.get(attempt.topicId) ?? { total: 0, correct: 0, questionEvidence: [] };
     stats.total += 1;
     if (attempt.isCorrect) stats.correct += 1;
+    stats.questionEvidence.push({ questionId: attempt.questionId, isCorrect: attempt.isCorrect, answeredAt: attempt.answeredAt });
     attemptStats.set(attempt.topicId, stats);
   }
   const dueIds = new Set(input.revisions.filter(item => item.status === "scheduled" && item.dueDate <= input.today).map(item => item.topicId));
@@ -37,7 +38,7 @@ export function buildStudyDiagnosis(input: MentorInputs): StudyDiagnosis {
     return sum + estimate;
   }, 0);
   const evidence: TopicEvidence[] = input.topics.map(topic => {
-    const stats = attemptStats.get(topic.id) ?? { total: 0, correct: 0 };
+    const stats = attemptStats.get(topic.id) ?? { total: 0, correct: 0, questionEvidence: [] };
     const accuracy = stats.total ? stats.correct / stats.total : null;
     const dueRevision = dueIds.has(topic.id);
     const weak = stats.total >= 3 && stats.total - stats.correct >= 2 && (accuracy ?? 1) < 0.6;
@@ -60,7 +61,7 @@ export function buildStudyDiagnosis(input: MentorInputs): StudyDiagnosis {
       priority = Math.max(priority, 100);
       reason = "A scheduled spaced-revision item is due. Review it before adding more new material.";
     }
-    return { topic, attempts: stats.total, correct: stats.correct, accuracy, dueRevision, foundation: false, priority, reason };
+    return { topic, attempts: stats.total, correct: stats.correct, accuracy, questionEvidence: [...stats.questionEvidence].sort((a, b) => Date.parse(b.answeredAt) - Date.parse(a.answeredAt)), dueRevision, foundation: false, priority, reason };
   });
   const evidenceById = new Map(evidence.map(item => [item.topic.id, item]));
   const targetEvidence = evidence.filter(item => item.topic.status === "learning" || (item.attempts >= 3 && item.accuracy !== null && item.accuracy < 0.6));
@@ -84,15 +85,24 @@ export function buildStudyDiagnosis(input: MentorInputs): StudyDiagnosis {
   const dailyTarget = clamp(Math.floor(input.dailyMinutes || 0), 0, 600);
   const availableMinutes = Math.max(0, dailyTarget - committedMinutes);
   const selected = nextActions.slice(0, Math.min(3, nextActions.length));
-  const perAction = selected.length ? Math.min(60, Math.max(5, Math.floor((availableMinutes / selected.length) / 5) * 5)) : 0;
-  let remainingMinutes = availableMinutes;
+  // Keep a small, visible buffer free instead of turning the whole daily budget into tasks.
+  const bufferMinutes = availableMinutes >= 15
+    ? Math.min(15, Math.max(5, Math.floor((availableMinutes * 0.2) / 5) * 5))
+    : 0;
+  let planningMinutes = Math.max(0, availableMinutes - bufferMinutes);
   const plan: AdaptiveStudyAction[] = [];
-  for (const item of selected) {
-    if (remainingMinutes < 5) break;
-    const minutes = Math.min(perAction, remainingMinutes);
+  for (let index = 0; index < selected.length && planningMinutes >= 5; index += 1) {
+    const slotsLeft = selected.length - index;
+    const evenShare = Math.floor((planningMinutes / slotsLeft) / 5) * 5;
+    const remainder = planningMinutes - evenShare * slotsLeft;
+    const minutes = Math.min(60, evenShare + (remainder >= 5 ? 5 : 0));
+    if (minutes < 5) break;
+    const item = selected[index];
     const title = item.dueRevision ? "Revise: " + item.topic.name : item.foundation ? "Build foundation: " + item.topic.name : item.attempts >= 3 && (item.accuracy ?? 1) < 0.6 ? "Strengthen: " + item.topic.name : item.topic.status === "learning" ? "Continue: " + item.topic.name : "Study: " + item.topic.name;
     plan.push({ topicId: item.topic.id, title, minutes, reason: item.reason });
-    remainingMinutes -= minutes;
+    planningMinutes -= minutes;
   }
-  return { evidenceWindow: Math.min(200, input.attempts.length), checkedAnswers: [...attemptStats.values()].reduce((sum, item) => sum + item.total, 0), weakTopics, dueTopics, nextActions, plan, committedMinutes: Math.round(committedMinutes), availableMinutes, remainingMinutes };
+  const plannedMinutes = plan.reduce((sum, item) => sum + item.minutes, 0);
+  const remainingMinutes = Math.max(0, availableMinutes - plannedMinutes);
+  return { evidenceWindow: Math.min(200, input.attempts.length), checkedAnswers: [...attemptStats.values()].reduce((sum, item) => sum + item.total, 0), weakTopics, dueTopics, nextActions, plan, committedMinutes: Math.round(committedMinutes), availableMinutes, bufferMinutes, remainingMinutes };
 }
