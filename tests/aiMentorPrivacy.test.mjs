@@ -48,5 +48,5 @@ test("consent audit trail stores verifier references as hashes, not raw guardian
   const sql = await read("../supabase/migrations/20261228190000_ai_mentor_usage_quota.sql");
   assert.match(sql, /verification_reference_hash text/);
   assert.doesNotMatch(sql, /guardian_email\s+text|guardian_phone\s+text|guardian_name\s+text|identity_document\s+bytea/i);
-  assert.match(sql, /ai_mentor_guardian_consent_events/);
+  assert.match(sql, /ai_mentor_guardian_consent_events/);\n  assert.match(sql, /revoke all on table public\\.ai_mentor_guardian_consents from public, anon, authenticated, service_role/i);\n  assert.match(sql, /revoke all on table public\\.ai_mentor_guardian_consent_events from public, anon, authenticated, service_role/i);
 });
