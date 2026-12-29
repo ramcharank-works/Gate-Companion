@@ -72,7 +72,7 @@ where notice_version is null
 alter table public.ai_mentor_guardian_consents
   alter column notice_version set not null,
   add constraint ai_mentor_guardian_consents_verification_method_check
-    check (verification_method in ('verified_existing_account', 'identity_age_check', 'authorized_virtual_token')),
+    check (verification_method in ('verified_existing_account', 'identity_age_check', 'authorized_virtual_token', 'guardian_email_verification', 'guardian_portal')),
   add constraint ai_mentor_guardian_consents_reference_hash_check
     check (verification_reference_hash is null or verification_reference_hash ~ '^[a-f0-9]{64}$');
 
@@ -113,6 +113,7 @@ as $$
     where c.user_id = auth.uid()
       and c.consent_version = 'gate-mentor-v2'
       and c.notice_version = 'gate-mentor-v2'
+      and c.verification_method in ('verified_existing_account', 'identity_age_check', 'authorized_virtual_token')
       and c.verified_adult is true
       and c.guardian_attested_parent is true
       and c.verification_provider is not null
@@ -211,7 +212,7 @@ begin
   if p_user_id is null then
     raise exception 'Student account is required' using errcode = '22023';
   end if;
-  if p_reason_code not in ('guardian_request', 'verification_invalidated', 'policy_change', 'security_review') then
+  if p_reason_code is null or p_reason_code not in ('guardian_request', 'verification_invalidated', 'policy_change', 'security_review') then
     raise exception 'Unsupported revocation reason' using errcode = '22023';
   end if;
 
