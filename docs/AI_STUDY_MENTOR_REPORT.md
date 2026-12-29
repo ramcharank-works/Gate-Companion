@@ -114,3 +114,26 @@ I could not complete an authenticated browser journey in this environment, so st
 ## Release decision
 
 **Not production-ready yet.** Phase 2 and Phase 3 work locally. Phase 1 is implemented as a guarded route and UI, but remains unavailable until the guardian-consent workflow, ZDR eligibility and provider review are complete. No production deployment, live database migration, student-record mutation, paid credit purchase or production environment change was made.
+
+
+## Phase A update — consent lifecycle foundation (29 December 2026)
+
+The pending migration has been strengthened before any application to the live database:
+
+- Legacy email/portal-labelled consent rows are invalidated; inbox access alone is not treated as proof of adult status or parenthood.
+- An active consent check now requires the current consent and notice versions, verified-adult attestation, parent/guardian attestation, a recognised verification method/provider, a hashed verifier reference and no revocation.
+- Consent grant and revocation are server-only RPCs restricted to the Supabase `service_role`; browser roles cannot write consent records.
+- A minimal event trail records grant/revoke events and verifier-reference hashes, not guardian names, emails, phone numbers, dates of birth, identity documents or raw tokens.
+- Revocation makes the next external AI request fail closed.
+- Added a consent/privacy specification with the notice contents, data-flow boundary, verification contract, withdrawal lifecycle and release checklist.
+- Added static automated checks for the default-off flags, route ordering and database permission boundaries.
+
+**Important limitation:** this is the database and product-contract foundation, not a finished guardian verification service. No verifier provider, guardian-facing screens, callback integration or withdrawal UI has been selected or implemented. The service-role RPC must only be called after a trusted server has validated the provider's adult/guardian verification and separate consent action. The feature remains disabled.
+
+### India timing and provider-policy clarification
+
+The Gazette published the Digital Personal Data Protection Rules, 2025 on 13 November 2025. Rule 10 addresses verifiable parental consent and adult verification. Under Rule 1(4), Rules 3, 5–16, 22 and 23 commence eighteen months after publication, making Rule 10's scheduled commencement **13 May 2027**. This is a forward-looking engineering note, not legal advice; counsel must confirm all commencement notifications, other applicable obligations and provider terms before release.
+
+Vercel's current documentation distinguishes self-reported ZDR from Audited ZDR. ZDR and no-prompt-training are separate filters; provider/model/tool/cache exceptions still need review. Hobby and Pro-trial teams need purchased AI Gateway credits or an active Token Pass for ZDR eligibility. No purchase or environment activation was made.
+
+Reference: [India Gazette Rules 2025](https://www.meity.gov.in/static/uploads/2025/11/53450e6e5dc0bfa85ebd78686cadad39.pdf) · [Vercel ZDR](https://vercel.com/docs/ai-gateway/security-and-compliance/zdr) · [Vercel no-training filter](https://vercel.com/docs/ai-gateway/security-and-compliance/disallow-prompt-training).
