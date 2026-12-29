@@ -25,7 +25,7 @@ test("mentor route fails closed unless server gates and per-student consent pass
 
 test("guardian consent can only be written or revoked by a trusted service-role caller", async () => {
   const sql = await read("../supabase/migrations/20261228190000_ai_mentor_usage_quota.sql");
-  assert.match(sql, /auth\.jwt\(\)\s*->>\s*'role'\s*<>\s*'service_role'/);
+  assert.match(sql, /coalesce\(auth\.jwt\(\)\s*->>\s*'role',\s*''\)\s*<>\s*'service_role'/);
   assert.match(sql, /record_ai_mentor_guardian_consent\([\s\S]*?grant execute on function public\.record_ai_mentor_guardian_consent[\s\S]*?to service_role/i);
   assert.match(sql, /revoke all on function public\.record_ai_mentor_guardian_consent[\s\S]*?from public, anon, authenticated/i);
   assert.match(sql, /grant execute on function public\.revoke_ai_mentor_guardian_consent[\s\S]*?to service_role/i);
@@ -37,6 +37,7 @@ test("active consent requires verified adult, parent attestation, current notice
   for (const fragment of [
     "c.consent_version = 'gate-mentor-v2'",
     "c.notice_version = 'gate-mentor-v2'",
+    "c.verification_method in ('verified_existing_account', 'identity_age_check', 'authorized_virtual_token')",
     "c.verified_adult is true",
     "c.guardian_attested_parent is true",
     "c.verification_reference_hash ~ '^[a-f0-9]{64}$'",
@@ -44,9 +45,15 @@ test("active consent requires verified adult, parent attestation, current notice
   ]) assert.ok(sql.includes(fragment), `Missing consent condition: ${fragment}`);
 });
 
+test("consent tables are inaccessible to browser and direct service-role access", async () => {
+  const sql = await read("../supabase/migrations/20261228190000_ai_mentor_usage_quota.sql");
+  assert.match(sql, /revoke all on table public\.ai_mentor_guardian_consents from public, anon, authenticated, service_role/i);
+  assert.match(sql, /revoke all on table public\.ai_mentor_guardian_consent_events from public, anon, authenticated, service_role/i);
+});
+
 test("consent audit trail stores verifier references as hashes, not raw guardian identity fields", async () => {
   const sql = await read("../supabase/migrations/20261228190000_ai_mentor_usage_quota.sql");
   assert.match(sql, /verification_reference_hash text/);
   assert.doesNotMatch(sql, /guardian_email\s+text|guardian_phone\s+text|guardian_name\s+text|identity_document\s+bytea/i);
-  assert.match(sql, /ai_mentor_guardian_consent_events/);\n  assert.match(sql, /revoke all on table public\\.ai_mentor_guardian_consents from public, anon, authenticated, service_role/i);\n  assert.match(sql, /revoke all on table public\\.ai_mentor_guardian_consent_events from public, anon, authenticated, service_role/i);
+  assert.match(sql, /ai_mentor_guardian_consent_events/);
 });
