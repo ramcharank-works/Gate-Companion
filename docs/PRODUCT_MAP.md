@@ -156,8 +156,21 @@ A journey step that depends on unpublished content must show an honest empty sta
 
 The following features are not part of the current student-facing release:
 - AI Study Mentor and external AI chat.
-- Study streak calendars and gamified consistency counters.
 - Weekly/monthly report dashboards that repeat the Progress page.
 - Additional insight panels that repeat the same coverage and activity metrics.
 
 These can be reconsidered only when real student use demonstrates a clear learning benefit. The product's core loop takes priority: Today → Plan → Learn → Practice → Revise → Progress → repeat.
+
+
+## 11. Daily streak: gentle recognition
+
+The Today page includes a private daily activity streak. A local calendar day qualifies when the signed-in student has at least one of:
+- A completed focus session lasting at least 10 minutes.
+- A submitted practice answer.
+- A completed revision review.
+
+The streak uses the student's saved timezone and the authenticated `get_study_streak_days` RPC. Opening the app or marking a planner task complete does not qualify. Current streak remains alive through the current day when yesterday was active; it is only considered interrupted after a full inactive day.
+
+The calendar displays the latest 12 weeks. Current streak, best streak and active-day total are labelled as rolling 12-month statistics because the RPC returns the last 365 days. Milestones at 3, 7, 14, 30, 50 and 100 consecutive active days unlock digital badges and appreciative messages. These are in-app recognition only, not physical gifts or exam-performance claims.
+
+A missed day never deletes an earned milestone or personal-best record. Copy is intentionally encouraging and non-punitive; no leaderboards, streak freezes, guilt prompts, push notifications or extra reward for longer study hours.
