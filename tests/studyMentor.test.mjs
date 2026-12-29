@@ -84,3 +84,26 @@ test("one suggested study session never exceeds 60 minutes", () => {
   const result = buildStudyDiagnosis({ ...base, dailyMinutes: 600 });
   assert.ok(result.plan.every(item => item.minutes <= 60));
 });
+
+
+test("planner keeps a flexible buffer instead of consuming the full 30-minute budget", () => {
+  const result = buildStudyDiagnosis({ ...base, dailyMinutes: 30 });
+  const planned = result.plan.reduce((sum, item) => sum + item.minutes, 0);
+  assert.equal(result.availableMinutes, 30);
+  assert.equal(result.bufferMinutes, 5);
+  assert.equal(planned, 25);
+  assert.equal(result.remainingMinutes, 5);
+});
+
+test("question-level evidence matches the latest answer counted for each question", () => {
+  const result = buildStudyDiagnosis({ ...base, attempts: [
+    attempt("q1","os",false,"2026-12-28T10:00:00Z"),
+    attempt("q1","os",true,"2026-12-28T11:00:00Z"),
+    attempt("q2","os",false,"2026-12-27T10:00:00Z"),
+    attempt("q3","os",false,"2026-12-26T10:00:00Z"),
+  ] });
+  assert.equal(result.weakTopics.length, 1);
+  assert.equal(result.weakTopics[0].questionEvidence.length, 3);
+  assert.equal(result.weakTopics[0].questionEvidence[0].questionId, "q1");
+  assert.equal(result.weakTopics[0].questionEvidence[0].isCorrect, true);
+});
