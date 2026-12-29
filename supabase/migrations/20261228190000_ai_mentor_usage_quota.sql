@@ -8,7 +8,7 @@ create table if not exists public.ai_mentor_usage (
 );
 
 alter table public.ai_mentor_usage enable row level security;
-revoke all on table public.ai_mentor_usage from anon, authenticated;
+revoke all on table public.ai_mentor_usage from public, anon, authenticated, service_role;
 
 create or replace function public.consume_ai_mentor_quota()
 returns boolean
@@ -77,7 +77,7 @@ alter table public.ai_mentor_guardian_consents
     check (verification_reference_hash is null or verification_reference_hash ~ '^[a-f0-9]{64}$');
 
 alter table public.ai_mentor_guardian_consents enable row level security;
-revoke all on table public.ai_mentor_guardian_consents from public, anon, authenticated;
+revoke all on table public.ai_mentor_guardian_consents from public, anon, authenticated, service_role;
 
 -- Append-only event trail. It contains no guardian name, email, phone, date of birth,
 -- government identifier, document image, or raw verifier token.
@@ -95,7 +95,7 @@ create table if not exists public.ai_mentor_guardian_consent_events (
 );
 
 alter table public.ai_mentor_guardian_consent_events enable row level security;
-revoke all on table public.ai_mentor_guardian_consent_events from public, anon, authenticated;
+revoke all on table public.ai_mentor_guardian_consent_events from public, anon, authenticated, service_role;
 create index if not exists ai_mentor_guardian_consent_events_user_recorded_idx
   on public.ai_mentor_guardian_consent_events (user_id, recorded_at desc);
 
