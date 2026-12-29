@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from "re
 import type { Session } from "@supabase/supabase-js";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import TodayGuide from "./features/today/TodayGuide";
+import DailyStreak from "./features/streak/DailyStreak";
 const PracticeCentre = lazy(() => import("./features/practice/PracticeCentre"));
 const TopicSupport = lazy(() => import("./features/topics/TopicSupport"));
 const RGUKTCurriculum = lazy(() => import("./features/topics/RGUKTCurriculum"));
@@ -915,6 +916,7 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
             <p>{profile?.daily_available_minutes ?? 120}-minute daily target · Your progress is saved.</p>
           </div>
           <TodayGuide subjects={subjects} revisions={revisionItems} tasks={tasks} prerequisites={topicPrerequisites.map(item=>({topicId:item.topic_id,prerequisiteTopicId:item.prerequisite_topic_id,relationshipType:item.relationship_type}))} weakTopicIds={findWeakTopicIds(questionAttempts.flatMap(attempt=>{const relation=attempt.assessment_questions;const topicId=Array.isArray(relation)?relation[0]?.topic_id:relation?.topic_id;return topicId?[{questionId:attempt.question_id,topicId,isCorrect:attempt.is_correct,answeredAt:attempt.answered_at}]:[]} ))} today={today} dailyMinutes={profile?.daily_available_minutes ?? 120} timezone={profile?.timezone ?? "Asia/Kolkata"} onOpenTopic={openTopicStudy} onStartTask={(taskId)=>{const task=tasks.find(item=>item.id===taskId);if(!task)return;if(task.status==="in_progress"){const topic=subjects.flatMap(subject=>subject.topics).find(item=>item.id===task.topic_id);if(topic)openTopicStudy(topic,task.id);else{setActiveTaskId(task.id);setActivePage("plan");}}else void setTaskLifecycle(task,task.status==="paused"?"resume":"start");}} onAddRecommendation={addRecommendationTask} onShortenTask={shortenTask} onDeferTask={(taskId)=>{const task=tasks.find(item=>item.id===taskId);if(task)moveTaskToTomorrow(task);}} onEditTask={(taskId)=>{const task=tasks.find(item=>item.id===taskId);if(task)beginEditTask(task);}} onGoToPractice={()=>setActivePage("practice")} />
+          <DailyStreak userId={session.user.id} timezone={profile?.timezone ?? "Asia/Kolkata"} refreshToken={`${studySessions.length}:${studySessions[0]?.started_at ?? ""}:${questionAttempts.length}:${questionAttempts[0]?.answered_at ?? ""}:${revisionEvents.length}:${revisionEvents[0]?.reviewed_at ?? ""}`} />
           </div>
           <div className="page-view" data-page="plan">
           <section className="weekly-plan" id="roadmap">
