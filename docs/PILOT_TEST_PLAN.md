@@ -69,6 +69,17 @@ Settings is available for preparation preferences. The current release intention
 
 **Ask yourself:** Can I tell what has improved and what still needs attention without being misled by a big percentage?
 
+## 7. Daily streak and appreciation
+
+- Open the Daily Streak section on Today.
+- Check that today's square becomes active after a qualifying saved activity: a completed 10+ minute focus session, a submitted practice answer, or a completed revision.
+- Confirm that simply opening the app or marking a planner task complete does not create an active day.
+- Check the current streak, 12-month best and 12-month active-day count against the activity history.
+- Check the milestone gift message and progress to the next badge.
+- If there is a gap, confirm that the message is encouraging and that previously earned badges remain.
+
+**Ask yourself:** Does this make you feel appreciated for showing up without making you anxious about missing a day?
+
 ## 7. Return tomorrow
 
 - Refresh the app.
