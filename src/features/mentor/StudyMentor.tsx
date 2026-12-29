@@ -89,9 +89,10 @@ export default function StudyMentor(props: Props) {
         <div className="mentor-evidence-list">
           {diagnosis.weakTopics.length ? diagnosis.weakTopics.slice(0, 4).map(item => (
             <article key={item.topic.id}>
-              <div><strong>{item.topic.name}</strong><small>{item.topic.subjectName} · {item.correct}/{item.attempts} recent checked answers correct</small></div>
+              <div><strong>{item.topic.name}</strong><small>{item.topic.subjectName} · {item.correct}/{item.attempts} recent unique questions correct</small><small>Signal: at least 3 checked questions, 2 or more incorrect, and below 60% accuracy. This is a practice signal, not a mastery verdict.</small></div>
               <span className="mentor-evidence-low">{Math.round((item.accuracy ?? 0) * 100)}% recent accuracy</span>
               <button type="button" className="secondary-button" onClick={() => props.onOpenTopic(item.topic.id)}>Study topic</button>
+              <details className="mentor-question-evidence"><summary>See question-level evidence ({item.questionEvidence.length})</summary><ul>{item.questionEvidence.slice(0, 8).map((question, index) => <li key={question.questionId + question.answeredAt}><span>Check {index + 1} · {new Date(question.answeredAt).toLocaleDateString()}</span><strong className={question.isCorrect ? "evidence-correct" : "evidence-review"}>{question.isCorrect ? "Correct" : "Needs review"}</strong></li>)}</ul><small>Only the latest saved answer for each question is counted. The question text itself is not included in this diagnosis view.</small></details>
             </article>
           )) : <div className="mentor-empty"><strong>No reliable weak-topic signal yet.</strong><p>Keep practising. A topic appears here only after enough saved attempts exist to make the signal useful.</p></div>}
           {diagnosis.dueTopics.length > 0 && <p className="mentor-inline-note">You also have {diagnosis.dueTopics.length} due revision topic{diagnosis.dueTopics.length === 1 ? "" : "s"} in your saved queue.</p>}
@@ -111,7 +112,7 @@ export default function StudyMentor(props: Props) {
             </div>
           </article>
         ))}</div> : <div className="mentor-empty"><strong>Your current plan already covers the suggested topics, or no study time is available.</strong><p>Review your planner or adjust your daily availability if your schedule has changed.</p></div>}
-        <p className="mentor-budget-note">{diagnosis.remainingMinutes} minutes left unallocated. The system deliberately avoids filling every minute just to make a plan look busy.</p>
+        <p className="mentor-budget-note">{diagnosis.remainingMinutes} minutes remain unallocated, including {diagnosis.bufferMinutes} minutes deliberately kept flexible. Recommendations are capped at 60 minutes each and are only saved when you add them.</p>
       </section>
 
       <section className="mentor-chat" aria-labelledby="mentor-chat-title">
