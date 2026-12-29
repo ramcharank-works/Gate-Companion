@@ -133,7 +133,8 @@ The active student-facing scope has since been simplified on `v2/student-core-cl
 - Progress now keeps one syllabus-coverage summary and a smaller set of distinct activity/practice/revision indicators.
 - Mobile navigation shows the seven core destinations without horizontal dragging.
 - The first-student pilot guide has been rewritten around a real study journey rather than a feature tour.
+- Today’s weak-topic signal now counts the latest answer per distinct question and requires at least three unique questions, at least two incorrect answers, and accuracy below 60%; repeated attempts on one question cannot manufacture a weak-topic signal.
 
-The cleanup branch passed **56/56 automated tests**, TypeScript and the Vite production build. Its Vercel Preview returned HTTP 200 and reached READY. This still does not replace authenticated browser testing of sign-in, save/reload, practice submission, revision and cross-account isolation.
+The cleanup branch passed **59/59 automated tests**, TypeScript and the Vite production build. Its Vercel Preview returned HTTP 200 and reached READY. This still does not replace authenticated browser testing of sign-in, save/reload, practice submission, revision and cross-account isolation.
 
 The release standard remains unchanged: the product is not called production-ready until a student can complete the core journey reliably and the saved records are verified after returning.
