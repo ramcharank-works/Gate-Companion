@@ -1,0 +1,146 @@
+import { useMemo, useState, type FormEvent } from "react";
+import { buildStudyDiagnosis, type MentorAttempt, type MentorPrerequisite, type MentorRevision, type MentorTask, type MentorTopic } from "../../domain/learning/studyMentor";
+
+type Message = { role: "user" | "assistant"; content: string };
+type Props = {
+  aiEnabled: boolean;
+  accessToken: string;
+  examYear: number;
+  syllabusVersion: string;
+  dailyMinutes: number;
+  timezone: string;
+  today: string;
+  topics: MentorTopic[];
+  attempts: MentorAttempt[];
+  revisions: MentorRevision[];
+  tasks: MentorTask[];
+  prerequisites: MentorPrerequisite[];
+  studySessions: { activityType: string; durationMinutes: number; date: string }[];
+  onOpenTopic: (topicId: string) => void;
+  onAddTask: (topicId: string, minutes: number, reason: string, date: string, title: string) => void;
+};
+const quickPrompts = [
+  "Explain a GATE CS concept from first principles.",
+  "Help me understand why I am getting questions wrong.",
+  "Teach me a topic using an example, then test my understanding.",
+];
+
+export default function StudyMentor(props: Props) {
+  const diagnosis = useMemo(() => buildStudyDiagnosis({
+    today: props.today,
+    dailyMinutes: props.dailyMinutes,
+    topics: props.topics,
+    attempts: props.attempts,
+    revisions: props.revisions,
+    tasks: props.tasks,
+    prerequisites: props.prerequisites,
+  }), [props.today, props.dailyMinutes, props.topics, props.attempts, props.revisions, props.tasks, props.prerequisites]);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState<"tutor" | "diagnose" | "plan">("tutor");
+  const [notice, setNotice] = useState("");
+  const topicName = (id: string) => props.topics.find(topic => topic.id === id)?.name ?? "Syllabus topic";
+  async function sendMessage(event?: FormEvent, preset?: string) {
+    event?.preventDefault();
+    const text = (preset ?? draft).trim();
+    if (!text || busy || !props.aiEnabled) return;
+    const nextMessages = [...messages, { role: "user" as const, content: text }].slice(-10);
+    setMessages(nextMessages);
+    setDraft("");
+    setNotice("");
+    setBusy(true);
+    try {
+      const response = await fetch("/api/mentor", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${props.accessToken}` },
+        body: JSON.stringify({ mode, messages: nextMessages.slice(-8) }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const detail = typeof payload.error === "string" ? payload.error : "The mentor could not respond right now.";
+        setNotice(detail);
+        return;
+      }
+      if (typeof payload.reply !== "string" || !payload.reply.trim()) throw new Error("The mentor returned an empty response. Please try again.");
+      setMessages(current => [...current, { role: "assistant" as const, content: payload.reply.slice(0, 7000) }].slice(-12));
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Connection failed. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="mentor-page" aria-labelledby="mentor-title">
+      <div className="mentor-intro">
+        <span className="eyebrow"><span className="status-dot" /> PERSONAL STUDY GUIDANCE</span>
+        <h1 id="mentor-title">Your study<br /><span>mentor.</span></h1>
+        <p>Understand concepts, learn from your practice evidence, and decide what to study next. Your saved progress stays under your control.</p>
+      </div>
+
+      <section className="mentor-diagnosis" aria-labelledby="diagnosis-title">
+        <div className="section-heading"><div><span className="eyebrow">PHASE 2 · LEARNING DIAGNOSIS</span><h2 id="diagnosis-title">What your recent activity suggests</h2></div><span className="section-count">{diagnosis.checkedAnswers} checked answers analysed</span></div>
+        <p className="section-help">This diagnosis uses up to 200 recent saved attempts, counts only the latest answer per question, and checks scheduled revision dates. Small samples are not treated as proof of mastery.</p>
+        <div className="mentor-metrics">
+          <article><span>WEAK TOPICS</span><strong>{diagnosis.weakTopics.length}</strong><small>At least 3 recent attempts and 2 incorrect answers</small></article>
+          <article><span>REVISION DUE</span><strong>{diagnosis.dueTopics.length}</strong><small>Saved reviews due today or earlier</small></article>
+          <article><span>AVAILABLE TODAY</span><strong>{diagnosis.availableMinutes} min</strong><small>After existing commitments and completed work</small></article>
+        </div>
+        <div className="mentor-evidence-list">
+          {diagnosis.weakTopics.length ? diagnosis.weakTopics.slice(0, 4).map(item => (
+            <article key={item.topic.id}>
+              <div><strong>{item.topic.name}</strong><small>{item.topic.subjectName} · {item.correct}/{item.attempts} recent unique questions correct</small><small>Signal: at least 3 checked questions, 2 or more incorrect, and below 60% accuracy. This is a practice signal, not a mastery verdict.</small></div>
+              <span className="mentor-evidence-low">{Math.round((item.accuracy ?? 0) * 100)}% recent accuracy</span>
+              <button type="button" className="secondary-button" onClick={() => props.onOpenTopic(item.topic.id)}>Study topic</button>
+              <details className="mentor-question-evidence"><summary>See question-level evidence ({item.questionEvidence.length})</summary><ul>{item.questionEvidence.slice(0, 8).map(question => <li key={question.questionId + question.answeredAt}><span>Question ref {question.questionId.slice(-6)} · {new Date(question.answeredAt).toLocaleDateString()}</span><strong className={question.isCorrect ? "evidence-correct" : "evidence-review"}>{question.isCorrect ? "Correct" : "Needs review"}</strong></li>)}</ul><small>Only the latest saved answer for each question is counted. The question text itself is not included in this diagnosis view.</small></details>
+            </article>
+          )) : <div className="mentor-empty"><strong>No reliable weak-topic signal yet.</strong><p>Keep practising. A topic appears here only after enough saved attempts exist to make the signal useful.</p></div>}
+          {diagnosis.dueTopics.length > 0 && <p className="mentor-inline-note">You also have {diagnosis.dueTopics.length} due revision topic{diagnosis.dueTopics.length === 1 ? "" : "s"} in your saved queue.</p>}
+        </div>
+      </section>
+
+      <section className="mentor-plan" aria-labelledby="adaptive-plan-title">
+        <div className="section-heading"><div><span className="eyebrow">PHASE 3 · ADAPTIVE NEXT STEPS</span><h2 id="adaptive-plan-title">A realistic next session plan</h2></div><span className="section-count">Up to {diagnosis.availableMinutes} min</span></div>
+        <p className="section-help">Priority order: due revision, repeated practice difficulty, continuing an active topic, then new coverage. Existing tasks are not duplicated. Nothing is saved until you choose to add it.</p>
+        {diagnosis.plan.length ? <div className="mentor-plan-list">{diagnosis.plan.map((item, index) => (
+          <article key={item.topicId}>
+            <div className="mentor-plan-number">{String(index + 1).padStart(2, "0")}</div>
+            <div className="mentor-plan-copy"><strong>{item.title}</strong><small>{item.reason}</small><span>{item.minutes} minutes · {topicName(item.topicId)}</span></div>
+            <div className="mentor-plan-actions">
+              <button type="button" className="secondary-button" onClick={() => props.onOpenTopic(item.topicId)}>Open topic</button>
+              <button type="button" className="primary-button" onClick={() => props.onAddTask(item.topicId, item.minutes, item.reason, props.today, item.title)}>Add to plan</button>
+            </div>
+          </article>
+        ))}</div> : <div className="mentor-empty"><strong>Your current plan already covers the suggested topics, or no study time is available.</strong><p>Review your planner or adjust your daily availability if your schedule has changed.</p></div>}
+        <p className="mentor-budget-note">{diagnosis.remainingMinutes} minutes remain unallocated, including {diagnosis.bufferMinutes} minutes deliberately kept flexible. Recommendations are capped at 60 minutes each and are only saved when you add them.</p>
+      </section>
+
+      <section className="mentor-chat" aria-labelledby="mentor-chat-title">
+        <div className="section-heading"><div><span className="eyebrow">PHASE 1 · AI CONCEPT TUTOR</span><h2 id="mentor-chat-title">Ask your mentor</h2></div><span className="section-count">{props.aiEnabled ? "External AI · Not saved in Gate Companion" : "AI tutor locked · Privacy setup pending"}</span></div>
+        <p className="section-help">Ask for a beginner-friendly explanation, a worked example, a misconception check or a guided study session. The mentor can explain computer-science concepts. It does not send your saved progress, practice history or profile to the AI provider.</p>
+        {!props.aiEnabled ? <div className="mentor-ai-locked" role="status">
+          <strong>AI tutor is safely locked for now.</strong>
+          <p>The learning diagnosis and adaptive planner above work locally. External AI will only be enabled after a verified parent/guardian permission process, an approved provider privacy configuration and per-student consent checks are in place.</p>
+          <small>No study progress, practice history or student profile is sent to an AI provider by this mentor.</small>
+        </div> : <>
+        <div className="mentor-mode-switch" role="group" aria-label="Mentor mode">
+          <button type="button" className={mode === "tutor" ? "active" : ""} onClick={() => setMode("tutor")}>Teach me</button>
+          <button type="button" className={mode === "diagnose" ? "active" : ""} onClick={() => setMode("diagnose")}>Review a question</button>
+          <button type="button" className={mode === "plan" ? "active" : ""} onClick={() => setMode("plan")}>Study strategy</button>
+        </div>
+        <div className="mentor-chat-window" aria-live="polite">
+          {messages.length === 0 ? <div className="mentor-chat-welcome"><span className="mentor-spark">✳</span><strong>Let's make a difficult topic clearer.</strong><p>Try one of these starting points:</p><div className="mentor-quick-prompts">{quickPrompts.map(prompt => <button type="button" key={prompt} disabled={busy} onClick={() => void sendMessage(undefined, prompt)}>{prompt}</button>)}</div></div> : messages.map((message, index) => <article className={`mentor-message ${message.role}`} key={index}><span>{message.role === "assistant" ? "MENTOR" : "YOU"}</span><p>{message.content}</p></article>)}
+          {busy && <div className="mentor-thinking" role="status">Thinking through your question…</div>}
+        </div>
+        {notice && <p className="form-message error-message" role="alert">{notice}</p>}
+        <form className="mentor-compose" onSubmit={sendMessage}>
+          <label htmlFor="mentor-question">Your question</label>
+          <textarea id="mentor-question" value={draft} onChange={event => setDraft(event.target.value)} maxLength={1600} rows={3} placeholder="e.g. Explain deadlock detection with a small example…" disabled={busy} />
+          <div><small>{draft.length}/1600 · Avoid sharing personal or account information.</small><button type="submit" className="primary-button" disabled={busy || !draft.trim()}>{busy ? "Thinking…" : "Ask mentor"}</button></div>
+        </form>
+        <p className="mentor-disclaimer">When enabled, requests are routed only to providers with zero-data-retention and no-prompt-training commitments. Vercel retains request metadata for billing and observability, not prompt or response content. Do not include personal or private details. Parent/guardian permission is required for users under 18.</p>
+        </>}
+      </section>
+    </section>
+  );
+}

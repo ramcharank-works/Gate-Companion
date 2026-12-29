@@ -7,11 +7,12 @@ import PreparationReports from "./features/progress/PreparationReports";
 const PracticeCentre = lazy(() => import("./features/practice/PracticeCentre"));
 const TopicSupport = lazy(() => import("./features/topics/TopicSupport"));
 const RGUKTCurriculum = lazy(() => import("./features/topics/RGUKTCurriculum"));
+const StudyMentor = lazy(() => import("./features/mentor/StudyMentor"));
 import { buildSevenDayPlan } from "./domain/planning/sevenDayPlan";
 import { transitionTask } from "./domain/planning/taskLifecycle";
 import { FOCUS_SESSION_SECONDS, getElapsedFocusSeconds, getRecordableFocusMinutes, getRemainingFocusSeconds } from "./domain/learning/focusTimer";
 
-type AuthMode = "login" | "signup" | "reset";
+type AuthMode = "login" | "signup" | "reset" | "update-password";
 type TopicStatus = "not_started" | "learning" | "completed";
 type Topic = { id: string; name: string; description: string | null; sort_order: number; status: TopicStatus; confidence: number | null; code?: string | null; parent_id?: string | null; node_type?: "topic" | "subtopic"; subtopics?: Topic[]; subtopic_id?: string | null; questionCount?: number };
 type Subject = { id: string; name: string; sort_order: number; topics: Topic[] };
@@ -20,7 +21,7 @@ type ExamBranch = { id: string; code: string; name: string };
 type StudyTask = { id:string; title:string; topic_id:string|null; plan_id:string|null; scheduled_date:string; estimated_minutes:number|null; status:"pending"|"in_progress"|"paused"|"completed"|"cancelled"; completed_at:string|null; started_at:string|null; actual_minutes:number|null; origin:"manual"|"recommendation"|"weekly_plan"; generation_key:string|null; recommendation_reason:string|null; is_pinned:boolean; is_user_edited:boolean; updated_at:string };
 type StudyPlan = { id:string; title:string; start_date:string|null; target_date:string|null; status:"active"|"paused"|"completed"|"archived" };
 type PlannerTab = "today"|"overdue"|"upcoming"|"completed";
-type WorkspacePage = "today" | "plan" | "learn" | "practice" | "revise" | "progress" | "settings";
+type WorkspacePage = "today" | "plan" | "learn" | "practice" | "revise" | "progress" | "settings" | "mentor";
 type RevisionItem = { id:string; topic_id:string; due_at:string; interval_days:number; last_reviewed_at:string|null; review_count:number; status:"scheduled"|"completed" };
 type RevisionEvent = { id:string; revision_item_id:string|null; topic_id:string; reviewed_at:string; quality:"again"|"hard"|"good"|"easy"; duration_minutes:number|null; notes:string|null };
 type StudySession = { id:string; task_id:string|null; topic_id:string|null; activity_type:"learning"|"practice"|"revision"|"lecture"|"other"; started_at:string; ended_at:string|null; duration_minutes:number; status:"completed"|"interrupted"; notes:string|null };
@@ -97,8 +98,14 @@ export default function App() {
       setSession(data.session);
       setCheckingSession(false);
     });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
       setSession(nextSession);
+      if (event === "PASSWORD_RECOVERY") {
+        setMode("update-password");
+        setPassword("");
+        setError("");
+        setMessage("");
+      }
     });
     return () => {
       alive = false;
@@ -292,7 +299,14 @@ export default function App() {
     setError("");
     setMessage("");
     try {
-      if (mode === "signup") {
+      if (mode === "update-password") {
+        if (password.length < 8) throw new Error("Use at least 8 characters for your new password.");
+        const { error: updateError } = await supabase.auth.updateUser({ password });
+        if (updateError) throw updateError;
+        setPassword("");
+        setMode("login");
+        setMessage("Your password has been updated. You can continue your preparation.");
+      } else if (mode === "signup") {
         const { data, error: authError } = await supabase.auth.signUp({
           email: email.trim(),
           password,
@@ -307,7 +321,7 @@ export default function App() {
         if (authError) throw authError;
         setMessage("Signed in successfully.");
       } else {
-        const { error: authError } = await supabase.auth.resetPasswordForEmail(email.trim());
+        const { error: authError } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin });
         if (authError) throw authError;
         setMessage("If an account exists for that email, a password-reset link has been sent.");
       }
@@ -832,8 +846,8 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
   const overBudgetDays=useMemo(()=>{const totals=new Map<string,number>();for(const task of tasks){if(task.status==="cancelled")continue;totals.set(task.scheduled_date,(totals.get(task.scheduled_date)??0)+(task.estimated_minutes??0));}return [...totals.entries()].filter(([,minutes])=>minutes>dailyBudget).sort(([a],[b])=>a.localeCompare(b));},[tasks,dailyBudget]);
   const completedMinutes=todayTasks.reduce((n,t)=>n+(t.actual_minutes??0),0);
   const dailyPercent=plannedMinutes?Math.min(100,Math.round(completedMinutes/plannedMinutes*100)):0;
-  const title = mode === "signup" ? "Create your account" : mode === "reset" ? "Reset your password" : "Welcome back";
-  const submitLabel = mode === "signup" ? "Create account" : mode === "reset" ? "Send reset link" : "Sign in";
+  const title = mode === "signup" ? "Create your account" : mode === "reset" ? "Reset your password" : mode === "update-password" ? "Choose a new password" : "Welcome back";
+  const submitLabel = mode === "signup" ? "Create account" : mode === "reset" ? "Send reset link" : mode === "update-password" ? "Update password" : "Sign in";
 
   return (
     <main className="app-shell">
@@ -855,7 +869,7 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
         </section>
       ) : checkingSession ? (
         <section className="auth-panel"><p className="muted">Checking your session…</p></section>
-      ) : session && (!profile || !profile.branch_id || profile.exam_year == null || profile.daily_available_minutes == null) ? (
+      ) : session && mode !== "update-password" && (!profile || !profile.branch_id || profile.exam_year == null || profile.daily_available_minutes == null) ? (
         <section className="onboarding-panel">
           <span className="eyebrow"><span className="status-dot" /> YOUR PREPARATION STARTS HERE</span>
           <h1>Let's set up<br /><span>your GATE plan.</span></h1>
@@ -887,11 +901,11 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
             <button className="primary-button" type="submit" disabled={savingProfile || branches.length === 0}>{savingProfile ? "Saving your setup…" : "Build my preparation space"}</button>
           </form>
         </section>
-      ) : session ? (
+      ) : session && mode !== "update-password" ? (
         <section className="dashboard-panel" id="overview" data-active-page={activePage}>
           <nav className="workspace-nav" aria-label="Preparation pages">
             {([
-              ["today","Today"],["plan","Plan"],["learn","Learn"],["practice","Practice"],["revise","Revise"],["progress","Progress"],["settings","Settings"],
+              ["today","Today"],["plan","Plan"],["learn","Learn"],["practice","Practice"],["revise","Revise"],["progress","Progress"],["settings","Settings"],["mentor","Mentor"],
             ] as [WorkspacePage,string][]).map(([page,label]) => (
               <button key={page} type="button" className={activePage===page?"active":""} aria-current={activePage===page?"page":undefined} onClick={()=>setActivePage(page)}>{label}</button>
             ))}
@@ -904,6 +918,34 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
           </div>
           <TodayGuide subjects={subjects} revisions={revisionItems} tasks={tasks} prerequisites={topicPrerequisites.map(item=>({topicId:item.topic_id,prerequisiteTopicId:item.prerequisite_topic_id,relationshipType:item.relationship_type}))} weakTopicIds={Array.from(questionAttempts.slice(0,20).reduce((map,attempt)=>{const questionRelation=attempt.assessment_questions;const topicId=Array.isArray(questionRelation)?questionRelation[0]?.topic_id:questionRelation?.topic_id;if(!topicId)return map;const current=map.get(topicId)??{total:0,correct:0};current.total+=1;if(attempt.is_correct)current.correct+=1;map.set(topicId,current);return map;},new Map<string,{total:number;correct:number}>())).filter(([,stats])=>stats.total>=2&&stats.correct/stats.total<0.5).map(([topicId])=>topicId)} today={today} dailyMinutes={profile?.daily_available_minutes ?? 120} timezone={profile?.timezone ?? "Asia/Kolkata"} onOpenTopic={openTopicStudy} onStartTask={(taskId)=>{const task=tasks.find(item=>item.id===taskId);if(!task)return;if(task.status==="in_progress"){const topic=subjects.flatMap(subject=>subject.topics).find(item=>item.id===task.topic_id);if(topic)openTopicStudy(topic,task.id);else{setActiveTaskId(task.id);setActivePage("plan");}}else void setTaskLifecycle(task,task.status==="paused"?"resume":"start");}} onAddRecommendation={addRecommendationTask} onShortenTask={shortenTask} onDeferTask={(taskId)=>{const task=tasks.find(item=>item.id===taskId);if(task)moveTaskToTomorrow(task);}} onEditTask={(taskId)=>{const task=tasks.find(item=>item.id===taskId);if(task)beginEditTask(task);}} onGoToPractice={()=>setActivePage("practice")} />
            <StudyStreak timezone={profile?.timezone ?? "Asia/Kolkata"} />
+          </div>
+          <div className="page-view" data-page="mentor">
+            <Suspense fallback={<p className="muted">Loading your study mentor…</p>}>
+              <StudyMentor
+                aiEnabled={import.meta.env.VITE_AI_MENTOR_ENABLED === "true"}
+                accessToken={session.access_token}
+                examYear={profile?.exam_year ?? 2029}
+                syllabusVersion={syllabusVersionLabel ?? "Published syllabus"}
+                dailyMinutes={profile?.daily_available_minutes ?? 120}
+                timezone={profile?.timezone ?? "Asia/Kolkata"}
+                today={today}
+                topics={subjects.flatMap(subject => subject.topics.flatMap(topic => [
+                  { id: topic.id, name: topic.name, subjectName: subject.name, status: topic.status, confidence: topic.confidence },
+                  ...(topic.subtopics ?? []).map(child => ({ id: child.id, name: child.name, subjectName: subject.name, status: child.status, confidence: child.confidence })),
+                ]))}
+                attempts={questionAttempts.flatMap(attempt => {
+                  const relation = attempt.assessment_questions;
+                  const topicId = Array.isArray(relation) ? relation[0]?.topic_id : relation?.topic_id;
+                  return topicId ? [{ questionId: attempt.question_id, topicId, isCorrect: attempt.is_correct, answeredAt: attempt.answered_at }] : [];
+                })}
+                revisions={revisionItems.map(item => ({ topicId: item.topic_id, dueDate: dateInTimezone(item.due_at, profile?.timezone ?? "Asia/Kolkata"), reviewCount: item.review_count, status: item.status }))}
+                tasks={tasks.map(task => ({ topicId: task.topic_id, title: task.title, scheduledDate: task.scheduled_date, status: task.status, estimatedMinutes: task.estimated_minutes, actualMinutes: task.actual_minutes }))}
+                prerequisites={topicPrerequisites.map(item => ({ topicId: item.topic_id, prerequisiteTopicId: item.prerequisite_topic_id, relationshipType: item.relationship_type }))}
+                studySessions={studySessions.map(item => ({ activityType: item.activity_type, durationMinutes: item.duration_minutes, date: dateInTimezone(item.started_at, profile?.timezone ?? "Asia/Kolkata") }))}
+                onOpenTopic={(topicId) => { const topic = subjects.flatMap(subject => subject.topics).find(item => item.id === topicId); if (topic) openTopicStudy(topic); }}
+                onAddTask={(topicId, minutes, reason, date, title) => { const topic = subjects.flatMap(subject => subject.topics).find(item => item.id === topicId); if (topic) void addRecommendationTask(topic, minutes, reason, date, title); }}
+              />
+            </Suspense>
           </div>
           <div className="page-view" data-page="plan">
           <section className="weekly-plan" id="roadmap">
@@ -1049,11 +1091,11 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
             <div className="auth-points"><span>01 · Know your syllabus</span><span>02 · Plan your preparation</span><span>03 · Track real progress</span></div>
           </div>
           <div className="auth-panel">
-            <div className="auth-panel-heading"><span className="eyebrow">STUDENT ACCOUNT</span><h2>{title}</h2><p>{mode === "signup" ? "Start building a preparation routine that works for you." : mode === "reset" ? "Enter your account email and we'll send a reset link." : "Continue your preparation from where you left off."}</p></div>
+            <div className="auth-panel-heading"><span className="eyebrow">STUDENT ACCOUNT</span><h2>{title}</h2><p>{mode === "signup" ? "Start building a preparation routine that works for you." : mode === "reset" ? "Enter your account email and we'll send a reset link." : mode === "update-password" ? "Choose a new password for your Gate Companion account." : "Continue your preparation from where you left off."}</p></div>
             <form onSubmit={handleSubmit} className="auth-form">
               {mode === "signup" && <label><span>Your name</span><input autoComplete="name" value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder="Enter your name" required maxLength={80} /></label>}
-              <label><span>Email address</span><input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required /></label>
-              {mode !== "reset" && <label><span>Password</span><input type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" minLength={8} required /></label>}
+              {mode !== "update-password" && <label><span>Email address</span><input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required /></label>}
+              {mode !== "reset" && <label><span>{mode === "update-password" ? "New password" : "Password"}</span><input type="password" autoComplete={mode === "signup" || mode === "update-password" ? "new-password" : "current-password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" minLength={8} required /></label>}
               {error && <p className="form-message error-message" role="alert">{error}</p>}
               {message && <p className="form-message success-message" role="status">{message}</p>}
               <button className="primary-button" type="submit" disabled={busy}>{busy ? "Please wait…" : submitLabel}</button>

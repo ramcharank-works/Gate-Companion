@@ -123,3 +123,10 @@ See [`docs/CONTENT_PIPELINE.md`](docs/CONTENT_PIPELINE.md) for the human review,
 GitHub Actions run #41 passed the domain tests, TypeScript project build, and Vite production build for the latest application-code commit `37b33f7`. Database checks confirmed that public tables have RLS enabled, student-owned policies are scoped by `auth.uid()`, study sessions are not directly writable, assessment attempts cannot be directly updated, browser roles have no TRUNCATE/REFERENCES/TRIGGER grants on existing public tables, and the private assessment answer-key schema is inaccessible to `anon` and `authenticated` clients. Full cross-account and browser journey validation remains pending.
 
 Latest V2 preview for `v2/development`: https://gate-companion-git-v2-development-ramcharank-works.vercel.app (branch alias; follows the latest READY preview deployment). The V2 preview is not the production release.
+
+
+## AI Study Mentor (Preview-gated)
+
+The Mentor workspace combines a concept tutor, evidence-based learning diagnosis, and an adaptive next-step planner. The diagnosis and planner run deterministically from the student's existing saved data; AI tutoring is intentionally locked until guardian consent and provider privacy/ZDR safeguards are verified. The learning diagnosis and adaptive planner work locally without AI. The mentor never sends student progress to an AI provider. See [docs/AI_STUDY_MENTOR_REPORT.md](docs/AI_STUDY_MENTOR_REPORT.md) for the release gates.
+
+The AI endpoint is server-side and requires the quota migration plus server-only Vercel variables. Chat transcripts are not persisted. Until configured, the diagnosis and adaptive plan remain usable without AI.
