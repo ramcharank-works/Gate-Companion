@@ -60,8 +60,8 @@ export default function DailyStreak({ userId, timezone, refreshToken }: Props) {
       ) : <>
         <div className="streak-summary-grid">
           <div className="streak-number-card"><span>CURRENT RHYTHM</span><strong>{summary.currentStreak} <small>day{summary.currentStreak === 1 ? "" : "s"}</small></strong><p>{summary.todayActive ? "You've checked in today." : "Consecutive active days"}</p></div>
-          <div className="streak-number-card"><span>PERSONAL BEST</span><strong>{summary.bestStreak} <small>day{summary.bestStreak === 1 ? "" : "s"}</small></strong><p>Your longest run so far</p></div>
-          <div className="streak-number-card"><span>ACTIVE DAYS</span><strong>{summary.totalActiveDays}</strong><p>Days with a real study action</p></div>
+          <div className="streak-number-card"><span>BEST · 12 MONTHS</span><strong>{summary.bestStreak} <small>day{summary.bestStreak === 1 ? "" : "s"}</small></strong><p>Your longest run so far</p></div>
+          <div className="streak-number-card"><span>ACTIVE · 12 MONTHS</span><strong>{summary.totalActiveDays}</strong><p>Days with a real study action</p></div>
         </div>
         <div className="streak-appreciation" role="status">
           <span className="streak-appreciation-icon" aria-hidden="true">{summary.todayActive ? "💚" : "🌱"}</span>
@@ -78,7 +78,7 @@ export default function DailyStreak({ userId, timezone, refreshToken }: Props) {
             <span className="eyebrow">{earnedReward ? "A LITTLE GIFT UNLOCKED" : "YOUR FIRST LITTLE GIFT"}</span>
             <strong>{earnedReward ? earnedReward.title : nextReward?.title ?? "Keep your own pace"}</strong>
             <p>{earnedReward ? earnedReward.message : `Reach ${nextReward?.days ?? 3} active days to unlock: ${nextReward?.gift ?? "a new celebration"}.`}</p>
-            {nextReward && <small>Next milestone: {nextReward.days} days · {nextReward.gift}</small>}
+            {nextReward && <><div className="streak-reward-progress" role="progressbar" aria-label="Progress toward next streak gift" aria-valuemin={0} aria-valuemax={nextReward.days} aria-valuenow={Math.min(summary.bestStreak,nextReward.days)}><span style={{width:`${Math.min(100,summary.bestStreak/nextReward.days*100)}%`}} /></div><small>Next milestone: {summary.bestStreak} / {nextReward.days} active days · {nextReward.gift}</small></>}
           </div>
         </div>
         <p className="streak-rules">A day counts after a completed focus session of 10+ minutes, a submitted practice answer, or a completed revision. Opening the app alone doesn't count. No extra reward for longer hours.</p>
