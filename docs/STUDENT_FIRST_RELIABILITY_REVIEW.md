@@ -45,7 +45,7 @@ The app uses lazy-loaded feature modules. An unexpected render or lazy-module er
 
 ### 1. Automated tests do not prove the complete student journey
 
-The current test suite primarily tests pure domain logic: timer calculations, planning, task transitions, revision scheduling, streak calculations, reports and recommendation selection. The GitHub workflow runs `npm run build`, which includes those tests, TypeScript and the Vite build.
+The current test suite primarily tests pure domain logic: timer calculations, planning, task transitions, revision scheduling and recommendation selection. The GitHub workflow runs `npm run build`, which includes those tests, TypeScript and the Vite build.
 
 It does not currently run browser-level tests for signup, email verification, password recovery, onboarding, saving and reloading student records, mobile navigation, or two-account isolation. SQL isolation tests exist, but they are not run by the current GitHub workflow.
 
@@ -121,3 +121,19 @@ Do not call the product production-ready until these are verified:
 ## Scope of this pass
 
 The reliability branch changes the frontend account-recovery path and adds a render-error boundary. It does not alter Supabase schema, migrations, student records, question content, production deployment or production configuration.
+
+
+## 29 December 2026 — focused release update
+
+The active student-facing scope has since been simplified on `v2/student-core-cleanup`:
+
+- AI Study Mentor, its API route, unused domain code and unapplied consent/quota migration were removed from this release.
+- Study Streak UI and its unused frontend/domain modules were removed. Existing database migration history was not changed.
+- Weekly/monthly report dashboards were removed because they repeated the Progress view.
+- Progress now keeps one syllabus-coverage summary and a smaller set of distinct activity/practice/revision indicators.
+- Mobile navigation shows the seven core destinations without horizontal dragging.
+- The first-student pilot guide has been rewritten around a real study journey rather than a feature tour.
+
+The cleanup branch passed **56/56 automated tests**, TypeScript and the Vite production build. Its Vercel Preview returned HTTP 200 and reached READY. This still does not replace authenticated browser testing of sign-in, save/reload, practice submission, revision and cross-account isolation.
+
+The release standard remains unchanged: the product is not called production-ready until a student can complete the core journey reliably and the saved records are verified after returning.
