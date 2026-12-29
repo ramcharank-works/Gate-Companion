@@ -1,89 +1,107 @@
-# V2 Pilot Test Plan — First Student Review
+# Gate Companion V2 — First Student Pilot
 
-## Purpose
+**Purpose:** Find out whether Gate Companion genuinely helps a student prepare for GATE CSE during an ordinary study day.
 
-Check whether a student can independently use Gate Companion to choose useful work, study a syllabus topic, practise, revise, adapt a plan, and understand their real progress. This is a workflow and usefulness test, not a test of exam knowledge or a promise of GATE results.
+This is a real-use and workflow check, not an exam or a feature tour. Use the V2 Preview and a test account. Do not share passwords, private contact details, or personal documents.
 
-Use the V2 preview only. Do not share passwords or unnecessary personal information.
+## The core journey
 
-## 15–20 minute student walkthrough
+**Today → Plan → Learn → Practice → Revise → Progress**
 
-### 1. First impression and setup
-- Create a test account.
-- Choose the supported GATE paper, target exam year, and realistic daily availability.
-- Find the current published syllabus version.
+Settings is available for preparation preferences. The current release intentionally excludes AI tutoring, streak calendars and weekly/monthly report dashboards.
 
-**Check:** Can you explain what Gate Companion does and where you should begin without help?
+## 1. Start at Today
 
-### 2. Today and planning
-- Read the next-action recommendation and why it was selected.
-- Open the recommended topic.
+- Sign in and open Today.
+- Read the next recommended action and its reason.
+- Check the available time and due revision count.
+- Decide whether the suggested action makes sense for your actual day.
+
+**Ask yourself:** Do I understand what to do next without someone explaining the app?
+
+## 2. Plan realistically
+
 - Open Plan and inspect the seven-day roadmap.
-- Edit a task from Today or Week: change its title, topic, duration, or date, then save.
-- Shorten or defer a task when your available time changes.
-- Mark a task complete and notice that completion is self-marked, not verified.
+- Create or edit one task.
+- Change its duration or date and save.
+- Start, pause or complete a task as appropriate.
+- Check that planned time and recorded time are clearly different.
 
-**Check:** Does the plan feel realistic? Can you recover when you do not have time to finish everything?
+**Ask yourself:** Does the plan fit around college and other commitments? Is it easy to change when the day changes?
 
-### 3. Learn and time tracking
-- Open a syllabus topic and inspect its learning support.
-- Start the 25-minute focus timer.
-- Pause and resume it; briefly switch away from the tab and confirm it pauses.
-- Save a session and check that only complete elapsed minutes are recorded.
-- Notice the distinction between timer records, task completion, topic coverage, and confidence.
+## 3. Learn one topic
 
-**Check:** Is it clear what the recorded time does and does not prove? Does the timer behave predictably?
+- Open Learn and choose a GATE topic.
+- Read its description and open its study space.
+- Inspect the available learning resources and their source labels.
+- Start the focus timer, pause it, resume it and finish a short session if practical.
+- Check the saved session and the topic's reported progress.
 
-### 4. Practice and PYQ clarity
-- Open Practice Centre and select a topic with published questions.
-- Attempt a single-choice question and inspect its feedback and explanation.
-- If available, try a multi-select or numeric question.
-- Confirm that questions are labelled as **Original practice** or **Official PYQ**.
-- Open an official PYQ reference and verify that it leads to the source paper; understand that source references and in-app scored questions are different things.
-- Add a mistake to revision where offered.
+**Ask yourself:** Does this screen help me understand the topic and find a useful next learning resource?
 
-**Check:** Are the questions understandable, feedback accurate, and source labels unmistakable?
+## 4. Practise
 
-### 5. Revision
-- Add a topic to the revision queue.
-- Record a review quality.
-- Inspect the next due date and review history.
+- Open Practice and choose a topic with published questions.
+- Attempt a question before looking at the explanation.
+- Submit and read the feedback.
+- Bookmark a useful question or review an incorrect answer.
+- Open an official paper reference and confirm it leads to the intended source.
 
-**Check:** Does revision feel like a useful continuation of learning rather than a disconnected checklist?
+**Important:** Original in-app practice questions and official GATE paper references are different. Do not assume every official reference is an interactive scored question.
 
-### 6. Progress and reports
+**Ask yourself:** Does practice reveal what I understand and what I need to work on?
+
+## 5. Revise
+
+- Open Revise.
+- Find a topic due for review or add a topic from Learn.
+- Record how well you remembered it (Again, Hard, Good or Easy).
+- Check the next review date and recent review history.
+
+**Ask yourself:** Is it obvious what I should revisit and why?
+
+## 6. Check Progress
+
 - Open Progress.
-- Inspect weekly and monthly summaries.
-- Compare the report with the activity you actually recorded.
-- Check that empty data is not presented as accuracy, improvement, or mastery.
+- Inspect syllabus coverage and the available activity/practice/revision evidence.
+- Check whether the numbers match what you actually did.
+- Notice that coverage, time, question accuracy and revision are different signals—not a mastery or exam-readiness score.
 
-**Check:** Can you explain what each metric means and identify what needs more work?
+**Ask yourself:** Can I tell what has improved and what still needs attention without being misled by a big percentage?
 
-### 7. Return and mobile usability
-- Navigate through all seven destinations on a phone.
-- Check text wrapping, touch targets, and whether any screen requires horizontal dragging.
-- Refresh, sign out, and sign back in to check that saved records remain.
+## 7. Return tomorrow
 
-**Check:** Would you know what to do next if you opened the app tomorrow?
+- Refresh the app.
+- Sign out and sign back in.
+- Check whether saved tasks, topic progress, practice history and revisions remain.
+- Navigate through all seven destinations on a phone. Check that labels fit, buttons are easy to tap and no page needs horizontal dragging.
 
-## What to report
+**Ask yourself:** Would I naturally open Gate Companion again for my next study session? What would make it worth returning to?
 
-For each issue, include the screen and the action you were trying to complete:
-- **Blocked:** something prevented you from continuing.
-- **Confusing:** you could not understand the wording, navigation, or recommendation.
-- **Useful:** something genuinely helped you decide or study.
-- **Unnecessary:** a screen or step added friction.
-- **Missing:** something essential for your real preparation routine.
+## Feedback to record
 
-Do not judge the product only by the number of features or time spent inside it. Judge whether it makes preparation clearer and more effective.
+For each observation, write the screen and what you were trying to do.
+
+- **Blocked:** I could not finish an action.
+- **Confusing:** I did not understand the wording or what to do next.
+- **Useful:** This genuinely helped me study or make a decision.
+- **Unnecessary:** This added steps without helping.
+- **Missing:** This is something I need for my real preparation.
+
+At the end, answer these five questions:
+
+1. What was the most useful part?
+2. What did you ignore or find unnecessary?
+3. Where did you get stuck?
+4. What would make you use it again tomorrow?
+5. If we fixed just one thing, what should it be?
 
 ## Pilot boundaries
 
-- The published bank currently contains 640 **original practice questions**, not 640 official PYQs.
-- 27 official GATE 2026 answer-entry records remain drafts; do not count them as published interactive PYQs.
-- Source-linked official paper references are not in-app scored questions.
-- The current 44 published resource entries are supplementary; they do not establish complete topic coverage.
-- Timer minutes are elapsed-time records, not proof of attention.
-- Task completion and topic confidence are self-reported, not mastery scores.
-- College-course mapping should only be relied on where official curriculum data has been verified.
-- External course links supplement the official GATE syllabus; they do not replace it.
+- The published bank contains original practice questions; do not call them official PYQs.
+- Official paper references are source links, not automatically interactive questions.
+- Learning resources may be supplementary; a published link does not mean complete topic coverage.
+- Timer records represent elapsed time, not proof of attention.
+- Task completion, topic coverage and confidence are self-reported.
+- Question attempts and revision events are separate evidence.
+- No single metric proves mastery or predicts a GATE rank.
