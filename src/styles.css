@@ -1121,8 +1121,8 @@ input::placeholder, textarea::placeholder { color: #78838f; opacity: 1; }
 .mentor-question-evidence>small{display:block;font-size:9px;line-height:1.5}
 .evidence-correct{color:#9ee7a7}.evidence-review{color:#ffb2a6}
 @media(max-width:760px){
-  #overview > .workspace-nav{display:flex;flex-wrap:nowrap;justify-content:flex-start;gap:5px;overflow-x:auto;overflow-y:hidden;padding:7px max(9px,env(safe-area-inset-left)) calc(7px + env(safe-area-inset-bottom));scroll-snap-type:x proximity;overscroll-behavior-x:contain}
-  .workspace-nav button{flex:0 0 auto;min-width:58px;min-height:42px;padding:6px 10px;white-space:nowrap;font-size:10px;scroll-snap-align:start}
-  .dashboard-panel{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+  #overview > .workspace-nav{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;overflow:visible;padding:7px 0}
+  .workspace-nav button{width:100%;min-width:0;min-height:44px;padding:6px 2px;white-space:normal;overflow-wrap:anywhere;font-size:clamp(8px,2.35vw,10px);line-height:1.2;text-align:center}
+  .dashboard-panel{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 }
-@media(max-width:420px){.workspace-nav button{min-width:56px;padding-inline:8px;font-size:9px}}
+@media(max-width:360px){#overview > .workspace-nav{gap:2px}.workspace-nav button{padding-inline:1px;font-size:8px}}
