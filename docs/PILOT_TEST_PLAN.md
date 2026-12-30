@@ -8,7 +8,7 @@ This is a real-use and workflow check, not an exam or a feature tour. Use the V2
 
 **Today → Plan → Learn → Practice → Revise → Progress**
 
-Settings is available for preparation preferences. The current release intentionally excludes AI tutoring, streak calendars and weekly/monthly report dashboards.
+Settings is available for preparation preferences. The current release intentionally excludes AI tutoring and weekly/monthly report dashboards. Daily Streak is included on Today and is covered in section 7.
 
 ## 1. Start at Today
 
@@ -80,7 +80,7 @@ Settings is available for preparation preferences. The current release intention
 
 **Ask yourself:** Does this make you feel appreciated for showing up without making you anxious about missing a day?
 
-## 7. Return tomorrow
+## 8. Return tomorrow
 
 - Refresh the app.
 - Sign out and sign back in.
