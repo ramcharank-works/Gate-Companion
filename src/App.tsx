@@ -500,7 +500,7 @@ export default function App() {
       return;
     }
     if (focusSeconds > 0) {
-      focusSessionIdempotencyRef.current=null;
+      if(focusElapsedSeconds===0)focusSessionIdempotencyRef.current=null;
       setFocusStartedAt(new Date().toISOString());
       setFocusRunning(true);
     }
