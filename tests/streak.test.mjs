@@ -6,19 +6,16 @@ import {
   getLegacyBestStreak,
   getStudyConsistencySummary,
   shiftStudyDate,
-  type ConsistencyChallenge,
-  type StudyConsistencyDay,
-  type LegacyActivityDay,
 } from "../.test-build/domain/learning/streak.js";
 
-const day = (activity_date: string, goal_met = true, study_minutes = 120, goal_minutes = 120): StudyConsistencyDay => ({
+const day = (activity_date, goal_met = true, study_minutes = 120, goal_minutes = 120) => ({
   activity_date, study_minutes, goal_minutes, goal_met,
   tracking_start_date: "2026-12-01", current_goal_minutes: 120,
 });
-const legacy = (activity_date: string): LegacyActivityDay => ({
+const legacy = activity_date => ({
   activity_date, study_minutes: 0, practice_answers: 1, revision_reviews: 0,
 });
-const challenge = (start_date: string, duration_days: number, status: "active" | "completed" | "missed" = "active"): ConsistencyChallenge => ({
+const challenge = (start_date, duration_days, status = "active") => ({
   id: "challenge-1", duration_days, start_date, status, completed_at: null, created_at: start_date,
 });
 
