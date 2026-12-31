@@ -1,5 +1,11 @@
-const CACHE_NAME = "gate-companion-shell-v1";
-const APP_SHELL = ["/", "/manifest.webmanifest", "/icons/gate-companion.svg"];
+const CACHE_NAME = "gate-companion-shell-v2";
+const APP_SHELL = [
+  "/",
+  "/manifest.webmanifest",
+  "/icons/gate-companion.svg",
+  "/icons/gate-companion-192.png",
+  "/icons/gate-companion-512.png"
+];
 
 self.addEventListener("install", event => {
   event.waitUntil(
