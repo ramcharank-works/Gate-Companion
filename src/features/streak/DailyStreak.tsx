@@ -204,7 +204,7 @@ export default function DailyStreak({ userId, timezone, dailyGoalMinutes, refres
           {nextMilestone && <small>{summary.bestStreak} / {nextMilestone.days} days · Milestones are based on your personal best.</small>}
         </div>
 
-        {legacyBest > 0 && <p className="consistency-legacy-note">Earlier activity history is preserved separately. Your previous-rule best was {legacyBest} days; it is not converted into a goal-based streak.</p>}
+        {legacyBest > 0 && <p className="consistency-legacy-note">Earlier activity history is preserved separately. Your previous-rule best in the last 12 months was {legacyBest} days; it is not converted into a goal-based streak.</p>}
         <p className="streak-rules">Only saved completed focus-timer and practice-timer sessions count. Manually entered task time, planner checkmarks, app opens, practice answers by themselves and revision checkmarks do not add minutes. Session time is recorded elapsed time, not proof of attention. Daily goal changes take effect the next local calendar day.</p>
       </>}
     </section>
