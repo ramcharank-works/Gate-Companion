@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "Gate Companion",
+  "short_name": "Gate Companion",
+  "description": "Your focused GATE CSE preparation companion.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#0b1020",
+  "theme_color": "#0b1020",
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "/icons/gate-companion.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
