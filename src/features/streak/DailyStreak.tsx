@@ -192,8 +192,9 @@ export default function DailyStreak({ userId, timezone, dailyGoalMinutes, refres
             </select>
             <button className="primary-button" type="submit" disabled={savingChallenge}>{savingChallenge ? "Creating…" : "Start my challenge"}</button>
             <small>One completed daily goal counts as one consecutive challenge day. You can start another after this one ends.</small>
+            {loadError && <small role="alert">{loadError}</small>}
           </form>}
-          {pastChallenges.length > 0 && <div className="consistency-challenge-history"><strong>My consistency journey</strong>{pastChallenges.map(challenge => <div key={challenge.id}><span>{challenge.duration_days}-day challenge</span><small className={challenge.status === "completed" ? "challenge-completed" : "challenge-missed"}>{challenge.status === "completed" ? "Completed" : "Ended · ready to restart"}</small></div>)}</div>}
+          {pastChallenges.length > 0 && <div className="consistency-challenge-history"><strong>My consistency journey</strong>{pastChallenges.map(challenge => { const badge = CONSISTENCY_CHALLENGE_OPTIONS.find(option => option.days === challenge.duration_days); return <div key={challenge.id}><span>{challenge.duration_days}-day challenge · {badge?.title ?? "Milestone"}</span><small className={challenge.status === "completed" ? "challenge-completed" : "challenge-missed"}>{challenge.status === "completed" ? "Badge earned" : "Ended · ready to restart"}</small></div>; })}</div>}
         </div>
 
         <div className="consistency-milestone">
