@@ -8,7 +8,7 @@ This is a real-use and workflow check, not an exam or a feature tour. Use the V2
 
 **Today → Plan → Learn → Practice → Revise → Progress**
 
-Settings is available for preparation preferences. The current release intentionally excludes AI tutoring and weekly/monthly report dashboards. Daily Streak is included on Today and is covered in section 7.
+Settings is available for preparation preferences. The current release intentionally excludes AI tutoring and weekly/monthly report dashboards. Study Consistency is included on Today and is covered in section 7.
 
 ## 1. Start at Today
 
@@ -69,16 +69,19 @@ Settings is available for preparation preferences. The current release intention
 
 **Ask yourself:** Can I tell what has improved and what still needs attention without being misled by a big percentage?
 
-## 7. Daily streak and appreciation
+## 7. Study consistency system
 
-- Open the Daily Streak section on Today.
-- Check that today's square becomes active after a qualifying saved activity: a completed 10+ minute focus session, a submitted practice answer, or a completed revision.
-- Confirm that simply opening the app or marking a planner task complete does not create an active day.
-- Check the current streak, 12-month best and 12-month active-day count against the activity history.
-- Check the milestone gift message and progress to the next badge.
-- If there is a gap, confirm that the message is encouraging and that previously earned badges remain.
+- Open Study Consistency on Today and confirm the daily goal is separate from planning availability.
+- Record completed focus-timer and practice-timer sessions; confirm the daily minutes increase only after saved sessions.
+- Enter manual task time, submit a practice answer without a timed session, mark a planner task complete and open the app; confirm none of these add study minutes.
+- Confirm the day qualifies only when saved study minutes reach that day's configured goal.
+- Change the goal in Settings and confirm today's target stays fixed while the new goal takes effect the next local calendar day.
+- Check current streak, personal best, qualifying-day total and the 12-week calendar.
+- Create a 7-day or 10-day consistency challenge. Confirm its progress is independent of the overall streak, and that a missed day ends the challenge without deleting earlier achievements.
+- Refresh and sign out/in; confirm the goal history and challenge history persist.
+- Confirm pre-release activity appears only as earlier activity and is not silently converted into goal-based qualifying days.
 
-**Ask yourself:** Does this make you feel appreciated for showing up without making you anxious about missing a day?
+**Ask yourself:** Does the system reward a sustainable routine without encouraging arbitrary task checkmarks or guilt after an interruption?
 
 ## 8. Return tomorrow
 
