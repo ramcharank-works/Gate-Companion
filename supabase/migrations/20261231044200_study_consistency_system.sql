@@ -49,8 +49,19 @@ begin
   if tg_op = 'INSERT' then
     v_effective_from := (now() at time zone v_timezone)::date;
   elsif new.daily_study_goal_minutes is distinct from old.daily_study_goal_minutes then
-    -- Freeze today's goal; a changed goal takes effect tomorrow.
-    v_effective_from := (now() at time zone v_timezone)::date + 1;
+    -- A new account can choose its first goal for today. Existing routines keep
+    -- today's commitment fixed and apply later edits from the next local day.
+    if (old.created_at at time zone v_timezone)::date = (now() at time zone v_timezone)::date
+      and not exists (
+        select 1 from public.study_sessions ss
+        where ss.user_id = new.id and ss.status = 'completed'
+          and ss.session_source in ('focus_timer', 'practice_timer')
+          and (ss.ended_at at time zone v_timezone)::date = (now() at time zone v_timezone)::date
+      ) then
+      v_effective_from := (now() at time zone v_timezone)::date;
+    else
+      v_effective_from := (now() at time zone v_timezone)::date + 1;
+    end if;
   else
     return new;
   end if;
@@ -121,7 +132,7 @@ as $$
       g.day_value::date as activity_date
     from bounds b
     cross join lateral generate_series(
-      greatest(b.tracking_start, b.local_today - 364)::timestamp,
+      b.tracking_start::timestamp,
       b.local_today::timestamp, interval '1 day'
     ) as g(day_value)
   ),
@@ -131,7 +142,7 @@ as $$
     from public.study_sessions ss cross join bounds b
     where ss.user_id = b.id and ss.status = 'completed' and ss.ended_at is not null
       and ss.session_source in ('focus_timer', 'practice_timer')
-      and (ss.ended_at at time zone b.timezone_name)::date >= greatest(b.tracking_start, b.local_today - 364)
+      and (ss.ended_at at time zone b.timezone_name)::date >= b.tracking_start
       and (ss.ended_at at time zone b.timezone_name)::date <= b.local_today
     group by 1
   )
