@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="gate" x1="90" y1="80" x2="410" y2="420" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#d5ff9b"/><stop offset=".55" stop-color="#a8f06a"/><stop offset="1" stop-color="#54c98b"/>
+    </linearGradient>
+    <linearGradient id="book" x1="130" y1="330" x2="382" y2="445" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#baff72"/><stop offset="1" stop-color="#38b88a"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10"/></filter>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#0b1020"/>
+  <rect x="20" y="20" width="472" height="472" rx="96" fill="none" stroke="#a8f06a" stroke-opacity=".2" stroke-width="3"/>
+  <path d="M256 54c-96 0-174 78-174 174v76c0 18 15 33 33 33h43V230c0-54 44-98 98-98s98 44 98 98v107h43c18 0 33-15 33-33v-76c0-96-78-174-174-174Z" fill="#a8f06a" opacity=".13" filter="url(#glow)"/>
+  <path d="M256 78c-83 0-150 67-150 150v91h58v-91c0-51 41-92 92-92s92 41 92 92v91h58v-91c0-83-67-150-150-150Z" fill="url(#gate)"/>
+  <path d="M198 164h116v42h-74v34h58v40h-58v52h-42V164Z" fill="#0b1020"/>
+  <path d="M128 336c43-22 86-20 128 8 42-28 85-30 128-8v48c-43-22-86-20-128 8-42-28-85-30-128-8v-48Z" fill="url(#book)"/>
+  <path d="M256 344v48" stroke="#0b1020" stroke-width="8" stroke-linecap="round" opacity=".8"/>
+  <path d="m256 116 9 18 20 3-14 14 3 20-18-9-18 9 3-20-14-14 20-3 9-18Z" fill="#f4ffe8"/>
+</svg>

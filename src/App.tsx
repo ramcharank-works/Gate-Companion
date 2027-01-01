@@ -1,27 +1,26 @@
-import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import TodayGuide from "./features/today/TodayGuide";
-import StudyStreak from "./features/progress/StudyStreak";
-import PreparationReports from "./features/progress/PreparationReports";
+import DailyStreak from "./features/streak/DailyStreak";
 const PracticeCentre = lazy(() => import("./features/practice/PracticeCentre"));
 const TopicSupport = lazy(() => import("./features/topics/TopicSupport"));
 const RGUKTCurriculum = lazy(() => import("./features/topics/RGUKTCurriculum"));
-const StudyMentor = lazy(() => import("./features/mentor/StudyMentor"));
 import { buildSevenDayPlan } from "./domain/planning/sevenDayPlan";
 import { transitionTask } from "./domain/planning/taskLifecycle";
 import { FOCUS_SESSION_SECONDS, getElapsedFocusSeconds, getRecordableFocusMinutes, getRemainingFocusSeconds } from "./domain/learning/focusTimer";
+import { findWeakTopicIds } from "./domain/practice/practiceEvidence";
 
 type AuthMode = "login" | "signup" | "reset" | "update-password";
 type TopicStatus = "not_started" | "learning" | "completed";
 type Topic = { id: string; name: string; description: string | null; sort_order: number; status: TopicStatus; confidence: number | null; code?: string | null; parent_id?: string | null; node_type?: "topic" | "subtopic"; subtopics?: Topic[]; subtopic_id?: string | null; questionCount?: number };
 type Subject = { id: string; name: string; sort_order: number; topics: Topic[] };
-type Profile = { display_name: string | null; exam_year: number | null; branch_id: string | null; daily_available_minutes: number | null; timezone?: string };
+type Profile = { display_name: string | null; exam_year: number | null; branch_id: string | null; daily_available_minutes: number | null; daily_study_goal_minutes: number | null; timezone?: string };
 type ExamBranch = { id: string; code: string; name: string };
 type StudyTask = { id:string; title:string; topic_id:string|null; plan_id:string|null; scheduled_date:string; estimated_minutes:number|null; status:"pending"|"in_progress"|"paused"|"completed"|"cancelled"; completed_at:string|null; started_at:string|null; actual_minutes:number|null; origin:"manual"|"recommendation"|"weekly_plan"; generation_key:string|null; recommendation_reason:string|null; is_pinned:boolean; is_user_edited:boolean; updated_at:string };
 type StudyPlan = { id:string; title:string; start_date:string|null; target_date:string|null; status:"active"|"paused"|"completed"|"archived" };
 type PlannerTab = "today"|"overdue"|"upcoming"|"completed";
-type WorkspacePage = "today" | "plan" | "learn" | "practice" | "revise" | "progress" | "settings" | "mentor";
+type WorkspacePage = "today" | "plan" | "learn" | "practice" | "revise" | "progress" | "settings";
 type RevisionItem = { id:string; topic_id:string; due_at:string; interval_days:number; last_reviewed_at:string|null; review_count:number; status:"scheduled"|"completed" };
 type RevisionEvent = { id:string; revision_item_id:string|null; topic_id:string; reviewed_at:string; quality:"again"|"hard"|"good"|"easy"; duration_minutes:number|null; notes:string|null };
 type StudySession = { id:string; task_id:string|null; topic_id:string|null; activity_type:"learning"|"practice"|"revision"|"lecture"|"other"; started_at:string; ended_at:string|null; duration_minutes:number; status:"completed"|"interrupted"; notes:string|null };
@@ -50,6 +49,9 @@ export default function App() {
   const [onboardingBranchId, setOnboardingBranchId] = useState("");
   const [onboardingExamYear, setOnboardingExamYear] = useState("2029");
   const [dailyAvailableMinutes, setDailyAvailableMinutes] = useState("120");
+  const [dailyStudyGoalMinutes, setDailyStudyGoalMinutes] = useState("120");
+  const focusSessionIdempotencyRef = useRef<{ fingerprint: string; key: string } | null>(null);
+  const taskSessionIdempotencyRef = useRef<Record<string, { fingerprint: string; key: string }>>({});
   const [savingProfile, setSavingProfile] = useState(false);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [syllabusVersionLabel, setSyllabusVersionLabel] = useState<string | null>(null);
@@ -126,7 +128,7 @@ export default function App() {
       setError("");
       try {
         const [profileResult, branchResult] = await Promise.all([
-          supabase!.from("student_profiles").select("display_name, exam_year, branch_id, daily_available_minutes, timezone").eq("id", session!.user.id).maybeSingle(),
+          supabase!.from("student_profiles").select("display_name, exam_year, branch_id, daily_available_minutes, daily_study_goal_minutes, timezone").eq("id", session!.user.id).maybeSingle(),
           supabase!.from("exam_branches").select("id, code, name").order("name"),
         ]);
         if (profileResult.error) throw profileResult.error;
@@ -144,6 +146,7 @@ export default function App() {
           setOnboardingBranchId(profileData?.branch_id ?? activeBranch.id);
           setOnboardingExamYear(String(profileData?.exam_year ?? 2029));
           setDailyAvailableMinutes(String(profileData?.daily_available_minutes ?? 120));
+          setDailyStudyGoalMinutes(String(profileData?.daily_study_goal_minutes ?? 120));
           setTaskDate(dateInTimezone(new Date().toISOString(),profileData?.timezone??Intl.DateTimeFormat().resolvedOptions().timeZone??"Asia/Kolkata"));
         }
 
@@ -379,9 +382,9 @@ export default function App() {
     if(!supabase)return;const {error:err}=await supabase.from("revision_items").delete().eq("id",item.id);if(err)setError(err.message);else setRevisionItems(current=>current.filter(row=>row.id!==item.id));
   }
   async function saveProfileSettings(event:FormEvent<HTMLFormElement>) {
-    event.preventDefault();if(!supabase||!session?.user)return;const minutes=Number(dailyAvailableMinutes);
-    if(!onboardingName.trim()||!Number.isInteger(minutes)||minutes<30||minutes>600){setError("Enter a name and a daily target between 30 and 600 minutes.");return;}
-    setSavingProfile(true);setError("");const {data,error:err}=await supabase.from("student_profiles").upsert({id:session.user.id,display_name:onboardingName.trim(),branch_id:onboardingBranchId,exam_year:Number(onboardingExamYear),daily_available_minutes:minutes,timezone:profile?.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||"Asia/Kolkata",updated_at:new Date().toISOString()}).select("display_name,exam_year,branch_id,daily_available_minutes,timezone").single();
+    event.preventDefault();if(!supabase||!session?.user)return;const minutes=Number(dailyAvailableMinutes);const goalMinutes=Number(dailyStudyGoalMinutes);
+    if(!onboardingName.trim()||!Number.isInteger(minutes)||minutes<30||minutes>600||!Number.isInteger(goalMinutes)||goalMinutes<30||goalMinutes>480||goalMinutes%15!==0){setError("Enter a name, planning availability of 30–600 minutes, and a study goal of 30–480 minutes in 15-minute steps.");return;}
+    setSavingProfile(true);setError("");const {data,error:err}=await supabase.from("student_profiles").upsert({id:session.user.id,display_name:onboardingName.trim(),branch_id:onboardingBranchId,exam_year:Number(onboardingExamYear),daily_available_minutes:minutes,daily_study_goal_minutes:goalMinutes,timezone:profile?.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||"Asia/Kolkata",updated_at:new Date().toISOString()}).select("display_name,exam_year,branch_id,daily_available_minutes,daily_study_goal_minutes,timezone").single();
     if(err)setError(err.message);else{setProfile(data as Profile);setTaskDate(dateInTimezone(new Date().toISOString(),data.timezone??"Asia/Kolkata"));setSettingsOpen(false);}setSavingProfile(false);
   }
 
@@ -448,11 +451,15 @@ export default function App() {
     setSavingFocusSession(true);
     setError("");
     const task=activeTaskId?tasks.find(item=>item.id===activeTaskId):undefined;
+    const fingerprint=[task?.id??"no-task",selectedTopic.id,activityType,String(durationMinutes)].join(":");
+    if(!focusSessionIdempotencyRef.current||focusSessionIdempotencyRef.current.fingerprint!==fingerprint){focusSessionIdempotencyRef.current={fingerprint,key:crypto.randomUUID()};}
     const {data,error:saveError}=await supabase.rpc("record_study_session",{
       p_task_id:task?.id??null,
       p_topic_id:selectedTopic.id,
       p_activity_type:activityType,
       p_duration_minutes:durationMinutes,
+      p_idempotency_key:focusSessionIdempotencyRef.current.key,
+      p_session_source:"focus_timer",
       p_notes:"Focus timer record; elapsed time only, not proof of attention.",
     });
     if(saveError){
@@ -460,6 +467,7 @@ export default function App() {
       setSavingFocusSession(false);
       return false;
     }
+    focusSessionIdempotencyRef.current=null;
     const sessionId=data?.[0]?.session_id;
     if(sessionId){
       const {data:logged}=await supabase.from("study_sessions")
@@ -492,6 +500,7 @@ export default function App() {
       return;
     }
     if (focusSeconds > 0) {
+      if(focusElapsedSeconds===0)focusSessionIdempotencyRef.current=null;
       setFocusStartedAt(new Date().toISOString());
       setFocusRunning(true);
     }
@@ -634,15 +643,20 @@ export default function App() {
   async function recordTaskSession(task:StudyTask,durationMinutes:number,activityType:"learning"|"practice"|"revision"|"lecture"|"other"="learning"){
     if(!supabase||!session?.user||savingTaskSessionId===task.id)return;
     setSavingTaskSessionId(task.id);
+    const fingerprint=[task.topic_id??"no-topic",activityType,String(durationMinutes)].join(":");
+    const savedKey=taskSessionIdempotencyRef.current[task.id];
+    if(!savedKey||savedKey.fingerprint!==fingerprint)taskSessionIdempotencyRef.current[task.id]={fingerprint,key:crypto.randomUUID()};
     const {data,error:err}=await supabase.rpc("record_study_session",{
       p_task_id:task.id,p_topic_id:task.topic_id,p_activity_type:activityType,
-      p_duration_minutes:durationMinutes,p_notes:"Student-entered time record; not independently verified.",
+      p_duration_minutes:durationMinutes,p_idempotency_key:taskSessionIdempotencyRef.current[task.id].key,
+      p_session_source:"manual_task_log",p_notes:"Student-entered time record; not independently verified.",
     });
     if(err){
       setError(err.message);
       setSavingTaskSessionId(null);
       return;
     }
+    delete taskSessionIdempotencyRef.current[task.id];
     const {data:updated,error:readError}=await supabase.from("study_tasks").select("id,title,topic_id,plan_id,scheduled_date,estimated_minutes,status,completed_at,started_at,actual_minutes,origin,generation_key,recommendation_reason,is_pinned,is_user_edited,updated_at").eq("id",task.id).single();
     if(readError)setError(readError.message);
     else setTasks(current=>current.map(item=>item.id===task.id?updated as StudyTask:item));
@@ -798,8 +812,9 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
     if (!supabase || !session?.user) return;
     const examYear = Number(onboardingExamYear);
     const availableMinutes = Number(dailyAvailableMinutes);
-    if (!onboardingName.trim() || !onboardingBranchId || !Number.isInteger(examYear) || examYear < 2027 || examYear > 2032 || !Number.isInteger(availableMinutes) || availableMinutes < 30 || availableMinutes > 600) {
-      setError("Please check your name, exam year, branch and daily study time.");
+    const goalMinutes = Number(dailyStudyGoalMinutes);
+    if (!onboardingName.trim() || !onboardingBranchId || !Number.isInteger(examYear) || examYear < 2027 || examYear > 2032 || !Number.isInteger(availableMinutes) || availableMinutes < 30 || availableMinutes > 600 || !Number.isInteger(goalMinutes) || goalMinutes < 30 || goalMinutes > 480 || goalMinutes % 15 !== 0) {
+      setError("Please check your name, exam year, branch, planning availability and daily study goal.");
       return;
     }
     setSavingProfile(true);
@@ -810,6 +825,7 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
       branch_id: onboardingBranchId,
       exam_year: examYear,
       daily_available_minutes: availableMinutes,
+      daily_study_goal_minutes: goalMinutes,
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata",
       updated_at: new Date().toISOString(),
     }, { onConflict: "id" });
@@ -893,9 +909,13 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
               </select>
               <small>Your target year is separate from the syllabus version. Gate Companion uses the latest published syllabus available for your paper and target year.</small>
             </label>
-            <label>How much time can you study daily?
+            <label>How much time can you make available for planning each day?
               <div className="onboarding-minutes"><input type="number" min="30" max="600" step="15" value={dailyAvailableMinutes} onChange={(event) => setDailyAvailableMinutes(event.target.value)} required /><span>minutes / day</span></div>
-              <small>Choose a realistic target. You can change it whenever your schedule changes.</small>
+              <small>This helps size your study plan. It is separate from your study consistency goal.</small>
+            </label>
+            <label>Your daily study consistency goal
+              <div className="onboarding-minutes"><input type="number" min="30" max="480" step="15" value={dailyStudyGoalMinutes} onChange={(event) => setDailyStudyGoalMinutes(event.target.value)} required /><span>minutes / day</span></div>
+              <small>Choose a realistic goal you can repeat. Changes take effect the next local day.</small>
             </label>
             {error && <p className="form-message error-message" role="alert">{error}</p>}
             <button className="primary-button" type="submit" disabled={savingProfile || branches.length === 0}>{savingProfile ? "Saving your setup…" : "Build my preparation space"}</button>
@@ -905,7 +925,7 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
         <section className="dashboard-panel" id="overview" data-active-page={activePage}>
           <nav className="workspace-nav" aria-label="Preparation pages">
             {([
-              ["today","Today"],["plan","Plan"],["learn","Learn"],["practice","Practice"],["revise","Revise"],["progress","Progress"],["settings","Settings"],["mentor","Mentor"],
+              ["today","Today"],["plan","Plan"],["learn","Learn"],["practice","Practice"],["revise","Revise"],["progress","Progress"],["settings","Settings"],
             ] as [WorkspacePage,string][]).map(([page,label]) => (
               <button key={page} type="button" className={activePage===page?"active":""} aria-current={activePage===page?"page":undefined} onClick={()=>setActivePage(page)}>{label}</button>
             ))}
@@ -914,38 +934,10 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
           <div className="today-welcome">
             <span className="eyebrow"><span className="status-dot" /> GATE {profile?.exam_year ?? 2029}{syllabusVersionLabel ? ` · ${syllabusVersionLabel}` : ""}</span>
             <h1>Welcome back{profile?.display_name ? `, ${profile.display_name.split(" ")[0]}` : ""}.</h1>
-            <p>{profile?.daily_available_minutes ?? 120}-minute daily target · Your progress is saved.</p>
+            <p>{profile?.daily_available_minutes ?? 120}-minute planning budget · {profile?.daily_study_goal_minutes ?? 120}-minute study consistency goal.</p>
           </div>
-          <TodayGuide subjects={subjects} revisions={revisionItems} tasks={tasks} prerequisites={topicPrerequisites.map(item=>({topicId:item.topic_id,prerequisiteTopicId:item.prerequisite_topic_id,relationshipType:item.relationship_type}))} weakTopicIds={Array.from(questionAttempts.slice(0,20).reduce((map,attempt)=>{const questionRelation=attempt.assessment_questions;const topicId=Array.isArray(questionRelation)?questionRelation[0]?.topic_id:questionRelation?.topic_id;if(!topicId)return map;const current=map.get(topicId)??{total:0,correct:0};current.total+=1;if(attempt.is_correct)current.correct+=1;map.set(topicId,current);return map;},new Map<string,{total:number;correct:number}>())).filter(([,stats])=>stats.total>=2&&stats.correct/stats.total<0.5).map(([topicId])=>topicId)} today={today} dailyMinutes={profile?.daily_available_minutes ?? 120} timezone={profile?.timezone ?? "Asia/Kolkata"} onOpenTopic={openTopicStudy} onStartTask={(taskId)=>{const task=tasks.find(item=>item.id===taskId);if(!task)return;if(task.status==="in_progress"){const topic=subjects.flatMap(subject=>subject.topics).find(item=>item.id===task.topic_id);if(topic)openTopicStudy(topic,task.id);else{setActiveTaskId(task.id);setActivePage("plan");}}else void setTaskLifecycle(task,task.status==="paused"?"resume":"start");}} onAddRecommendation={addRecommendationTask} onShortenTask={shortenTask} onDeferTask={(taskId)=>{const task=tasks.find(item=>item.id===taskId);if(task)moveTaskToTomorrow(task);}} onEditTask={(taskId)=>{const task=tasks.find(item=>item.id===taskId);if(task)beginEditTask(task);}} onGoToPractice={()=>setActivePage("practice")} />
-           <StudyStreak timezone={profile?.timezone ?? "Asia/Kolkata"} />
-          </div>
-          <div className="page-view" data-page="mentor">
-            <Suspense fallback={<p className="muted">Loading your study mentor…</p>}>
-              <StudyMentor
-                aiEnabled={import.meta.env.VITE_AI_MENTOR_ENABLED === "true"}
-                accessToken={session.access_token}
-                examYear={profile?.exam_year ?? 2029}
-                syllabusVersion={syllabusVersionLabel ?? "Published syllabus"}
-                dailyMinutes={profile?.daily_available_minutes ?? 120}
-                timezone={profile?.timezone ?? "Asia/Kolkata"}
-                today={today}
-                topics={subjects.flatMap(subject => subject.topics.flatMap(topic => [
-                  { id: topic.id, name: topic.name, subjectName: subject.name, status: topic.status, confidence: topic.confidence },
-                  ...(topic.subtopics ?? []).map(child => ({ id: child.id, name: child.name, subjectName: subject.name, status: child.status, confidence: child.confidence })),
-                ]))}
-                attempts={questionAttempts.flatMap(attempt => {
-                  const relation = attempt.assessment_questions;
-                  const topicId = Array.isArray(relation) ? relation[0]?.topic_id : relation?.topic_id;
-                  return topicId ? [{ questionId: attempt.question_id, topicId, isCorrect: attempt.is_correct, answeredAt: attempt.answered_at }] : [];
-                })}
-                revisions={revisionItems.map(item => ({ topicId: item.topic_id, dueDate: dateInTimezone(item.due_at, profile?.timezone ?? "Asia/Kolkata"), reviewCount: item.review_count, status: item.status }))}
-                tasks={tasks.map(task => ({ topicId: task.topic_id, title: task.title, scheduledDate: task.scheduled_date, status: task.status, estimatedMinutes: task.estimated_minutes, actualMinutes: task.actual_minutes }))}
-                prerequisites={topicPrerequisites.map(item => ({ topicId: item.topic_id, prerequisiteTopicId: item.prerequisite_topic_id, relationshipType: item.relationship_type }))}
-                studySessions={studySessions.map(item => ({ activityType: item.activity_type, durationMinutes: item.duration_minutes, date: dateInTimezone(item.started_at, profile?.timezone ?? "Asia/Kolkata") }))}
-                onOpenTopic={(topicId) => { const topic = subjects.flatMap(subject => subject.topics).find(item => item.id === topicId); if (topic) openTopicStudy(topic); }}
-                onAddTask={(topicId, minutes, reason, date, title) => { const topic = subjects.flatMap(subject => subject.topics).find(item => item.id === topicId); if (topic) void addRecommendationTask(topic, minutes, reason, date, title); }}
-              />
-            </Suspense>
+          <TodayGuide subjects={subjects} revisions={revisionItems} tasks={tasks} prerequisites={topicPrerequisites.map(item=>({topicId:item.topic_id,prerequisiteTopicId:item.prerequisite_topic_id,relationshipType:item.relationship_type}))} weakTopicIds={findWeakTopicIds(questionAttempts.flatMap(attempt=>{const relation=attempt.assessment_questions;const topicId=Array.isArray(relation)?relation[0]?.topic_id:relation?.topic_id;return topicId?[{questionId:attempt.question_id,topicId,isCorrect:attempt.is_correct,answeredAt:attempt.answered_at}]:[]} ))} today={today} dailyMinutes={profile?.daily_available_minutes ?? 120} timezone={profile?.timezone ?? "Asia/Kolkata"} onOpenTopic={openTopicStudy} onStartTask={(taskId)=>{const task=tasks.find(item=>item.id===taskId);if(!task)return;if(task.status==="in_progress"){const topic=subjects.flatMap(subject=>subject.topics).find(item=>item.id===task.topic_id);if(topic)openTopicStudy(topic,task.id);else{setActiveTaskId(task.id);setActivePage("plan");}}else void setTaskLifecycle(task,task.status==="paused"?"resume":"start");}} onAddRecommendation={addRecommendationTask} onShortenTask={shortenTask} onDeferTask={(taskId)=>{const task=tasks.find(item=>item.id===taskId);if(task)moveTaskToTomorrow(task);}} onEditTask={(taskId)=>{const task=tasks.find(item=>item.id===taskId);if(task)beginEditTask(task);}} onGoToPractice={()=>setActivePage("practice")} />
+          <DailyStreak userId={session.user.id} timezone={profile?.timezone ?? "Asia/Kolkata"} dailyGoalMinutes={profile?.daily_study_goal_minutes ?? 120} refreshToken={`${studySessions.length}:${studySessions[0]?.started_at ?? ""}:${questionAttempts.length}:${questionAttempts[0]?.answered_at ?? ""}:${revisionEvents.length}:${revisionEvents[0]?.reviewed_at ?? ""}`} />
           </div>
           <div className="page-view" data-page="plan">
           <section className="weekly-plan" id="roadmap">
@@ -978,18 +970,15 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
             <Suspense fallback={<p className="muted">Loading practice centre…</p>}><PracticeCentre topic={practiceTopic} userId={session.user.id} timezone={profile?.timezone ?? "Asia/Kolkata"} onStudySession={(logged)=>setStudySessions(current=>[logged as StudySession,...current.filter(item=>item.id!==logged.id)].slice(0,100))} onAttemptSaved={refreshQuestionAttempts} onAddMistakeToRevision={scheduleRevision} mixedMode={!practiceTopic} active={activePage==="practice"}/></Suspense>
           </section>
           </div>
-          <div className="page-view" data-page="progress">
-          <PreparationReports userId={session.user.id} timezone={profile?.timezone ?? "Asia/Kolkata"} subjects={subjects} variant="weekly" />
-           <PreparationReports userId={session.user.id} timezone={profile?.timezone ?? "Asia/Kolkata"} subjects={subjects} variant="monthly" />
-          <section className="planner-section" id="insights"><div className="section-heading"><div><span className="eyebrow">YOUR PREPARATION DATA</span><h2>Performance Insights</h2></div><span className="section-count">Based on saved activity</span></div><div className="insights-grid"><article><span>SYLLABUS COVERAGE</span><strong>{percentComplete}%</strong><small>{completedTopics} of {totalTopics} topics completed</small></article><article><span>STUDY TASKS</span><strong>{tasks.filter(task=>task.status==="completed").length}</strong><small>of {tasks.filter(task=>task.status!=="cancelled").length} active tasks</small></article><article><span>RECORDED MINUTES</span><strong>{studySessions.reduce((sum,session)=>sum+session.duration_minutes,0)}</strong><small>Saved duration in your recent 100 sessions; attention is not verified</small></article><article><span>REVISION REVIEWS</span><strong>{revisionEvents.length}</strong><small>recent review events</small></article><article><span>CHECKPOINT ACCURACY</span><strong>{questionAttempts.length?Math.round(questionAttempts.filter(attempt=>attempt.is_correct).length/questionAttempts.length*100)+"%":"—"}</strong><small>{questionAttempts.length?questionAttempts.filter(attempt=>attempt.is_correct).length+" correct of "+questionAttempts.length+" recent checked answers":"No checked answers yet"}</small></article></div><div className="insight-subjects">{subjects.map(subject=>{const done=subject.topics.filter(topic=>topic.status==="completed").length;const count=subject.topics.length;return <div key={subject.id}><div><strong>{subject.name}</strong><small>{done}/{count} complete</small></div><div className="progress-track"><span style={{width:`${count?done/count*100:0}%`}}/></div></div>})}</div></section>
+          <div className="page-view" data-page="progress">          <section className="planner-section" id="insights"><div className="section-heading"><div><span className="eyebrow">YOUR PREPARATION DATA</span><h2>Performance Insights</h2></div><span className="section-count">Based on saved activity</span></div><div className="insights-grid"><article><span>STUDY TASKS</span><strong>{tasks.filter(task=>task.status==="completed").length}</strong><small>of {tasks.filter(task=>task.status!=="cancelled").length} active tasks</small></article><article><span>RECORDED MINUTES</span><strong>{studySessions.reduce((sum,session)=>sum+session.duration_minutes,0)}</strong><small>Saved duration in your recent 100 sessions; attention is not verified</small></article><article><span>REVISION REVIEWS</span><strong>{revisionEvents.length}</strong><small>recent review events</small></article><article><span>CHECKPOINT ACCURACY</span><strong>{questionAttempts.length?Math.round(questionAttempts.filter(attempt=>attempt.is_correct).length/questionAttempts.length*100)+"%":"—"}</strong><small>{questionAttempts.length?questionAttempts.filter(attempt=>attempt.is_correct).length+" correct of "+questionAttempts.length+" recent checked answers":"No checked answers yet"}</small></article></div><div className="insight-subjects">{subjects.map(subject=>{const done=subject.topics.filter(topic=>topic.status==="completed").length;const count=subject.topics.length;return <div key={subject.id}><div><strong>{subject.name}</strong><small>{done}/{count} complete</small></div><div className="progress-track"><span style={{width:`${count?done/count*100:0}%`}}/></div></div>})}</div></section>
           </div>
           <div className="page-view" data-page="settings">
-          <section className="planner-section" id="settings"><div className="section-heading"><div><span className="eyebrow">YOUR ACCOUNT</span><h2>Student Settings</h2></div><button className="secondary-button" type="button" onClick={()=>setSettingsOpen(!settingsOpen)}>{settingsOpen?"Close":"Edit preferences"}</button></div><div className="settings-summary"><div><span>Name</span><strong>{profile?.display_name??"Student"}</strong></div><div><span>Exam</span><strong>GATE {profile?.exam_year??2027} · {branches.find(branch=>branch.id===profile?.branch_id)?.code??"CS"}</strong></div><div><span>Daily target</span><strong>{profile?.daily_available_minutes??120} minutes</strong></div><div><span>Account</span><strong>{session.user.email}</strong></div></div>{settingsOpen&&<form className="onboarding-form settings-form" onSubmit={saveProfileSettings}><label>Your name<input value={onboardingName} onChange={event=>setOnboardingName(event.target.value)} maxLength={80} required/></label><label>GATE paper<select value={onboardingBranchId} onChange={event=>setOnboardingBranchId(event.target.value)}>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name} ({branch.code})</option>)}</select></label><label>Exam year<select value={onboardingExamYear} onChange={event=>setOnboardingExamYear(event.target.value)}><option value="2027">GATE 2027</option>
+          <section className="planner-section" id="settings"><div className="section-heading"><div><span className="eyebrow">YOUR ACCOUNT</span><h2>Student Settings</h2></div><button className="secondary-button" type="button" onClick={()=>setSettingsOpen(!settingsOpen)}>{settingsOpen?"Close":"Edit preferences"}</button></div><div className="settings-summary"><div><span>Name</span><strong>{profile?.display_name??"Student"}</strong></div><div><span>Exam</span><strong>GATE {profile?.exam_year??2027} · {branches.find(branch=>branch.id===profile?.branch_id)?.code??"CS"}</strong></div><div><span>Planning availability</span><strong>{profile?.daily_available_minutes??120} minutes</strong></div><div><span>Study consistency goal</span><strong>{profile?.daily_study_goal_minutes??120} minutes</strong></div><div><span>Account</span><strong>{session.user.email}</strong></div></div>{settingsOpen&&<form className="onboarding-form settings-form" onSubmit={saveProfileSettings}><label>Your name<input value={onboardingName} onChange={event=>setOnboardingName(event.target.value)} maxLength={80} required/></label><label>GATE paper<select value={onboardingBranchId} onChange={event=>setOnboardingBranchId(event.target.value)}>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name} ({branch.code})</option>)}</select></label><label>Exam year<select value={onboardingExamYear} onChange={event=>setOnboardingExamYear(event.target.value)}><option value="2027">GATE 2027</option>
                 <option value="2028">GATE 2028</option>
                 <option value="2029">GATE 2029</option>
                 <option value="2030">GATE 2030</option>
                 <option value="2031">GATE 2031</option>
-                <option value="2032">GATE 2032</option></select></label><label>Daily study target<div className="onboarding-minutes"><input type="number" min="30" max="600" step="15" value={dailyAvailableMinutes} onChange={event=>setDailyAvailableMinutes(event.target.value)}/><span>minutes / day</span></div></label><button className="primary-button" type="submit" disabled={savingProfile}>{savingProfile?"Saving…":"Save preferences"}</button></form>}</section>
+                <option value="2032">GATE 2032</option></select></label><label>Daily planning availability<div className="onboarding-minutes"><input type="number" min="30" max="600" step="15" value={dailyAvailableMinutes} onChange={event=>setDailyAvailableMinutes(event.target.value)}/><span>minutes / day</span></div></label><label>Daily study consistency goal<div className="onboarding-minutes"><input type="number" min="30" max="480" step="15" value={dailyStudyGoalMinutes} onChange={event=>setDailyStudyGoalMinutes(event.target.value)}/><span>minutes / day</span></div><small>Changes take effect tomorrow so today’s goal stays fair.</small></label><button className="primary-button" type="submit" disabled={savingProfile}>{savingProfile?"Saving…":"Save preferences"}</button></form>}</section>
 
           </div>
           <div className="page-view" data-page="learn">
@@ -1085,10 +1074,10 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
       ) : (
         <section className="auth-layout">
           <div className="auth-intro">
-            <span className="eyebrow"><span className="status-dot" /> BUILT FOR THE LONG GAME</span>
-            <h1>Make every<br /><span>study session count.</span></h1>
-            <p className="setup-copy">A focused preparation companion for GATE CSE aspirants. Understand your syllabus, plan your time, and keep moving forward.</p>
-            <div className="auth-points"><span>01 · Know your syllabus</span><span>02 · Plan your preparation</span><span>03 · Track real progress</span></div>
+            <span className="eyebrow"><span className="status-dot" /> YOUR NEXT CHAPTER STARTS HERE</span>
+            <h1>Hey there,<br /><span>welcome to Gate Companion.</span></h1>
+            <p className="setup-copy">Good to have you here. This is your space to understand the GATE syllabus, plan what to study, build consistency, and see your preparation move forward — one session at a time.</p>
+            <div className="auth-points"><span>01 · Know what to study</span><span>02 · Make a realistic plan</span><span>03 · See your progress grow</span></div>
           </div>
           <div className="auth-panel">
             <div className="auth-panel-heading"><span className="eyebrow">STUDENT ACCOUNT</span><h2>{title}</h2><p>{mode === "signup" ? "Start building a preparation routine that works for you." : mode === "reset" ? "Enter your account email and we'll send a reset link." : mode === "update-password" ? "Choose a new password for your Gate Companion account." : "Continue your preparation from where you left off."}</p></div>

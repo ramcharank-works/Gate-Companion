@@ -356,6 +356,8 @@ export default function PracticeCentre({ topic, userId, timezone, onStudySession
         p_topic_id: topic?.id ?? null,
         p_activity_type: "practice",
         p_duration_minutes: duration,
+        p_idempotency_key: attemptId,
+        p_session_source: "practice_timer",
         p_notes: "Visible-tab practice attempt time; elapsed time only, not proof of attention.",
       });
       if (sessionError) setError(sessionError.message);

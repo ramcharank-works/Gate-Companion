@@ -72,7 +72,7 @@ Implemented in V2:
 - Explainable daily recommendation, seven-day plan, manual planner, and task editing from Today and Week.
 - Task lifecycle, focus timer, and saved study-session records.
 - Topic study space, learning-resource links, and prerequisite guidance.
-- Separate Today, Plan, Learn, Practice, Revise, Progress, and Settings pages; fixed seven-item mobile navigation.
+- Separate Today, Plan, Learn, Practice, Revise, Progress, and Settings pages; compact seven-item mobile navigation without horizontal dragging.
 - Topic-mapped official GATE paper and answer-key references in `src/features/practice/pyqReferences.ts`.
 - Protected answer evaluation for reviewed in-app questions, quality-based spaced revision, weekly/monthly reports, and performance insights.
 
@@ -114,7 +114,7 @@ Use these product destinations as the stable information architecture:
 - **Progress** — coverage, activity, practice evidence, and revision insights.
 - **Settings** — student profile and preparation preferences.
 
-Each destination is now shown as a separate page view inside the authenticated workspace. The mobile bottom navigation shows all seven destinations at once and does not require horizontal dragging. Keep this simple page-state model unless a real routing need appears.
+Each destination is now shown as a separate page view inside the authenticated workspace. The mobile navigation shows all seven destinations at once without horizontal dragging. Keep this simple page-state model unless a real routing need appears.
 
 ## 7. Delivery priorities
 
@@ -152,16 +152,25 @@ A journey step that depends on unpublished content must show an honest empty sta
 - Rewriting the technology stack without a demonstrated need.
 
 
-## 10. Weekly reports and monthly insights
+## 10. Deliberately deferred features
 
-Weekly Report is placed on **Today** and Monthly Insights on **Progress**. They read the signed-in student's persisted study sessions, question attempts, revision events, topic progress and timezone-aware streak activity. They do not create a second analytics destination or duplicate source-of-truth records.
+The following features are not part of the current student-facing release:
+- AI Study Mentor and external AI chat.
+- Weekly/monthly report dashboards that repeat the Progress page.
+- Additional insight panels that repeat the same coverage and activity metrics.
 
-- Week boundaries use Monday through the student's current local day. Comparison uses the same elapsed number of days from the previous week.
-- Month boundaries use the student's local calendar month. Month-to-date comparison uses the same elapsed day range in the previous month.
-- Completed study-session minutes, submitted checked answers, and saved revision events are counted separately.
-- Accuracy is omitted when there are no checked attempts. Comparisons without a previous baseline are described as new activity, not percentage improvement.
-- Stronger-topic evidence requires at least three attempts and at least 80% accuracy. Weaker-topic evidence requires at least three attempts and below 50% accuracy. Otherwise the report says evidence is insufficient.
-- Subject-wise coverage reflects current saved topic status; it is not presented as a historical change because the product does not retain a complete topic-progress snapshot history.
-- Report queries are scoped to the signed-in user's ID and rely on existing RLS. No report data is public or shared.
-- Report data queries paginate beyond the default first page so longer histories are not silently truncated.
-- Empty periods display zero activity and no fabricated accuracy, readiness, or improvement claims.
+These can be reconsidered only when real student use demonstrates a clear learning benefit. The product's core loop takes priority: Today → Plan → Learn → Practice → Revise → Progress → repeat.
+
+
+## 11. Daily streak: gentle recognition
+
+The Today page includes a private daily activity streak. A local calendar day qualifies when the signed-in student has at least one of:
+- A completed focus session lasting at least 10 minutes.
+- A submitted practice answer.
+- A completed revision review.
+
+The streak uses the student's saved timezone and the authenticated `get_study_streak_days` RPC. Opening the app or marking a planner task complete does not qualify. Current streak remains alive through the current day when yesterday was active; it is only considered interrupted after a full inactive day.
+
+The calendar displays the latest 12 weeks. Current streak, best streak and active-day total are labelled as rolling 12-month statistics because the RPC returns the last 365 days. Milestones at 3, 7, 14, 30, 50 and 100 consecutive active days unlock digital badges and appreciative messages. These are in-app recognition only, not physical gifts or exam-performance claims.
+
+A missed day never deletes an earned milestone or personal-best record. Copy is intentionally encouraging and non-punitive; no leaderboards, streak freezes, guilt prompts, push notifications or extra reward for longer study hours.

@@ -125,8 +125,7 @@ GitHub Actions run #41 passed the domain tests, TypeScript project build, and Vi
 Latest V2 preview for `v2/development`: https://gate-companion-git-v2-development-ramcharank-works.vercel.app (branch alias; follows the latest READY preview deployment). The V2 preview is not the production release.
 
 
-## AI Study Mentor (Preview-gated)
 
-The Mentor workspace combines a concept tutor, evidence-based learning diagnosis, and an adaptive next-step planner. The diagnosis and planner run deterministically from the student's existing saved data; AI tutoring is intentionally locked until guardian consent and provider privacy/ZDR safeguards are verified. The learning diagnosis and adaptive planner work locally without AI. The mentor never sends student progress to an AI provider. See [docs/AI_STUDY_MENTOR_REPORT.md](docs/AI_STUDY_MENTOR_REPORT.md) for the release gates.
+## Focused student release
 
-The AI endpoint is server-side and requires the quota migration plus server-only Vercel variables. Chat transcripts are not persisted. Until configured, the diagnosis and adaptive plan remain usable without AI.
+The active student experience is deliberately limited to the preparation loop: Today, Plan, Learn, Practice, Revise, Progress, and Settings. AI tutoring, streak calendars, and duplicate report dashboards have been removed from the current release scope. They may be reconsidered only when student use demonstrates a clear learning benefit.

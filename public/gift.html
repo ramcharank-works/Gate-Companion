@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#11120f">
+<title>A little New Year surprise</title>
+<style>
+:root{color-scheme:dark;--bg:#11120f;--gold:#e7c77c;--cream:#f6f0e5;--muted:#b9b1a2}
+*{box-sizing:border-box}body{margin:0;min-height:100svh;background:radial-gradient(ellipse at 50% 5%,#34301f 0,transparent 42%),linear-gradient(160deg,#11120f,#191811 65%,#10110f);color:var(--cream);font:16px/1.6 Georgia,'Times New Roman',serif;display:grid;place-items:center;padding:24px}
+main{width:min(100%,520px);text-align:center}.eyebrow{font:700 11px/1.4 system-ui;letter-spacing:.25em;color:var(--gold)}h1{font-size:clamp(34px,8vw,48px);line-height:1.08;font-weight:500;margin:14px 0 8px}.sub{color:var(--muted);font-size:15px;margin:0 auto;max-width:330px}
+.stage{margin:32px auto 18px;min-height:260px;display:grid;place-items:center;position:relative;touch-action:manipulation}
+.gift{position:relative;width:174px;height:150px;cursor:pointer;outline:none;filter:drop-shadow(0 18px 25px #0008);-webkit-tap-highlight-color:transparent}
+.box{position:absolute;left:7px;right:7px;bottom:0;height:105px;background:linear-gradient(135deg,#9c2635,#6d1725);border:1px solid #c77b70;border-radius:7px 7px 12px 12px}
+.box:before{content:"";position:absolute;left:50%;top:0;bottom:0;width:24px;transform:translateX(-50%);background:linear-gradient(90deg,#d6b66a,#f4df9e,#b68a3e)}
+.lid{position:absolute;left:0;right:0;top:34px;height:34px;background:linear-gradient(135deg,#bd4050,#791c2b);border:1px solid #d08b7c;border-radius:6px;transform-origin:12% 90%;transition:transform .65s cubic-bezier(.2,.8,.2,1),top .65s}
+.lid:after{content:"";position:absolute;left:calc(50% - 12px);top:0;width:24px;height:34px;background:linear-gradient(90deg,#d6b66a,#f4df9e,#b68a3e)}
+.bow{position:absolute;top:0;left:50%;width:64px;height:43px;transform:translateX(-50%);transition:transform .6s}
+.bow:before,.bow:after{content:"";position:absolute;top:4px;width:31px;height:24px;border:8px solid #e6c77e;border-radius:70% 70% 12% 70%}
+.bow:before{right:28px;transform:rotate(22deg)}.bow:after{left:28px;transform:scaleX(-1) rotate(22deg)}
+.knot{position:absolute;left:calc(50% - 7px);top:18px;width:14px;height:14px;border-radius:50%;background:#f1d995;z-index:2}
+.gift.open .lid{transform:rotate(-24deg) translate(-13px,-38px)}.gift.open .bow{transform:translate(-50%,-42px) rotate(-10deg)}
+.spark{position:absolute;color:var(--gold);font:20px system-ui;animation:twinkle 2s infinite alternate}.s1{top:24px;left:12%}.s2{top:55px;right:12%;animation-delay:.6s}.s3{bottom:20px;left:18%;animation-delay:1s}
+@keyframes twinkle{from{opacity:.25;transform:scale(.7)}to{opacity:1;transform:scale(1.2)}}
+.hint{font:600 12px system-ui;letter-spacing:.06em;color:var(--gold);margin:0 0 22px}
+.message{display:none;text-align:left;background:#f2eadb;color:#30271d;border-radius:16px;padding:25px 23px;box-shadow:0 18px 50px #0007;white-space:pre-line;font-size:16px;line-height:1.75;animation:rise .7s ease both}
+.message.show{display:block}@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+.signature{margin-top:18px;text-align:right;color:#815e39;font:italic 14px Georgia}
+.cta{display:none;margin:22px auto 0;background:var(--gold);color:#211b10;text-decoration:none;border-radius:999px;padding:13px 22px;font:800 12px system-ui;letter-spacing:.08em}.cta.show{display:inline-block}
+.foot{font:11px system-ui;color:#817b6d;margin-top:28px}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body><main>
+<div class="eyebrow">A NEW YEAR · A LITTLE SURPRISE</div>
+<h1>For your 2027 journey.</h1>
+<p class="sub">Some things are better opened slowly. There’s a little message inside.</p>
+<div class="stage" id="stage">
+<span class="spark s1">✧</span><span class="spark s2">✦</span><span class="spark s3">✧</span>
+<div class="gift" id="gift" role="button" tabindex="0" aria-label="Tap the gift box twice to open your message">
+<div class="bow"></div><div class="lid"></div><div class="box"></div><div class="knot"></div>
+</div></div>
+<p class="hint" id="hint">TAP THE GIFT BOX TWICE · 0 / 2</p>
+<section class="message" id="message" aria-live="polite">Ekkuva hopes expectations pettukoku prathi dhantlo last ki feel avuthav andharu nv annukunatu undaru
+Nenu asaalu undanu eppudu pothano kuda Thelidhu kaani emotions ni control lo pettadam nerchuko ekkuvaga react avaadam melliga thaggichuko 
+Malli evari kosam anthalaa alochinchaku na gurinchi asalu vadhu unna vaallathi baga undu 
+Happy new year 
+Year anthaa njoy chey nenu untano ledho thelidhu naa pichi ki edhoti anestha feel avvaku 
+Byee
+<div class="signature">— Happy New Year 2027</div></section>
+<a class="cta" id="openApp" href="https://gate-companion-git-v2-student-core-cleanup-ramcharank-works.vercel.app/" target="_blank" rel="noopener">OPEN GATE COMPANION V2 ↗</a>
+<div class="foot">Made as a small New Year surprise.</div>
+</main>
+<script>
+const gift=document.getElementById('gift'),hint=document.getElementById('hint'),message=document.getElementById('message'),cta=document.getElementById('openApp');
+let taps=0,reset;
+function tap(){if(message.classList.contains('show'))return;taps=Math.min(2,taps+1);if(taps===1){gift.classList.add('open');hint.textContent='ONE MORE TAP TO REVEAL YOUR MESSAGE · 1 / 2';clearTimeout(reset);reset=setTimeout(()=>{if(taps===1){taps=0;gift.classList.remove('open');hint.textContent='TAP THE GIFT BOX TWICE · 0 / 2'}},5000)}else{clearTimeout(reset);hint.textContent='A MESSAGE, JUST FOR YOU';message.classList.add('show');cta.classList.add('show');gift.setAttribute('aria-label','Gift opened');document.querySelector('.sub').textContent='Happy New Year.'}}
+gift.addEventListener('click',tap);gift.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tap()}})
+</script></body></html>
