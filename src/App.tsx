@@ -1074,10 +1074,10 @@ async function moveTaskToTomorrow(task:StudyTask){if(!supabase)return;const next
       ) : (
         <section className="auth-layout">
           <div className="auth-intro">
-            <span className="eyebrow"><span className="status-dot" /> BUILT FOR THE LONG GAME</span>
-            <h1>Make every<br /><span>study session count.</span></h1>
-            <p className="setup-copy">A focused preparation companion for GATE CSE aspirants. Understand your syllabus, plan your time, and keep moving forward.</p>
-            <div className="auth-points"><span>01 · Know your syllabus</span><span>02 · Plan your preparation</span><span>03 · Track real progress</span></div>
+            <span className="eyebrow"><span className="status-dot" /> YOUR NEXT CHAPTER STARTS HERE</span>
+            <h1>Hey there,<br /><span>welcome to Gate Companion.</span></h1>
+            <p className="setup-copy">Good to have you here. This is your space to understand the GATE syllabus, plan what to study, build consistency, and see your preparation move forward — one session at a time.</p>
+            <div className="auth-points"><span>01 · Know what to study</span><span>02 · Make a realistic plan</span><span>03 · See your progress grow</span></div>
           </div>
           <div className="auth-panel">
             <div className="auth-panel-heading"><span className="eyebrow">STUDENT ACCOUNT</span><h2>{title}</h2><p>{mode === "signup" ? "Start building a preparation routine that works for you." : mode === "reset" ? "Enter your account email and we'll send a reset link." : mode === "update-password" ? "Choose a new password for your Gate Companion account." : "Continue your preparation from where you left off."}</p></div>
